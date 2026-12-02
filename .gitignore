@@ -5,3 +5,6 @@ node_modules/
 __pycache__/
 *.pyc
 .venv/
+
+# Pacotes de design compactados (o conteúdo extraído fica em docs/design/)
+docs/design/design-system/*.zip

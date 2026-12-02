@@ -3,11 +3,12 @@ import { Suspense, type ReactNode } from "react";
 import { Header } from "@/components/header";
 import { ChevronDown } from "@/components/icons";
 import { InfoTip } from "@/components/info-tip";
+import { MarketPanel } from "@/components/market-panel";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { Sparkline } from "@/components/sparkline";
 import { Chip, Disclaimer, EmptyState, Kpi, Level, PageHeading, Pill, ScoreChip, SectionTable } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
-import { getLatestSwing, getSparklines, type SwingPick, type SwingRun } from "@/lib/db";
+import { getLatestAnalyses, getLatestSwing, getMarket, getSparklines, type SwingPick, type SwingRun } from "@/lib/db";
 import {
   confidenceLabel,
   fmtCompact,
@@ -21,6 +22,7 @@ import {
   verdictTone,
 } from "@/lib/format";
 import { GLOSSARY as G, verdictHelp } from "@/lib/glossary";
+import { tradingStatus } from "@/lib/market";
 
 export const metadata: Metadata = { title: "Swing Trade · Análise de Ações" };
 
@@ -39,13 +41,19 @@ const brl = (v: number | null | undefined) => {
 
 async function Swing() {
   const user = await requireUser();
-  const [data, sparks] = await Promise.all([getLatestSwing(), getSparklines(60)]);
+  const [data, sparks, analyses, market] = await Promise.all([
+    getLatestSwing(),
+    getSparklines(60),
+    getLatestAnalyses(),
+    getMarket(),
+  ]);
+  const status = tradingStatus();
 
   return (
     <>
-      <Header userName={user.name ?? user.email} active="/swing" />
+      <Header userName={user.name ?? user.email} active="/swing" stocks={analyses} status={status} />
       <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-8">
-        <PageHeading title="Swing Trade · B3">
+        <PageHeading title="Swing Trade · B3" aside={<MarketPanel quotes={market} status={status} />}>
           {data && (
             <>
               Varredura de <span className="mono">{fmtDateTime(data.run.created_at)}</span>
@@ -76,7 +84,7 @@ function Content({ run, picks, sparks }: { run: SwingRun; picks: SwingPick[]; sp
 
   return (
     <>
-      <section className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
+      <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Kpi label="Ações varridas" hint="universo de ações líquidas">
           <span className="kpi__value">{run.universe_size ?? "—"}</span>
         </Kpi>

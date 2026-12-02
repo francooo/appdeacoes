@@ -130,12 +130,47 @@ export function Disclaimer({ children }: { children: ReactNode }) {
   return <p className="mt-2 text-center text-xs leading-relaxed text-muted">{children}</p>;
 }
 
-/** Título de página + informação à direita. */
-export function PageHeading({ title, children }: { title: string; children?: ReactNode }) {
+/** Título de página com subtítulo e, à direita, o painel de mercado (aside). */
+export function PageHeading({ title, children, aside }: { title: string; children?: ReactNode; aside?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-2">
-      <h1 className="page-title">{title}</h1>
-      {children && <p className="text-[13px] text-muted">{children}</p>}
+    <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="page-title">{title}</h1>
+        {children && <p className="mt-1.5 text-[13px] text-muted">{children}</p>}
+      </div>
+      {aside && <div className="w-full sm:w-[420px]">{aside}</div>}
+    </div>
+  );
+}
+
+/**
+ * Barra de risco × potencial: trecho vermelho proporcional à queda até o stop e verde
+ * proporcional à alta até o alvo, com a relação risco/retorno.
+ */
+export function RiskRewardBar({ riskPct, rewardPct }: { riskPct: number | null; rewardPct: number | null }) {
+  if (riskPct == null || rewardPct == null || riskPct >= 0 || rewardPct <= 0) return null;
+  const risk = Math.abs(riskPct);
+  const ratio = rewardPct / risk;
+  const fmt = (v: number) => v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="rr-bar" role="img" aria-label={`Risco de ${fmt(risk)}% e potencial de ${fmt(rewardPct)}%`}>
+        <span style={{ flex: risk }} />
+        <span style={{ flex: rewardPct }} />
+      </div>
+      <div className="flex justify-between text-xs">
+        <span>
+          <span className="text-muted">Risco </span>
+          <span className="mono neg">−{fmt(risk)}%</span>
+        </span>
+        <span>
+          <span className="text-muted">Potencial </span>
+          <span className="mono pos">+{fmt(rewardPct)}%</span>
+        </span>
+      </div>
+      <p className="text-xs text-muted">
+        Relação risco/retorno de <span className="mono text-foreground">1 : {fmt(ratio)}</span>
+      </p>
     </div>
   );
 }

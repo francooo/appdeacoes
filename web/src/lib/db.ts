@@ -145,3 +145,63 @@ export async function getLatestSwing(): Promise<{ run: SwingRun; picks: SwingPic
   const picks = (await sql`SELECT * FROM swing_picks WHERE run_id = ${run.id} ORDER BY rank`) as SwingPick[];
   return { run, picks };
 }
+
+export type MarketKey = "ibov" | "usd" | "brent";
+
+export type MarketQuote = {
+  key: MarketKey;
+  label: string;
+  date: string;
+  close: number;
+  changePct: number | null;
+  high: number | null;
+  low: number | null;
+  series: number[];
+};
+
+const MARKET_SYMBOLS: { key: MarketKey; symbol: string; label: string }[] = [
+  { key: "ibov", symbol: "^BVSP", label: "Ibovespa" },
+  { key: "usd", symbol: "BRL=X", label: "Dólar" },
+  { key: "brent", symbol: "BZ=F", label: "Brent" },
+];
+
+/**
+ * Indicadores de mercado (b3/market_snapshot.py): último fechamento, variação contra o
+ * pregão anterior e os últimos N fechamentos. Vazio se a tabela ainda não existe.
+ */
+export async function getMarket(days = 30): Promise<MarketQuote[]> {
+  let rows: { symbol: string; date: string; close: number; high: number | null; low: number | null }[];
+  try {
+    rows = (await sql`
+      SELECT symbol, date, close, high, low FROM (
+        SELECT symbol, date, close, high, low,
+               row_number() OVER (PARTITION BY symbol ORDER BY date DESC) AS rn
+        FROM market_daily
+        WHERE close IS NOT NULL
+      ) t
+      WHERE rn <= ${days}
+      ORDER BY symbol, date
+    `) as typeof rows;
+  } catch {
+    return []; // tabela ainda não criada (script de mercado nunca rodou)
+  }
+  const bySymbol = new Map<string, typeof rows>();
+  for (const r of rows) bySymbol.set(r.symbol, [...(bySymbol.get(r.symbol) ?? []), r]);
+
+  return MARKET_SYMBOLS.flatMap(({ key, symbol, label }) => {
+    const s = bySymbol.get(symbol);
+    if (!s?.length) return [];
+    const last = s[s.length - 1];
+    const prev = s.length > 1 ? s[s.length - 2].close : null;
+    return [{
+      key,
+      label,
+      date: last.date,
+      close: last.close,
+      changePct: prev ? ((last.close - prev) / prev) * 100 : null,
+      high: last.high,
+      low: last.low,
+      series: s.map((r) => r.close),
+    }];
+  });
+}

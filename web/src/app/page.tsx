@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Header } from "@/components/header";
+import { MarketPanel } from "@/components/market-panel";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { ScoreBadge } from "@/components/score-badge";
 import { Sparkline } from "@/components/sparkline";
 import { Chip, Disclaimer, EmptyState, Kpi, PageHeading, Pill, ScoreChip, SectionTable } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
-import { getLatestAnalyses, getSparklines, type Analysis } from "@/lib/db";
+import { getLatestAnalyses, getMarket, getSparklines, type Analysis } from "@/lib/db";
 import {
   ACTION_ORDER,
   actionTone,
@@ -22,6 +23,7 @@ import {
   posNegClass,
   scoreTone,
 } from "@/lib/format";
+import { tradingStatus } from "@/lib/market";
 
 export default function Home() {
   return (
@@ -53,7 +55,8 @@ function rowData(a: Analysis) {
 
 async function Dashboard() {
   const user = await requireUser();
-  const [analyses, sparks] = await Promise.all([getLatestAnalyses(), getSparklines(30)]);
+  const [analyses, sparks, market] = await Promise.all([getLatestAnalyses(), getSparklines(30), getMarket()]);
+  const status = tradingStatus();
   const rows = analyses.map((a) => ({ a, d: rowData(a) }));
 
   const lastUpdate = analyses.reduce<string | null>(
@@ -63,9 +66,9 @@ async function Dashboard() {
 
   return (
     <>
-      <Header userName={user.name ?? user.email} active="/" />
+      <Header userName={user.name ?? user.email} active="/" stocks={analyses} status={status} />
       <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-8">
-        <PageHeading title="Painel do dia">
+        <PageHeading title="Painel do dia" aside={<MarketPanel quotes={market} status={status} />}>
           {lastUpdate && (
             <>
               Atualizado em <span className="mono">{fmtDateTime(lastUpdate)}</span>
@@ -119,7 +122,7 @@ function Summary({ rows }: { rows: Row[] }) {
 
   return (
     <>
-      <section className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
+      <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Kpi label="Ações analisadas">
           <span className="kpi__value">{rows.length}</span>
         </Kpi>

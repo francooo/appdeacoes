@@ -4,16 +4,18 @@ import { Suspense, type ReactNode } from "react";
 import { Header } from "@/components/header";
 import { ArrowLeft } from "@/components/icons";
 import { PageSkeleton } from "@/components/page-skeleton";
+import { MarketPanel, quotesNote } from "@/components/market-panel";
 import { ChartLegend, PriceChart } from "@/components/price-chart";
+import { RangeBar, rangePosition } from "@/components/range-bar";
 import { ScoreBadge } from "@/components/score-badge";
-import { Card, Disclaimer, Pill, ScoreChip, SectionTable } from "@/components/ui";
+import { Card, Disclaimer, Pill, RiskRewardBar, ScoreChip, SectionTable } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
-import { getAnalysesForCode, getDailyBars } from "@/lib/db";
+import { getAnalysesForCode, getDailyBars, getLatestAnalyses, getMarket } from "@/lib/db";
 import {
   actionTone,
   checklistItem,
   confidenceLabel,
-  fmtChange,
+  currencySymbol,
   fmtCompact,
   fmtDate,
   fmtDateTime,
@@ -35,6 +37,7 @@ import {
   sentimentTone,
   trendStrengthLabel,
 } from "@/lib/format";
+import { tradingStatus } from "@/lib/market";
 
 /** Textos do relatório (cada cartão só aparece se houver conteúdo). */
 const SECTIONS: { key: string; title: string }[] = [
@@ -65,6 +68,14 @@ const ATTRIBUTION: { key: string; label: string }[] = [
 
 type KV = { label: string; value: string; cls?: string };
 
+/** Tipo do papel pelo final do código da B3: 3 ON, 4/5/6 PN, 11 unit. */
+function shareClass(code: string) {
+  if (/11$/.test(code)) return "Unit";
+  if (/3$/.test(code)) return "Ação ordinária";
+  if (/[456]$/.test(code)) return "Ação preferencial";
+  return "";
+}
+
 export default function StockPage({ params }: PageProps<"/acao/[code]">) {
   return (
     <Suspense fallback={<PageSkeleton />}>
@@ -76,8 +87,14 @@ export default function StockPage({ params }: PageProps<"/acao/[code]">) {
 async function StockDetail({ params }: { params: Promise<{ code: string }> }) {
   const user = await requireUser();
   const code = decodeURIComponent((await params).code);
-  const [history, bars] = await Promise.all([getAnalysesForCode(code), getDailyBars(code)]);
+  const [history, bars, analyses, market] = await Promise.all([
+    getAnalysesForCode(code),
+    getDailyBars(code),
+    getLatestAnalyses(),
+    getMarket(),
+  ]);
   if (history.length === 0) notFound();
+  const status = tradingStatus();
 
   const latest = history[0];
   const raw = latest.raw_result ?? {};
@@ -87,6 +104,15 @@ async function StockDetail({ params }: { params: Promise<{ code: string }> }) {
   const prevClose = pickNum(raw, "market_snapshot.prev_close");
   const act = actionTone((pick(raw, "action") as string) ?? (pick(raw, "decision_type") as string));
   const isB3 = pick(raw, "currency") === "BRL";
+  const dayAbs = price != null && prevClose != null ? price - prevClose : null;
+  const dayLow = pickNum(raw, "market_snapshot.low");
+  const dayHigh = pickNum(raw, "market_snapshot.high");
+  const dayVolume = pickNum(raw, "market_snapshot.volume");
+  const low52 = pickNum(raw, "technicals.low_52w");
+  const high52 = pickNum(raw, "technicals.high_52w");
+  const pos52 = rangePosition(low52, high52, price);
+  const lastBarDate = bars.length ? bars[bars.length - 1].date : null;
+  const tags = [pickText(raw, "fundamentals.sector"), isB3 ? shareClass(latest.code) : ""].filter(Boolean);
 
   // ---------- Pregão e indicadores
   const pregao: KV[] = [
@@ -153,32 +179,76 @@ async function StockDetail({ params }: { params: Promise<{ code: string }> }) {
 
   return (
     <>
-      <Header userName={user.name ?? user.email} active="/" />
+      <Header userName={user.name ?? user.email} active="/" stocks={analyses} status={status} />
       <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-8">
         <Link href="/" className="inline-flex items-center gap-1.5 self-start text-[13px] text-muted hover:text-foreground">
           <ArrowLeft size={14} /> Voltar ao painel
         </Link>
 
-        {/* Cabeçalho */}
-        <div className="flex flex-wrap items-end justify-between gap-3">
+        {/* Cabeçalho: ação à esquerda, preço e mercado à direita */}
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h1 className="mono text-[30px] font-semibold leading-none">{latest.code}</h1>
+              <h1 className="ticker">{latest.code}</h1>
               <span className="text-base text-muted">{latest.name}</span>
             </div>
-            <p className="mt-1.5 text-xs text-muted">
+            {tags.length > 0 && (
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                {tags.map((t) => (
+                  <span key={t} className="tag text-muted">{t}</span>
+                ))}
+              </div>
+            )}
+            <p className="mt-2 text-xs text-muted">
               Análise de <span className="mono">{fmtDateTime(latest.created_at)}</span>
               {pickText(raw, "model_used") && (
-                <> · modelo <span className="mono">{pickText(raw, "model_used")}</span></>
+                <>, gerada pelo modelo <span className="mono">{pickText(raw, "model_used")}</span></>
               )}
             </p>
           </div>
-          <div className="text-right">
-            <p className="mono text-[30px] font-semibold leading-none">{fmtMoney(price, raw)}</p>
-            <p className={`mono mt-1.5 text-sm ${posNegClass(change)}`}>
-              {fmtChange(price != null && prevClose != null ? price - prevClose : null, change)}
-            </p>
-          </div>
+          <MarketPanel
+            quotes={market}
+            status={status}
+            className="w-full sm:w-[460px]"
+            footnote={market.length ? `${quotesNote(market)}${status.open ? "" : ` O pregão reabre ${status.reopens}.`}` : undefined}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs text-muted">{lastBarDate ? `Fechamento de ${fmtDayMonth(lastBarDate)}` : "Último preço"}</p>
+                <p className="price-xl mt-1.5">{fmtMoney(price, raw)}</p>
+              </div>
+              <div className="flex flex-col items-end gap-1.5">
+                {change != null && (
+                  <span className={`mono rounded-md px-2 py-0.5 text-[13px] font-semibold ${change >= 0 ? "su" : "dn"} tone-bg`}>
+                    {fmtPct(change)}
+                  </span>
+                )}
+                {dayAbs != null && (
+                  <span className={`mono text-xs ${posNegClass(dayAbs)}`}>
+                    {dayAbs >= 0 ? "+" : "−"}{currencySymbol(raw)} {fmtPrice(Math.abs(dayAbs))} no dia
+                  </span>
+                )}
+              </div>
+            </div>
+            {(dayLow != null || low52 != null) && (
+              <div className="grid grid-cols-1 gap-4 border-t border-line pt-3 sm:grid-cols-2">
+                <RangeBar
+                  label="Faixa do dia"
+                  low={dayLow}
+                  high={dayHigh}
+                  value={price}
+                  aside={dayVolume != null ? `Vol. ${fmtCompact(dayVolume)}` : undefined}
+                />
+                <RangeBar
+                  label="Faixa de 52 semanas"
+                  low={low52}
+                  high={high52}
+                  value={price}
+                  aside={pos52 != null ? `${pos52}% da faixa` : undefined}
+                />
+              </div>
+            )}
+          </MarketPanel>
         </div>
 
         {/* Conclusão + entrada/saída */}
@@ -194,7 +264,7 @@ async function StockDetail({ params }: { params: Promise<{ code: string }> }) {
               </div>
             </div>
             {pickText(raw, `${D}.core_conclusion.one_sentence`) && (
-              <p className="rounded-lg bg-surface-2 px-4 py-3.5 text-[17px] font-medium leading-[1.45]">
+              <p className="lead rounded-[10px] bg-surface-2 px-4 py-3.5">
                 {pickText(raw, `${D}.core_conclusion.one_sentence`)}
               </p>
             )}
@@ -215,16 +285,20 @@ async function StockDetail({ params }: { params: Promise<{ code: string }> }) {
               <MiniLevel label="Stop loss" value={fmtPrice(latest.stop_loss)} cls="neg" />
               <MiniLevel label="Alvo" value={fmtPrice(latest.take_profit)} cls="pos" />
             </div>
-            <div className="flex flex-col gap-1.5 text-[13px]">
-              <div className="flex justify-between">
-                <span className="text-muted">Potencial até o alvo</span>
-                <span className={`mono font-semibold ${posNegClass(potential)}`}>{fmtPct(potential)}</span>
+            {potential != null && riskToStop != null && riskToStop < 0 && potential > 0 ? (
+              <RiskRewardBar riskPct={riskToStop} rewardPct={potential} />
+            ) : (
+              <div className="flex flex-col gap-1.5 text-[13px]">
+                <div className="flex justify-between">
+                  <span className="text-muted">Potencial até o alvo</span>
+                  <span className={`mono font-semibold ${posNegClass(potential)}`}>{fmtPct(potential)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted">Risco até o stop</span>
+                  <span className={`mono font-semibold ${posNegClass(riskToStop)}`}>{fmtPct(riskToStop)}</span>
+                </div>
               </div>
-              <div className="flex justify-between">
-                <span className="text-muted">Risco até o stop</span>
-                <span className={`mono font-semibold ${posNegClass(riskToStop)}`}>{fmtPct(riskToStop)}</span>
-              </div>
-            </div>
+            )}
             <div className="flex flex-col gap-2.5 border-t border-line pt-3 text-[13px] leading-normal">
               <Field label="Posição sugerida" text={pickText(raw, `${D}.battle_plan.position_strategy.suggested_position`)} />
               <Field label="Plano de entrada" text={pickText(raw, `${D}.battle_plan.position_strategy.entry_plan`)} />
@@ -236,7 +310,10 @@ async function StockDetail({ params }: { params: Promise<{ code: string }> }) {
         {/* Gráfico + pregão/indicadores */}
         <div className="flex flex-wrap gap-4">
           <Card className="min-w-0 grow-[2] basis-[560px]" title={`Gráfico · ${bars.length} pregões`} aside={<ChartLegend />}>
-            <PriceChart bars={bars} />
+            <PriceChart
+              bars={bars}
+              levels={{ target: latest.take_profit, entry: latest.ideal_buy, stop: latest.stop_loss }}
+            />
           </Card>
           <div className="flex grow basis-[320px] flex-col gap-4">
             <Card title="Pregão">
@@ -368,8 +445,8 @@ async function StockDetail({ params }: { params: Promise<{ code: string }> }) {
           </Card>
           <Card className="min-w-0 grow basis-[420px]" title="Catalisadores e alertas">
             <div className="flex flex-col gap-3.5 text-[13px]">
-              <DotList title="Catalisadores positivos" items={pickList(raw, `${D}.intelligence.positive_catalysts`)} color="#10b981" />
-              <DotList title="Alertas de risco" items={pickList(raw, `${D}.intelligence.risk_alerts`)} color="#dc2626" />
+              <DotList title="Catalisadores positivos" items={pickList(raw, `${D}.intelligence.positive_catalysts`)} color="var(--pos)" />
+              <DotList title="Alertas de risco" items={pickList(raw, `${D}.intelligence.risk_alerts`)} color="var(--neg)" />
               {limitations.length > 0 && (
                 <p className="border-t border-line pt-2.5 text-xs text-muted">Limitações: {limitations.join("; ")}</p>
               )}
@@ -430,7 +507,7 @@ async function StockDetail({ params }: { params: Promise<{ code: string }> }) {
 
 function MiniLevel({ label, value, cls = "" }: { label: string; value: string; cls?: string }) {
   return (
-    <div className="rounded-lg border border-line p-3">
+    <div className="rounded-[10px] border border-line p-3">
       <p className="text-[11px] text-muted">{label}</p>
       <p className={`mono mt-1 text-[17px] font-semibold ${value === "—" ? "" : cls}`}>{value}</p>
     </div>
@@ -460,7 +537,7 @@ function InlineField({ label, text }: { label: string; text: string }) {
 function Advice({ title, text }: { title: string; text: string }) {
   if (!text) return null;
   return (
-    <div className="rounded-lg border border-line p-3.5">
+    <div className="rounded-[10px] border border-line p-3.5">
       <p className="mb-1.5 text-xs font-semibold text-muted">{title}</p>
       <p className="text-[13px] leading-[1.55]">{text}</p>
     </div>

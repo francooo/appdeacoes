@@ -86,3 +86,16 @@ CREATE TABLE IF NOT EXISTS swing_picks (
     ai          JSONB
 );
 CREATE INDEX IF NOT EXISTS ix_swing_picks_run ON swing_picks (run_id, rank);
+
+-- Cotações diárias dos indicadores de mercado (Ibovespa, dólar, Brent).
+-- Gravada por b3/market_snapshot.py; lida pelo painel de mercado do app.
+CREATE TABLE IF NOT EXISTS market_daily (
+    symbol  TEXT NOT NULL,
+    date    DATE NOT NULL,
+    open    DOUBLE PRECISION,
+    high    DOUBLE PRECISION,
+    low     DOUBLE PRECISION,
+    close   DOUBLE PRECISION,
+    volume  DOUBLE PRECISION,
+    PRIMARY KEY (symbol, date)
+);

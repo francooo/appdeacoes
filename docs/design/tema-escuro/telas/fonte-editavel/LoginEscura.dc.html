@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Login, escuro</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1218}
+.d1{--bg:#0E1218;--fg:#E7EAEF;--surface:#151A22;--surface2:#1D232D;--line:#29313D;--muted:#98A3B3;--pos:#47D19B;--neg:#F47C7C;--amb:#F2B552}
+.mono{font-family:'Geist Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.su{--tone:#10b981;--tone-fg:#47D19B}
+.up{--tone:#34d399;--tone-fg:#86E3BE}
+.ne{--tone:#f59e0b;--tone-fg:#F2B552}
+.dn{--tone:#ef4444;--tone-fg:#F47C7C}
+.tone-bg{background:color-mix(in srgb,var(--tone) 16%,transparent);color:var(--tone-fg)}
+.tone-fg{color:var(--tone-fg)}
+.pos{color:var(--pos)}.neg{color:var(--neg)}
+a{color:inherit;text-decoration:none}
+a:hover{color:#ffffff}
+.navl:hover,.ghost:hover,.row:hover{background:var(--surface2)}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #7FB3FF;outline-offset:2px}
+input::placeholder{color:#7D889A}
+.input{width:100%;box-sizing:border-box;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:10px;padding:11px 14px;font:inherit;font-size:14px;outline:none}
+.input:focus{border-color:#47D19B;box-shadow:0 0 0 3px rgba(71,209,155,.2)}
+.btn:hover{background:#047857!important}
+.srow:hover{background:var(--surface2)}
+</style>
+</helmet>
+<div class="d1" style="min-height: 100vh; background: var(--bg); color: var(--fg); font-family: 'Geist', ui-sans-serif, system-ui, sans-serif; font-size: 14px; display: flex; flex-wrap: wrap; box-sizing: border-box">
+
+<!-- Metade esquerda: acesso -->
+<div style="flex: 1 1 440px; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 40px; padding: 40px 48px; box-sizing: border-box">
+<div style="display: flex; align-items: center; gap: 12px">
+<svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true" style="flex: none; display: block"><rect width="48" height="48" rx="13" fill="#E7EAEF"></rect><polyline points="8,36 17,14 23,28 31,10 40,36" fill="none" stroke="#0E1218" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"></polyline><line x1="12.5" y1="28" x2="20" y2="28" stroke="#0E1218" stroke-width="3.4" stroke-linecap="round"></line><line x1="27.5" y1="26" x2="36" y2="26" stroke="#059669" stroke-width="3.4" stroke-linecap="round"></line></svg>
+<span style="display: flex; flex-direction: column; line-height: 1.05"><span style="font-size: 18px; font-weight: 700; letter-spacing: -0.02em">Análise</span><span style="font-size: 13px; color: var(--muted)">de Ações</span></span>
+</div>
+<div style="width: 100%; max-width: 380px; align-self: center; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h1 style="margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -0.02em">Entrar</h1>
+<p style="margin: 0; font-size: 14px; color: var(--muted)">Acesse o painel do dia com as análises das suas ações.</p>
+</div>
+<form style="border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="email" style="font-size: 13px; font-weight: 500">E-mail</label>
+<input id="email" name="email" type="email" autocomplete="email" class="input" value="usuario@exemplo.com">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="senha" style="font-size: 13px; font-weight: 500">Senha</label>
+<input id="senha" name="senha" type="password" autocomplete="current-password" class="input" value="senha-errada">
+</div>
+<sc-if value="{{showError}}" hint-placeholder-val="{{ true }}">
+<div role="alert" style="display: flex; gap: 8px; align-items: center; border: 1px solid rgba(244,124,124,.35); background: rgba(244,124,124,.1); color: var(--neg); border-radius: 10px; padding: 10px 12px; font-size: 13px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+E-mail ou senha inválidos.
+</div>
+</sc-if>
+<a href="MainEscura.dc.html" class="btn" style="display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 10px; background: #059669; color: #ffffff; font-weight: 600; font-size: 14px">Entrar</a>
+</form>
+</div>
+<p style="margin: 0; font-size: 12px; color: var(--muted)">Acesso restrito. Usuários são criados pelo administrador.</p>
+</div>
+
+<!-- Metade direita: mercado -->
+<aside aria-label="Mercado de hoje" style="flex: 1.2 1 520px; min-width: 0; background: var(--surface); border-left: 1px solid var(--line); padding: 40px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600">Mercado de hoje</h2>
+<span style="display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted)"><span style="width: 7px; height: 7px; border-radius: 999px; background: #F2B552"></span>Pregão encerrado, fechamento de 16/11</span>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div>
+<div style="font-size: 13px; color: var(--muted)">Ibovespa</div>
+<div style="display: flex; align-items: baseline; gap: 12px; margin-top: 4px">
+<span class="mono" style="font-size: 40px; font-weight: 600; letter-spacing: -0.02em">127.854</span>
+<span class="mono su tone-bg" style="border-radius: 8px; padding: 3px 9px; font-size: 14px; font-weight: 600">+0,42%</span>
+</div>
+<div class="mono" style="font-size: 12px; color: var(--muted); margin-top: 4px">Mín. 126.902  Máx. 128.115  Vol. R$ 21,4 bi</div>
+</div>
+<svg width="260" height="72" viewBox="0 0 260 72" role="img" aria-label="Variação do Ibovespa ao longo do pregão" style="flex: none; max-width: 100%">
+<line x1="0" y1="{{ibov.base}}" x2="260" y2="{{ibov.base}}" stroke="#29313D" stroke-dasharray="3 4"></line>
+<polyline points="{{ibov.line}}" fill="none" stroke="#47D19B" stroke-width="2" stroke-linejoin="round"></polyline>
+</svg>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+<sc-for list="{{macro}}" as="m" hint-placeholder-count="3">
+<div style="border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--bg)">
+<div style="font-size: 12px; color: var(--muted)">{{m.n}}</div>
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 4px"><span class="mono" style="font-size: 15px; font-weight: 600">{{m.v}}</span><span class="mono {{m.cls}}" style="font-size: 12px; font-weight: 600">{{m.ch}}</span></div>
+</div>
+</sc-for>
+</div>
+
+<section style="border: 1px solid var(--line); border-radius: 14px; background: var(--bg); overflow: hidden">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--line)">
+<h3 style="margin: 0; font-size: 14px; font-weight: 600">Ações acompanhadas</h3>
+<span style="font-size: 12px; color: var(--muted)">{{upCount}} em alta, {{downCount}} em queda</span>
+</div>
+<div style="overflow-x: auto">
+<table style="width: 100%; min-width: 460px; border-collapse: collapse; font-size: 13px">
+<thead><tr style="text-align: left; color: var(--muted); font-size: 12px">
+<th style="padding: 8px 16px; font-weight: 500">Ação</th>
+<th style="padding: 8px 8px; font-weight: 500">30 dias</th>
+<th style="padding: 8px 8px; font-weight: 500; text-align: right">Preço</th>
+<th style="padding: 8px 16px; font-weight: 500; text-align: right">Dia</th>
+</tr></thead>
+<tbody>
+<sc-for list="{{stocks}}" as="s" hint-placeholder-count="12">
+<tr class="srow" style="border-top: 1px solid var(--line)">
+<td style="padding: 7px 16px"><span class="mono" style="font-weight: 600">{{s.code}}</span> <span style="color: var(--muted); font-size: 12px">{{s.name}}</span></td>
+<td style="padding: 7px 8px"><svg width="72" height="20" viewBox="0 0 72 20" aria-hidden="true" style="display: block"><polyline points="{{s.sp}}" fill="none" stroke="{{s.color}}" stroke-width="1.5" stroke-linejoin="round"></polyline></svg></td>
+<td class="mono" style="padding: 7px 8px; text-align: right">{{s.price}}</td>
+<td style="padding: 7px 16px; text-align: right"><span class="mono {{s.tone}} tone-bg" style="display: inline-block; min-width: 58px; border-radius: 6px; padding: 2px 6px; font-weight: 600; font-size: 12px">{{s.chg}}</span></td>
+</tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+</section>
+<p style="margin: 0; font-size: 12px; color: var(--muted)">Cotações com 15 minutos de atraso. Fonte: Yahoo Finance.</p>
+</aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"showError":{"editor":"boolean","default":true},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const fmt = (v) => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const walk = (seed, n, drift) => { let x = seed; const r = () => { x = (x * 9301 + 49297) % 233280; return x / 233280; }; let v = 100; const a = []; for (let i = 0; i < n; i++) { v *= 1 + drift + (r() - 0.5) * 0.03; a.push(v); } return a; };
+    const pts = (a, w, h) => { const lo = Math.min(...a), hi = Math.max(...a); return a.map((v, i) => (i * w / (a.length - 1)).toFixed(1) + ',' + (h - 2 - (v - lo) / (hi - lo || 1) * (h - 4)).toFixed(1)).join(' '); };
+    const ib = walk(911, 40, 0.0006);
+    const lo = Math.min(...ib), hi = Math.max(...ib);
+    const ibov = { line: pts(ib, 260, 72), base: (70 - (ib[0] - lo) / (hi - lo) * 68).toFixed(1) };
+    const macro = [
+      { n: 'Dólar', v: 'R$ 5,41', ch: '−0,18%', cls: 'neg' },
+      { n: 'Brent', v: 'US$ 68,40', ch: '−1,92%', cls: 'neg' },
+      { n: 'DI jan/27', v: '14,62%', ch: '−0,03', cls: 'pos' }
+    ];
+    const raw = [
+      ['WEGE3', 'WEG', 52.18, 1.42], ['SUZB3', 'Suzano', 58.90, 0.88], ['ITUB4', 'Itaú', 38.74, 0.63],
+      ['BBAS3', 'Banco do Brasil', 27.15, 0.22], ['ITSA4', 'Itaúsa', 11.32, 0.18], ['ABEV3', 'Ambev', 13.05, -0.15],
+      ['B3SA3', 'B3', 13.88, -0.29], ['VALE3', 'Vale', 61.45, -0.41], ['BBDC4', 'Bradesco', 15.62, -0.70],
+      ['PETR4', 'Petrobras', 44.02, -0.98], ['RENT3', 'Localiza', 41.20, -1.85], ['MGLU3', 'Magazine Luiza', 8.94, -3.12]
+    ];
+    const stocks = raw.map((s, i) => ({
+      code: s[0], name: s[1], price: 'R$ ' + fmt(s[2]),
+      chg: (s[3] > 0 ? '+' : '−') + fmt(Math.abs(s[3])) + '%',
+      tone: s[3] >= 0 ? 'su' : 'dn', color: s[3] >= 0 ? '#47D19B' : '#F47C7C',
+      sp: pts(walk(17 + i * 31, 30, s[3] / 400), 72, 20)
+    }));
+    return {
+      showError: this.props.showError ?? true, ibov, macro, stocks,
+      upCount: raw.filter((s) => s[3] >= 0).length, downCount: raw.filter((s) => s[3] < 0).length
+    };
+  }
+}
+</script>
+</body>
+</html>

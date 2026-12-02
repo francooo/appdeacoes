@@ -3,14 +3,22 @@ import { fmtIsoDay, fmtPrice } from "@/lib/format";
 
 const W = 720;
 const H = 240;
-const PLOT_W = 672;
+const PLOT_W = 640;
 const TOP = 10;
 const BOT = 210;
 
 const SERIES = [
-  { key: "ma20", label: "MM20", color: "#fbbf24", width: 1.5 },
-  { key: "ma5", label: "MM5", color: "#38bdf8", width: 1.5 },
-  { key: "close", label: "Fechamento", color: "#10b981", width: 2.2 },
+  { key: "ma20", label: "MM20", color: "var(--chart-ma20)", width: 1.5 },
+  { key: "ma5", label: "MM5", color: "var(--chart-ma5)", width: 1.5 },
+  { key: "close", label: "Fechamento", color: "var(--chart-close)", width: 2.2 },
+] as const;
+
+export type ChartLevels = { target?: number | null; entry?: number | null; stop?: number | null };
+
+const LEVELS = [
+  { key: "target", label: "Alvo", color: "var(--pos)" },
+  { key: "entry", label: "Compra", color: "var(--muted)" },
+  { key: "stop", label: "Stop", color: "var(--neg)" },
 ] as const;
 
 /** Legenda para o cabeçalho do cartão do gráfico. */
@@ -27,7 +35,8 @@ export function ChartLegend() {
   );
 }
 
-export function PriceChart({ bars }: { bars: DailyBar[] }) {
+/** Gráfico de preço com MM5, MM20 e, opcionalmente, as linhas de alvo, compra e stop. */
+export function PriceChart({ bars, levels = {} }: { bars: DailyBar[]; levels?: ChartLevels }) {
   const values = bars.flatMap((b) =>
     SERIES.map((s) => b[s.key]).filter((v): v is number => typeof v === "number"),
   );
@@ -35,8 +44,13 @@ export function PriceChart({ bars }: { bars: DailyBar[] }) {
     return <p className="text-[13px] text-muted">Sem histórico de cotações suficiente.</p>;
   }
 
-  const lo = Math.min(...values) * 0.995;
-  const hi = Math.max(...values) * 1.005;
+  const lines = LEVELS.flatMap((l) => {
+    const v = levels[l.key];
+    return typeof v === "number" && Number.isFinite(v) ? [{ ...l, value: v }] : [];
+  });
+  const all = [...values, ...lines.map((l) => l.value)];
+  const lo = Math.min(...all) * 0.995;
+  const hi = Math.max(...all) * 1.005;
   const x = (i: number) => (i / (bars.length - 1)) * PLOT_W;
   const y = (v: number) => TOP + (1 - (v - lo) / (hi - lo)) * (BOT - TOP);
   const points = (key: (typeof SERIES)[number]["key"]) =>
@@ -45,9 +59,18 @@ export function PriceChart({ bars }: { bars: DailyBar[] }) {
       .filter(Boolean)
       .join(" ");
 
-  const rawMin = Math.min(...values);
-  const rawMax = Math.max(...values);
-  const ticks = [rawMax * 0.998, (rawMax + rawMin) / 2, rawMin * 1.002];
+  // Rótulos dos níveis sem sobreposição: afasta os que ficam a menos de 14 px.
+  const labeled = [...lines].sort((a, b) => y(a.value) - y(b.value));
+  let lastY = -Infinity;
+  const labelY = new Map<string, number>();
+  for (const l of labeled) {
+    const ly = Math.max(y(l.value), lastY + 14);
+    labelY.set(l.key, ly);
+    lastY = ly;
+  }
+
+  const last = bars[bars.length - 1];
+  const lastClose = typeof last.close === "number" ? last.close : null;
 
   return (
     <svg
@@ -55,13 +78,24 @@ export function PriceChart({ bars }: { bars: DailyBar[] }) {
       width="100%"
       className="block h-auto overflow-visible"
       role="img"
-      aria-label={`Gráfico de preço de ${fmtIsoDay(bars[0].date)} a ${fmtIsoDay(bars[bars.length - 1].date)}`}
+      aria-label={`Gráfico de preço de ${fmtIsoDay(bars[0].date)} a ${fmtIsoDay(last.date)}${
+        lines.length ? `, com ${lines.map((l) => `${l.label.toLowerCase()} em ${fmtPrice(l.value)}`).join(", ")}` : ""
+      }`}
     >
-      {ticks.map((t) => (
-        <g key={t}>
-          <line x1={0} x2={PLOT_W} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeDasharray="4 4" />
-          <text x={W} y={y(t)} dy={4} textAnchor="end" className="mono" fontSize={11} fill="var(--muted)">
-            {fmtPrice(t)}
+      {lines.length === 0 &&
+        [hi / 1.005, (hi / 1.005 + lo / 0.995) / 2, lo / 0.995].map((t) => (
+          <g key={t}>
+            <line x1={0} x2={PLOT_W} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeDasharray="4 4" />
+            <text x={W} y={y(t)} dy={4} textAnchor="end" className="mono" fontSize={11} fill="var(--muted)">
+              {fmtPrice(t)}
+            </text>
+          </g>
+        ))}
+      {lines.map((l) => (
+        <g key={l.key}>
+          <line x1={0} x2={PLOT_W} y1={y(l.value)} y2={y(l.value)} stroke={l.color} strokeOpacity={0.6} strokeDasharray="4 4" />
+          <text x={W} y={labelY.get(l.key)} dy={4} textAnchor="end" className="mono" fontSize={11} fill={l.color}>
+            {l.label} {fmtPrice(l.value)}
           </text>
         </g>
       ))}
@@ -76,11 +110,14 @@ export function PriceChart({ bars }: { bars: DailyBar[] }) {
           strokeLinecap="round"
         />
       ))}
+      {lastClose != null && (
+        <circle cx={x(bars.length - 1)} cy={y(lastClose)} r={4} fill="var(--surface)" stroke="var(--chart-close)" strokeWidth={2} />
+      )}
       <text x={0} y={236} className="mono" fontSize={11} fill="var(--muted)">
         {fmtIsoDay(bars[0].date)}
       </text>
       <text x={PLOT_W} y={236} textAnchor="end" className="mono" fontSize={11} fill="var(--muted)">
-        {fmtIsoDay(bars[bars.length - 1].date)}
+        {fmtIsoDay(last.date)}
       </text>
     </svg>
   );

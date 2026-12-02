@@ -1,8 +1,8 @@
 # Sistema de Análise de Ações: documentação
 
-Este documento descreve o sistema atual: arquitetura, processos automáticos, fluxos e telas do app web, banco de dados e design system.
+Este documento descreve o sistema como ele está hoje: o que ele faz, as telas e funcionalidades do app web, o design system (cores, tipografia, componentes), os processos automáticos, o banco de dados e a operação.
 
-> Estado de referência: commit `15aa36b` (16/11/2026).
+> Estado de referência: 02/12/2026, depois da aplicação do pacote visual **tema escuro** (`docs/design/tema-escuro/`): novo design system, logo "Dois picos", painel de mercado, busca de ação e login em duas metades.
 
 ---
 
@@ -11,17 +11,14 @@ Este documento descreve o sistema atual: arquitetura, processos automáticos, fl
 1. [Visão geral](#1-visão-geral)
 2. [Arquitetura](#2-arquitetura)
 3. [Processos automáticos (backend)](#3-processos-automáticos-backend)
-   - 3.1 [Agendamento diário](#31-agendamento-diário-github-actions)
-   - 3.2 [Análise diária da B3](#32-análise-diária-da-b3-b3analyze_b3py)
-   - 3.3 [Screener de swing trade](#33-screener-de-swing-trade-b3swing_screenerpy)
-   - 3.4 [Ações dos EUA (opcional)](#34-ações-dos-eua-opcional-daily_stock_analysis--sync)
 4. [Banco de dados](#4-banco-de-dados)
-5. [App web: autenticação e navegação](#5-app-web-autenticação-e-navegação)
-6. [Telas](#6-telas)
+5. [App web: acesso e navegação](#5-app-web-acesso-e-navegação)
+6. [Telas e funcionalidades](#6-telas-e-funcionalidades)
    - 6.1 [Login](#61-login-login)
    - 6.2 [Painel do dia](#62-painel-do-dia-)
    - 6.3 [Detalhe da ação](#63-detalhe-da-ação-acaocode)
    - 6.4 [Swing Trade](#64-swing-trade-swing)
+   - 6.5 [Balões explicativos](#65-balões-explicativos-infotip)
 7. [Design system](#7-design-system)
 8. [Configuração e deploy](#8-configuração-e-deploy)
 9. [Operação e manutenção](#9-operação-e-manutenção)
@@ -35,9 +32,9 @@ O sistema gera **todo dia útil**, de forma automática, análises de ações da
 
 | Entrega | O que o usuário vê |
 |---|---|
-| **Painel do dia** | A última análise de cada ação acompanhada: nota de 0 a 100, recomendação, tendência, pontos de compra/stop/alvo e resumo |
-| **Detalhe da ação** | O relatório completo: conclusão, plano de operação, gráfico, indicadores, fundamentos, notícias, composição da nota e histórico |
-| **Swing Trade** | Ranking das melhores oportunidades de swing trade entre cerca de 90 ações líquidas, com plano de entrada, stop e alvos validado por IA |
+| **Painel do dia** | A última análise de cada ação acompanhada: nota de 0 a 100, recomendação, tendência, pontos de compra, stop e alvo, e um resumo |
+| **Detalhe da ação** | O relatório completo: conclusão, plano de entrada e saída, gráfico, indicadores, fundamentos, notícias, composição da nota e histórico |
+| **Swing Trade** | Ranking das melhores oportunidades de swing trade entre cerca de 90 ações líquidas, com plano de entrada, stop e alvos validado por IA, e balões que explicam cada termo |
 
 **Fontes e ferramentas:**
 
@@ -47,7 +44,8 @@ O sistema gera **todo dia útil**, de forma automática, análises de ações da
 | Inteligência artificial | Groq, modelo `openai/gpt-oss-120b` (reserva: `openai/gpt-oss-20b`) |
 | Banco de dados | PostgreSQL no Neon |
 | Execução agendada | GitHub Actions |
-| App web | Next.js 16 + React 19 + Tailwind CSS 4, hospedado na Vercel |
+| App web | Next.js 16.4 + React 19.3 + Tailwind CSS 4.3, hospedado na Vercel |
+| Fontes tipográficas | Geist e Geist Mono (via `next/font/google`) |
 | Projeto de referência | [daily_stock_analysis](https://github.com/ZhuLinsen/daily_stock_analysis) (submódulo; usado para ações dos EUA e como modelo do formato de relatório) |
 
 ---
@@ -89,13 +87,21 @@ flowchart LR
 |---|---|
 | `b3/analyze_b3.py` | Análise diária das ações da B3 (Yahoo Finance + IA, relatório em português) |
 | `b3/swing_screener.py` | Screener de swing trade (varredura quantitativa + validação por IA) |
+| `b3/market_snapshot.py` | Cotações diárias do Ibovespa, dólar e Brent para o painel de mercado |
 | `b3/requirements.txt` | Dependências Python dos scripts da B3 |
 | `daily_stock_analysis/` | Submódulo Git do projeto original (não editar) |
 | `sync/sync_to_postgres.py` | Copia resultados do daily_stock_analysis (SQLite) para o Postgres |
 | `db/schema.sql` | Schema do Postgres (idempotente) |
 | `.github/workflows/daily-analysis.yml` | Agendamento diário |
 | `web/` | App Next.js publicado na Vercel |
+| `web/src/app/` | Rotas: `login/` (com `market-today.tsx`), `page.tsx` (painel), `acao/[code]/`, `swing/`; `globals.css` (design system); `icon.svg` e `apple-icon.png` (ícones) |
+| `web/src/components/` | Componentes: `header`, `ui`, `info-tip`, `icons`, `market-panel`, `range-bar`, `stock-search`, `score-badge`, `sparkline`, `price-chart`, `page-skeleton` |
+| `web/src/lib/` | `db.ts` (consultas), `auth.ts` e `session.ts` (login), `format.ts` (formatação e tons), `glossary.ts` (textos dos balões), `market.ts` (status do pregão) |
+| `web/src/proxy.ts` | Proteção das rotas (redireciona para `/login` sem sessão) |
+| `web/scripts/create-user.mjs` | Cria ou atualiza usuários |
 | `docs/SISTEMA.md` | Este documento |
+| `docs/design/tema-escuro/` | **Pacote visual atual**: telas em HTML, prévias em PNG, tokens, guia de componentes, logo e ícones |
+| `docs/design/` (demais pastas) | Pacote visual anterior, mantido como histórico |
 
 ---
 
@@ -110,7 +116,8 @@ flowchart TD
     T["Gatilho<br/>cron 30 21 * * 1-5 (18:30 BRT)<br/>ou execução manual"] --> B3
 
     subgraph B3["Job b3 (sempre)"]
-        S1["Instala b3/requirements.txt"] --> S2["analyze_b3.py<br/>(lista B3_STOCK_LIST)"]
+        S1["Instala b3/requirements.txt"] --> S0["market_snapshot.py<br/>(Ibovespa, dólar, Brent)"]
+        S0 --> S2["analyze_b3.py<br/>(lista B3_STOCK_LIST)<br/>(roda mesmo se o passo anterior falhar)"]
         S2 --> S3["swing_screener.py<br/>(roda mesmo se o passo anterior falhar)"]
     end
 
@@ -120,9 +127,11 @@ flowchart TD
     US --> F
 ```
 
-- **Horário:** 18h30 de Brasília, depois do fechamento da B3.
+- **Horário:** 18h30 de Brasília, de segunda a sexta, depois do fechamento da B3.
 - **Concorrência:** `concurrency: daily-analysis` impede duas execuções simultâneas.
 - **Execução manual:** aba *Actions* → *Análise diária de ações* → *Run workflow*.
+- **Ambiente:** `ubuntu-latest`, Python 3.11, `actions/checkout@v5` e `actions/setup-python@v6` (Node.js 24).
+- **Duração típica:** cerca de 7 minutos (cotações de mercado ≈ 10 s; análise da B3 ≈ 5–6 min; screener ≈ 1 min).
 
 ### 3.2 Análise diária da B3 (`b3/analyze_b3.py`)
 
@@ -164,7 +173,7 @@ sequenceDiagram
 - Textos: resumo, pontos-chave, riscos, justificativa, perspectivas de curto e médio prazo, análises de tendência, técnica, médias, volume, fundamentos, setor, notícias e sentimento
 - `dashboard`:
   - `core_conclusion`: sinal, frase-resumo e conselho para quem tem e para quem não tem a ação
-  - `battle_plan`: pontos de entrada/stop/alvo, checklist e estratégia de posição
+  - `battle_plan`: pontos de entrada, stop e alvo, checklist e estratégia de posição
   - `intelligence`: notícias, catalisadores e alertas
   - `phase_decision`: ação imediata, condições a observar e próxima checagem
   - `signal_attribution`: peso de cada fator na nota
@@ -173,6 +182,7 @@ sequenceDiagram
 - Se o modelo principal atingir o limite da Groq, o script espera o tempo indicado (`retry-after`) e tenta de novo, até 3 vezes. Depois disso, passa para o modelo reserva.
 - Uma ação com erro não interrompe as demais. O resumo final informa as que falharam.
 - A IA recebe a instrução de não inventar dados e de usar "n/d" quando algo faltar.
+- `GROQ_API_KEY` e `DATABASE_URL` são lidas sem espaços e quebras de linha nas pontas, para que um secret colado com Enter no final não derrube a execução.
 
 ### 3.3 Screener de swing trade (`b3/swing_screener.py`)
 
@@ -216,12 +226,14 @@ flowchart TD
 
 **Plano de trade:**
 
-- **Entrada:** último fechamento.
+- **Entrada:** último fechamento (preço de referência; a compra real depende do gatilho de entrada da IA).
 - **Stop:** o **maior** entre a mínima dos últimos 10 pregões e (preço − 2 × ATR14), ou seja, o mais próximo do preço. Se ficar a menos de 1,5% do preço, usa preço − 1,5 × ATR.
-- **Alvo 1:** entrada + 2 × risco (relação 1:2). **Alvo 2:** entrada + 3 × risco (1:3).
+- **R (risco):** entrada − stop.
+- **Alvo 1 (2R):** entrada + 2 × R. **Alvo 2 (3R):** entrada + 3 × R.
+- **Stop e alvos são por preço, não por prazo.** O prazo estimado é o `horizonte` da IA.
 - **Alerta:** stop a mais de 8% do preço gera aviso para reduzir a posição.
 
-**Saída da IA (por ação selecionada):** `veredito`, `confianca`, `tese`, `gatilho_entrada`, `gestao`, `horizonte`, `riscos[]`, `checklist[]` e as notícias consideradas.
+**Saída da IA (por ação selecionada):** `veredito` (Operar, Aguardar ou Evitar), `confianca` (Alta, Média ou Baixa), `tese`, `gatilho_entrada`, `gestao`, `horizonte`, `riscos[]`, `checklist[]` e as notícias consideradas.
 
 ### 3.4 Ações dos EUA (opcional: `daily_stock_analysis` + `sync`)
 
@@ -232,6 +244,21 @@ Desligado por padrão. Com a variável `ENABLE_US=true`, o job `us`:
 3. `sync/sync_to_postgres.py` copia `analysis_history` → `analyses` e `stock_daily` → `stock_daily` (upsert; não duplica).
 
 > O projeto original não suporta a B3; por isso existe o analisador próprio da seção 3.2.
+
+### 3.5 Cotações de mercado (`b3/market_snapshot.py`)
+
+Alimenta o painel de mercado do app (cabeçalho das telas e login).
+
+| Indicador | Símbolo no Yahoo | Exibição |
+|---|---|---|
+| Ibovespa | `^BVSP` | `127.854` (pontos, sem casas decimais) |
+| Dólar comercial | `BRL=X` | `R$ 5,41` |
+| Petróleo Brent | `BZ=F` | `US$ 68,40` |
+
+- Baixa 3 meses de cada indicador e grava os **últimos 60 pregões** em `market_daily` (upsert).
+- Um indicador com erro não derruba os outros; o script só falha se todos falharem.
+- São **cotações de fechamento**, atualizadas uma vez por dia. O app diz isso no rodapé do painel ("Cotações de fechamento de dd/mm").
+- O DI futuro aparece no mockup do login, mas não é coletado: o Yahoo Finance não tem essa série de forma confiável.
 
 ---
 
@@ -299,6 +326,15 @@ erDiagram
         jsonb metrics
         jsonb ai
     }
+    market_daily {
+        text symbol PK
+        date date PK
+        float open
+        float high
+        float low
+        float close
+        float volume
+    }
     swing_runs ||--o{ swing_picks : contem
     analyses }o..o{ stock_daily : "mesmo code"
 ```
@@ -310,23 +346,36 @@ erDiagram
 | `stock_daily` | os três scripts | Gráfico e minigráficos | Chave `(code, date)`; upsert |
 | `swing_runs` | `swing_screener.py` | Swing Trade | Uma linha por varredura |
 | `swing_picks` | `swing_screener.py` | Swing Trade | Top 30 da varredura; `selected = true` para as revisadas pela IA |
+| `market_daily` | `market_snapshot.py` | Painel de mercado, login | Chave `(symbol, date)`; upsert; 60 pregões por indicador |
 
 **Diferenciação de mercado:** análises da B3 têm `raw_result.currency = "BRL"` e `raw_result.market = "br"`. O app usa isso para exibir **R$**; sem esse campo, exibe **US$**.
 
+**Consultas do app (`web/src/lib/db.ts`):**
+
+| Função | O que busca |
+|---|---|
+| `getLatestAnalyses()` | Última análise de cada ação (`DISTINCT ON (code)`), ordenada pela nota |
+| `getAnalysesForCode(code)` | Até 30 análises da ação, mais recente primeiro |
+| `getDailyBars(code)` | 60 últimos pregões da ação (gráfico do detalhe) |
+| `getSparklines(dias)` | Fechamentos recentes de todas as ações (30 no painel, 60 no swing) |
+| `getLatestSwing()` | Varredura mais recente e seus 30 itens |
+| `getMarket(dias)` | Ibovespa, dólar e Brent: último fechamento, variação contra o pregão anterior, mínima, máxima e série (30 ou 60 pregões). Vazio se a tabela ainda não existe |
+| `findUserByEmail(email)` | Usuário para o login |
+
 ---
 
-## 5. App web: autenticação e navegação
+## 5. App web: acesso e navegação
 
 ### 5.1 Mapa de rotas
 
-| Rota | Tipo | Protegida | Conteúdo |
-|---|---|---|---|
-| `/login` | Estática | Não | Formulário de login |
-| `/` | Prerender parcial | Sim | Painel do dia |
-| `/acao/[code]` | Prerender parcial | Sim | Detalhe da ação |
-| `/swing` | Prerender parcial | Sim | Swing Trade |
+| Rota | Protegida | Conteúdo |
+|---|---|---|
+| `/login` | Não | Formulário de login |
+| `/` | Sim | Painel do dia |
+| `/acao/[code]` | Sim | Detalhe da ação (código inexistente → 404) |
+| `/swing` | Sim | Swing Trade |
 
-*Prerender parcial:* o esqueleto da página é estático e os dados chegam por streaming dentro de `<Suspense>`, como exige o modo `cacheComponents` do Next.js 16.
+As páginas protegidas usam **prerender parcial**: o esqueleto é estático e os dados chegam por streaming dentro de `<Suspense>`, com `PageSkeleton` enquanto carregam (modo `cacheComponents` do Next.js 16).
 
 ### 5.2 Fluxo de autenticação
 
@@ -358,267 +407,438 @@ sequenceDiagram
     end
 ```
 
-**Detalhes de segurança:**
-
 | Item | Implementação |
 |---|---|
-| Sessão | JWT HS256 assinado com `AUTH_SECRET` (`jose`), expira em 7 dias |
+| Sessão | JWT HS256 assinado com `AUTH_SECRET` (biblioteca `jose`), expira em 7 dias |
 | Cookie | `session`, `httpOnly`, `sameSite=lax`, `secure` em produção |
 | Dupla checagem | `proxy.ts` faz a verificação rápida (só cookie); cada página chama `requireUser()` antes de ler dados |
 | Login já autenticado | Acessar `/login` com sessão válida redireciona para `/` |
 | Enumeração de e-mails | Mesma mensagem e mesmo custo de bcrypt para e-mail inexistente ou senha errada |
-| Logout | Server Action `logout` apaga o cookie e redireciona para `/login` |
-| Cadastro | Fechado: usuários são criados por `npm run create-user` |
+| Logout | Botão **Sair** (Server Action `logout`) apaga o cookie e redireciona para `/login` |
+| Cadastro | Fechado: usuários são criados pelo administrador com `npm run create-user` |
 
 ### 5.3 Navegação
 
 ```mermaid
 flowchart LR
     LG["/login"] -->|login ok| P["/ Painel"]
-    P -->|clique no card ou na tabela| D["/acao/[code]"]
+    P -->|clique no card ou no código da tabela| D["/acao/[code]"]
     D -->|← Voltar ao painel| P
     P <-->|menu do topo| S["/swing"]
     P & D & S -->|Sair| LG
 ```
 
-O cabeçalho (`Header`) aparece em todas as telas protegidas, com logo, menu (**Painel** · **Swing Trade**, com destaque no item ativo), e-mail do usuário e botão **Sair**.
+**Cabeçalho (`Header`)**, presente em todas as telas protegidas:
+
+- **Logo "Dois picos"** (32 px) com o nome em duas linhas ("Análise" / "de Ações"), que leva ao painel.
+- **Menu em pílulas:** **Painel** e **Swing Trade**. O item ativo tem fundo `surface-2`, texto em negrito e `aria-current="page"`. O detalhe da ação marca **Painel** como ativo.
+- **Busca de ação** ("Buscar ação, ex.: VALE3"): sugere até 8 ações analisadas pelo código ou pelo nome (sem diferenciar acentos). Setas navegam, Enter abre a ação destacada ou o código digitado e Esc fecha. Um código sem análise leva à página 404.
+- À direita: **status do pregão** (bolinha âmbar "Pregão encerrado" ou verde "Pregão aberto"), **avatar** com as iniciais do usuário e botão **Sair**.
+- **No celular**, a busca ocupa uma linha própria e o status mostra só a bolinha.
+
+**Status do pregão (`lib/market.ts`):** aberto de segunda a sexta, das 10:00 às 17:00 de Brasília; fora disso, encerrado, com a informação de quando reabre ("hoje", "amanhã" ou "segunda às 10:00"). Feriados da B3 não são considerados.
 
 ---
 
-## 6. Telas
+## 6. Telas e funcionalidades
+
+Regras que valem para todas as telas:
+- **Todo campo é opcional.** Valores ausentes aparecem como "—" e blocos sem dados não são exibidos. Por isso as mesmas telas servem aos relatórios da B3 e dos EUA.
+- **Aviso no rodapé:** cada tela protegida termina com um aviso centralizado de que o conteúdo é gerado por IA e não é recomendação de investimento.
+- **Moeda:** R$ para ações da B3 e US$ para as dos EUA.
 
 ### 6.1 Login (`/login`)
 
+Tela dividida em duas metades (no celular, empilhadas: formulário primeiro).
+
 ```
-┌──────────────────────────────────────────┐
-│                   📈                     │
-│            Análise de Ações              │
-│      Entre para ver o painel diário      │
-│  ┌────────────────────────────────────┐  │
-│  │ E-mail   [____________________]    │  │
-│  │ Senha    [____________________]    │  │
-│  │ [ ! E-mail ou senha inválidos. ]   │  │
-│  │ [           Entrar             ]   │  │
-│  └────────────────────────────────────┘  │
-└──────────────────────────────────────────┘
+┌───────────────────────────────┬──────────────────────────────────────────┐
+│ [logo] Análise                │ Mercado de hoje   ● Pregão encerrado,    │
+│        de Ações               │                     fechamento de dd/mm  │
+│                               │ Ibovespa                                 │
+│   Entrar                      │ 127.854 [+0,42%]          ~~gráfico~~    │
+│   Acesse o painel do dia...   │ Mín. 126.902 · Máx. 128.115              │
+│  ┌─────────────────────────┐  │ [Dólar R$ 5,41 −0,18%] [Brent US$ 68,40] │
+│  │ E-mail  [____________]  │  │ ┌Ações acompanhadas · 5 em alta, 7 em queda┐
+│  │ Senha   [____________]  │  │ │Ação        30 dias   Preço      Dia     │
+│  │ [ⓘ E-mail ou senha...]  │  │ │WEGE3 WEG   ~~~~    R$ 52,18  [+1,42%]   │
+│  │ [        Entrar      ]  │  │ └─────────────────────────────────────────┘
+│  └─────────────────────────┘  │ Cotações de fechamento de dd/mm.         │
+│ Acesso restrito...            │ Fonte: Yahoo Finance.                    │
+└───────────────────────────────┴──────────────────────────────────────────┘
 ```
 
-- Centralizado vertical e horizontalmente, largura máxima de 384 px (`max-w-sm`).
-- Botão verde (`emerald-600`) mostra "Entrando…" e fica desabilitado durante o envio (`useActionState`).
-- Erro exibido em caixa vermelha translúcida com `role="alert"`.
-- Mensagens: "Informe e-mail e senha." / "E-mail ou senha inválidos."
+| Elemento | Detalhe |
+|---|---|
+| Metade esquerda | Logo com nome (40 px), título **Entrar** (32 px), subtítulo "Acesse o painel do dia com as análises das suas ações.", formulário e, no rodapé, "Acesso restrito. Usuários são criados pelo administrador." |
+| Formulário | Cartão com os campos **E-mail** e **Senha** (`.input`, raio 10, foco com borda e anel verdes) |
+| Botão | **Entrar** (`.btn-primary`, 44 px, largura total). Durante o envio mostra "Entrando…" e fica desabilitado |
+| Erro | Caixa `.alert-error` com ícone de alerta e `role="alert"`. Mensagens: "Informe e-mail e senha." ou "E-mail ou senha inválidos." |
+| Metade direita: "Mercado de hoje" | Status do pregão com a data do fechamento; Ibovespa em destaque (44 px), variação, mínima e máxima e gráfico de 60 pregões; cartões de Dólar e Brent; tabela **Ações acompanhadas** (código, nome, minigráfico de 30 dias, preço e pílula da variação, ordenada da maior para a menor alta, com o resumo "N em alta, M em queda"); nota "Cotações de fechamento de dd/mm. Fonte: Yahoo Finance." |
+
+**Visibilidade:** o painel da direita é **público**: aparece antes do login. Qualquer pessoa com o link vê quais ações são acompanhadas e seus preços (decisão do produto). Ele carrega em streaming (`<Suspense>`), então o formulário aparece na hora; sem dados no banco, o painel fica vazio e o login continua funcionando.
 
 ### 6.2 Painel do dia (`/`)
 
-**Fonte de dados:** última análise de cada ação (`DISTINCT ON (code)` em `analyses`, ordenada pela nota) + 30 últimos fechamentos de cada ação (`stock_daily`).
+**Fonte de dados:** a última análise de cada ação, ordenada pela nota (maior primeiro), e os 30 últimos fechamentos de cada ação.
 
 ```
-┌ Header ─────────────────────────────────────────────────────────────┐
-│ Painel do dia                               Atualizado em dd/mm hh:mm│
-│ ┌Ações analisadas┐┌Nota média┐┌Maior nota┐┌Menor nota┐              │
-│ (Comprar: 3) (Manter: 2) (Observar: 7) (Reduzir: 2)   ← contagem    │
-│ ┌Card PETR4──────────┐┌Card WEGE3─────────┐┌Card ...──────────┐     │
-│ │PETR4      R$ 44,02 ││                   ││                  │     │
-│ │Petrobras    -0,98% ││                   ││                  │     │
-│ │~~~ minigráfico ~~~ ││                   ││                  │     │
-│ │[55] Lateral [Manter]│                   ││                  │     │
-│ │Tendência·Confiança·Médias               ││                  │     │
-│ │Resumo (3 linhas)   ││                   ││                  │     │
-│ │Compra Stop Alvo    ││                   ││                  │     │
-│ │Suporte Resist. Vol.││                   ││                  │     │
-│ │Posição sugerida    ││                   ││                  │     │
-│ └────────────────────┘└───────────────────┘└──────────────────┘     │
-│ ┌Comparativo (tabela)──────────────────────────────────────────────┐│
+┌ Header (Painel ativo) ──────────────────────────────────────────────┐
+│ Painel do dia                          Atualizado em dd/mm/aaaa hh:mm│
+│ ┌Ações analisadas┐┌Nota média [Lateral]┐┌Maior nota┐┌Menor nota┐     │
+│ (Comprar: 3) (Manter: 2) (Observar: 7) (Reduzir: 2)                  │
+│ ┌Card PETR4──────────────┐┌Card WEGE3───────────┐┌Card ...────────┐ │
+│ │PETR4          R$ 44,02 ││                     ││                │ │
+│ │Petrobras        -0,98% ││                     ││                │ │
+│ │~~~ minigráfico 30d ~~~ ││                     ││                │ │
+│ │[55] Lateral   [Manter] ││                     ││                │ │
+│ │Tendência·Confiança·Médias                     ││                │ │
+│ │Frase-resumo (3 linhas) ││                     ││                │ │
+│ │Compra  Stop  Alvo      ││                     ││                │ │
+│ │Suporte Resist. Volume  ││                     ││                │ │
+│ │Posição sugerida: ...   ││                     ││                │ │
+│ └────────────────────────┘└─────────────────────┘└────────────────┘ │
+│ ┌Comparativo ─────────────────── Potencial = (alvo − preço) ÷ preço┐│
 │ │Ação Preço Dia Mín–Máx Nota Recomendação Tendência Compra Stop    ││
 │ │Alvo Potencial                                                    ││
 │ └──────────────────────────────────────────────────────────────────┘│
-│ Aviso: conteúdo gerado por IA, não é recomendação de investimento    │
-└─────────────────────────────────────────────────────────────────────┘
-```
-
-| Bloco | Conteúdo | Origem |
-|---|---|---|
-| Resumo (KPIs) | Quantidade de ações, nota média (com faixa colorida), maior e menor nota | Calculado no servidor |
-| Contagem por ação | Quantas estão em Comprar / Manter / Observar / Reduzir / Vender | `raw_result.action` |
-| Card | Código, nome, preço e variação do dia (verde/vermelho), minigráfico de 30 dias, nota, ação recomendada, etiquetas (tendência, confiança, alinhamento de médias), frase-resumo, compra/stop/alvo, suporte/resistência, volume, posição sugerida | `analyses` + `raw_result` + `stock_daily` |
-| Comparativo | Tabela com todas as ações; coluna **Potencial** = (alvo − preço) ÷ preço | Idem |
-| Estado vazio | "Nenhuma análise ainda" com instrução para rodar o workflow | — |
-
-**Grade responsiva dos cards:** 1 coluna (celular), 2 a partir de `sm` (640 px), 3 a partir de `xl` (1280 px). A tabela rola na horizontal em telas estreitas (largura mínima de 760 px).
-
-**Interação:** o card inteiro e o código na tabela levam a `/acao/[code]`.
-
-### 6.3 Detalhe da ação (`/acao/[code]`)
-
-**Fonte de dados:** até 30 análises da ação (a mais recente é a principal) + 60 pregões de `stock_daily`. Código inexistente → página 404.
-
-Ordem das seções:
-
-| # | Seção | Conteúdo |
-|---|---|---|
-| 1 | Cabeçalho | Código, nome, data/hora da análise, modelo de IA usado; preço (R$/US$) e variação |
-| 2 | Conclusão (2/3 da largura) | Nota grande + faixa, ação recomendada (pílula colorida), recomendação, tendência, confiança; frase-resumo em destaque; resumo completo; caixas "Se você não tem a ação" / "Se você já tem a ação" |
-| 3 | Pontos de entrada e saída (1/3) | Compra ideal, compra secundária, stop loss, alvo; potencial até o alvo (verde) e risco até o stop (vermelho); posição sugerida, plano de entrada, controle de risco |
-| 4 | Gráfico (2/3) | Linha de fechamento + MM5 + MM20 dos últimos pregões, eixo com 3 valores e datas inicial/final, legenda |
-| 5 | Pregão e Indicadores (1/3) | Abertura, máxima, mínima, fechamento anterior, amplitude, volume; MM5/10/20, desvio da MM5, suporte, resistência, força da tendência, volume. **B3:** RSI, MACD, MM60, variações de 5/20/60 dias, máxima/mínima de 52 semanas |
-| 6 | Checklist · O que fazer agora · Composição da nota | Checklist da operação; ação imediata, próxima checagem, condições a acompanhar; barras com o peso de técnicos/fundamentos/mercado/notícias, sinal mais forte de alta e de baixa, ajuste de nota (quando houver) |
-| 7 | Fundamentos e Manchetes (**só B3**) | Setor, indústria, valor de mercado, P/L, P/L projetado, P/VP, ROE, dividend yield, consenso dos analistas, preço-alvo médio; lista de manchetes com data e fonte |
-| 8 | Notícias e resultados · Catalisadores e alertas | Últimas notícias, sentimento, perspectiva de resultados; catalisadores positivos (verde), alertas de risco (vermelho), limitações dos dados |
-| 9 | Textos do relatório | Até 16 cartões: pontos-chave, justificativa, riscos, curto prazo, médio prazo, tendência, técnica, médias, volume, padrões de candles, fundamentos, destaques, setor, notícias, sentimento, temas em alta. Seções vazias não aparecem |
-| 10 | Histórico de análises | Tabela: data, nota, recomendação, tendência, compra, stop, alvo |
-
-**Regra geral:** todo campo é opcional. Blocos sem dados são omitidos, e valores ausentes aparecem como "—". Por isso a mesma tela serve aos relatórios da B3 e dos EUA, que têm campos diferentes.
-
-### 6.4 Swing Trade (`/swing`)
-
-**Fonte de dados:** a varredura mais recente (`swing_runs`) com seus 30 itens (`swing_picks`) + 60 pregões por ação para os minigráficos.
-
-```
-┌ Header (Swing Trade ativo) ─────────────────────────────────────────┐
-│ Swing Trade · B3                       Varredura de dd/mm/aaaa hh:mm│
-│ ┌Ações varridas┐┌Passaram no filtro┐┌Avaliadas pela IA┐┌Ibovespa┐  │
-│ ▸ Como as ações são escolhidas (expansível)                         │
-│ ┌Card #1 CXSE3 [Pullback na MM20]──────┐┌Card #2 ...──────────────┐ │
-│ │Caixa Seguridade          [Aguardar] ││                          │ │
-│ │                 Nota 90 · conf. média││                          │ │
-│ │~~~~~~~~~~ minigráfico 60d ~~~~~~~~~~││                          │ │
-│ │[Entrada][Stop -5,9%][Alvo1 +12%][Alvo2]                         │ │
-│ │RSI · ATR · vs Ibov · Liquidez · Volume · dist. MM20 · horizonte │ │
-│ │Tese (IA)                            ││                          │ │
-│ │[Gatilho de entrada][Gestão]         ││                          │ │
-│ │▸ Checklist, riscos e sinais         ││                          │ │
-│ └─────────────────────────────────────┘└──────────────────────────┘ │
-│ ┌Ranking completo (top 30) ───────────────────────────────────────┐ │
-│ │# Ação Setup Nota Preço Stop Alvo2R Risco RSI vsIbov Liquidez IA │ │
-│ └─────────────────────────────────────────────────────────────────┘ │
-│ Aviso de risco                                                      │
+│ Aviso de IA                                                          │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
 | Bloco | Conteúdo |
 |---|---|
-| KPIs | Ações varridas, quantas passaram no filtro de liquidez, quantas a IA avaliou (e quantas com "Operar"), variação do Ibovespa em 20 dias e situação frente à MM50 |
-| "Como as ações são escolhidas" | Elemento `<details>` com os critérios de pontuação, stop, alvos, penalidades e a regra de **tamanho da posição**: quantidade = (capital × 1%) ÷ (entrada − stop) |
-| Card da ação selecionada | Posição no ranking, código, setup, nome, veredito da IA (verde **Operar**, âmbar **Aguardar**, vermelho **Evitar**), nota e confiança, minigráfico, 4 níveis (entrada, stop, alvo 1, alvo 2 com %), etiquetas técnicas, tese, gatilho de entrada, gestão. A seção expansível mostra checklist, riscos, sinais a favor, alertas técnicos e notícias consideradas |
-| Ranking completo | As 30 melhores notas, incluindo as que não foram à IA (coluna IA com "—") |
-| Estado vazio | "Nenhuma varredura ainda" |
+| Título | "Painel do dia" com "Atualizado em" (data e hora da análise mais recente) e, à direita, o **painel de mercado**: status do pregão, data do fechamento e Ibovespa, dólar e Brent com variação e minigráfico. O painel só aparece quando há cotações no banco |
+| KPIs (2 colunas no celular, 4 a partir de 768 px) | **Ações analisadas**, **Nota média** (com pílula da faixa: Forte alta, Alta, Lateral ou Baixa), **Maior nota** e **Menor nota** (número na cor da faixa e código da ação) |
+| Contadores por recomendação | Pílulas coloridas com quantas ações estão em Comprar, Manter, Observar, Reduzir, Vender, Evitar ou Alerta, sempre nessa ordem |
+| Cards das ações | Um por ação, ordenados pela nota (detalhes abaixo) |
+| Comparativo | Tabela com todas as ações; a coluna **Potencial** = (alvo − preço) ÷ preço |
+| Estado vazio | "Nenhuma análise ainda", com a instrução de rodar o workflow no GitHub Actions |
 
-Cards em 1 coluna até `lg` (1024 px) e em 2 colunas acima disso.
+**Card de ação** (o card inteiro é um link para o detalhe; no hover, a borda fica verde `--pos`):
+
+| Parte | Conteúdo |
+|---|---|
+| Topo | Código (mono, negrito) e nome da empresa; à direita, preço e variação do dia (verde ou vermelho) |
+| Minigráfico | 30 pregões, 40 px de altura; `--pos` se o período subiu, `--neg` se caiu |
+| Nota e ação | Selo da nota com rótulo da faixa e, à direita, pílula da recomendação (Comprar, Manter etc.) |
+| Etiquetas | **Tendência:** texto da IA · **Confiança:** Alta, Média ou Baixa · "Médias alinhadas (alta)" ou "Médias sem alinhamento" |
+| Resumo | Frase-resumo da IA, limitada a 3 linhas |
+| Níveis | Grade de 3 colunas: **Compra**, **Stop** (vermelho), **Alvo** (verde); **Suporte**, **Resistência**, **Volume** (relativo, ex. 1,30×) |
+| Posição | "Posição sugerida: ..." quando a IA informar |
+
+**Comparativo:** colunas Ação (link sublinhado para o detalhe), Preço, Dia, Mín–Máx do dia, Nota (selo colorido), Recomendação (pílula), Tendência, Compra, Stop (vermelho), Alvo (verde) e Potencial (verde ou vermelho, em negrito). A tabela tem largura mínima de 760 px e rola na horizontal em telas estreitas.
+
+**Grade dos cards:** colunas automáticas de no mínimo 340 px. Isso dá 1 coluna no celular, 2 em telas médias e 3 em telas largas.
+
+### 6.3 Detalhe da ação (`/acao/[code]`)
+
+**Fonte de dados:** até 30 análises da ação (a mais recente é a principal) e 60 pregões de cotações. Um código sem análises leva à página 404.
+
+Ordem das seções:
+
+| # | Seção | Conteúdo |
+|---|---|---|
+| 1 | Voltar | Link "← Voltar ao painel" |
+| 2 | Cabeçalho | Código (`.ticker`, Mono 40 px) e nome da empresa; etiquetas de **setor** e **tipo do papel** (final 3 = ação ordinária, 4/5/6 = preferencial, 11 = unit); data e hora da análise e o modelo de IA. À direita, o **cartão de preço**: "Fechamento de dd/mm", preço (36 px), pílula da variação e variação em R$ "no dia"; **faixa do dia** (mínima–máxima, com o volume) e **faixa de 52 semanas** (com "% da faixa"), cada uma com trilho e marcador na posição do preço; Ibovespa, dólar e Brent; nota de fechamento e quando o pregão reabre |
+| 3 | Conclusão (≈ 2/3 da largura) | Selo grande da nota com a faixa e a legenda "nota de 0 a 100", pílula da recomendação, além de **Recomendação**, **Tendência** e **Confiança**. Abaixo, a frase-resumo em destaque (`.lead`, 18 px, fundo `surface-2`), o resumo completo e as caixas **"Se você não tem a ação"** e **"Se você já tem a ação"** |
+| 4 | Pontos de entrada e saída (≈ 1/3) | **Compra ideal**, **Compra secundária**, **Stop loss** (vermelho) e **Alvo** (verde). Mostra a **barra de risco × potencial** (trecho vermelho proporcional à queda até o stop, verde à alta até o alvo, com "Risco −x%", "Potencial +y%" e "Relação risco/retorno de 1 : z"), e os textos **Posição sugerida**, **Plano de entrada** e **Controle de risco** |
+| 5 | Gráfico (≈ 2/3) | "Gráfico · N pregões": linha de fechamento (com marcador no último pregão), MM5 e MM20; linhas tracejadas de **Alvo** (verde), **Compra** (cinza) e **Stop** (vermelho) com o valor à direita; datas inicial e final e legenda no cabeçalho. Sem níveis, mostra 3 linhas de grade com o preço |
+| 6 | Pregão e Indicadores (≈ 1/3) | **Pregão:** abertura, máxima, mínima, fechamento anterior, amplitude e volume. **Indicadores:** MM5, MM10, MM20, MM60, desvio da MM5, força da tendência (Forte, Moderada ou Fraca), suporte, resistência, RSI 14, MACD, volume relativo, variações de 5, 20 e 60 dias, e máxima e mínima de 52 semanas. Indicadores sem valor são omitidos |
+| 7 | Checklist · O que fazer agora · Composição da nota | **Checklist da operação:** itens com selo ✓ verde, ! âmbar ou ✕ vermelho. **O que fazer agora:** ação imediata, próxima checagem e condições a acompanhar. **Composição da nota:** barras com o peso de Técnicos, Fundamentos, Mercado e Notícias, o sinal mais forte de alta e de baixa, e o ajuste de nota com o motivo (quando houver) |
+| 8 | Fundamentos e Manchetes (**B3**) | **Fundamentos** (com etiqueta "B3"): setor, indústria, valor de mercado, P/L, P/L projetado, P/VP, ROE, dividend yield, consenso dos analistas e preço-alvo médio. **Manchetes:** título, data e veículo |
+| 9 | Notícias e resultados · Catalisadores e alertas | Últimas notícias, sentimento (pílula Positivo, Neutro ou Negativo + texto) e perspectiva de resultados. Catalisadores positivos (marcador verde), alertas de risco (marcador vermelho) e limitações dos dados |
+| 10 | Textos do relatório | Até 16 cartões: pontos-chave, justificativa, riscos, curto prazo, médio prazo, tendência, análise técnica, médias móveis, volume, padrões de candles, fundamentos, destaques da empresa, setor, notícias, sentimento do mercado e temas em alta. Os vazios não aparecem |
+| 11 | Histórico de análises | Tabela com data, nota (selo), recomendação, tendência, compra, stop e alvo (largura mínima de 680 px) |
+
+**Layout:** os pares das seções 3–4 e 5–6 ficam lado a lado em telas largas e empilham em telas estreitas (blocos flexíveis com base de 560 px e 320 px). As seções 7, 8 e 9 usam grades automáticas.
+
+### 6.4 Swing Trade (`/swing`)
+
+**Fonte de dados:** a varredura mais recente, com seus 30 itens, e 60 pregões por ação para os minigráficos.
+
+```
+┌ Header (Swing Trade ativo) ─────────────────────────────────────────┐
+│ Swing Trade · B3                       Varredura de dd/mm/aaaa hh:mm│
+│ ┌Ações varridas┐┌Passaram no filtro┐┌Avaliadas pela IA [n Operar]┐┌Ibovespa (20 dias)┐
+│ ▸ Como as ações são escolhidas (expansível)                         │
+│ ┌Card #1 CXSE3 [Pullback na MM20]──────┐┌Card #2 ...──────────────┐ │
+│ │Caixa Seguridade          [Aguardar]ⓘ││                          │ │
+│ │                 Nota 90 · conf. média││                          │ │
+│ │~~~~~~~~~~ minigráfico 60d ~~~~~~~~~~││                          │ │
+│ │[Entrada][Stop -5,9%][Alvo 1 (2R)][Alvo 2 (3R)]                  │ │
+│ │RSI · ATR · vs Ibov · Liquidez · Volume · dist. MM20 · Horizonte │ │
+│ │Tese (IA)                            ││                          │ │
+│ │[Gatilho de entrada][Gestão]         ││                          │ │
+│ │▸ Checklist, riscos e sinais         ││                          │ │
+│ └─────────────────────────────────────┘└──────────────────────────┘ │
+│ ┌Ranking completo (top 30) ──────────── Desempate por força relativa┐│
+│ │# Ação Setup Nota Preço Stop Alvo2R Risco RSI vsIbov Liquidez IA ││
+│ └─────────────────────────────────────────────────────────────────┘ │
+│ Aviso de risco                                                      │
+└─────────────────────────────────────────────────────────────────────┘
+ⓘ = termo com balão explicativo (sublinhado pontilhado)
+```
+
+| Bloco | Conteúdo |
+|---|---|
+| Título | "Swing Trade · B3" com a data e hora da varredura e, à direita, o **painel de mercado** (o mesmo do painel do dia) |
+| KPIs | **Ações varridas** (universo de ações líquidas), **Passaram no filtro** (liquidez ≥ R$ 20 mi/dia), **Avaliadas pela IA** (nota ≥ 55 e com setup, com pílula "n Operar") e **Ibovespa (20 dias)** (variação em % e posição frente à MM50) |
+| "Como as ações são escolhidas" | Seção expansível (`<details>`) com quatro explicações: **Pontuação (0–100)**, **Setups**, **Stop e alvos** (inclui que stop e alvos valem por preço, não por prazo) e **Tamanho da posição**: quantidade = (capital × 1%) ÷ (entrada − stop) |
+| Cards das ações avaliadas | Uma por ação revisada pela IA, em 1 coluna até 1024 px e em 2 colunas acima disso (detalhes abaixo) |
+| Ranking completo | As 30 melhores notas, incluindo as que não foram à IA (coluna IA com "—"); largura mínima de 900 px |
+| Estado vazio | "Nenhuma varredura ainda" |
+| Aviso | "Swing trade envolve risco de perda. Critérios técnicos sem backtest e vereditos gerados por IA. Não é recomendação de investimento." |
+
+**Card da ação avaliada:**
+
+| Parte | Conteúdo |
+|---|---|
+| Topo | Posição no ranking (#1), código, etiqueta do setup e nome da empresa. À direita, pílula do veredito (**Operar** verde, **Aguardar** âmbar, **Evitar** vermelho), nota e confiança |
+| Minigráfico | 60 pregões, 44 px de altura |
+| Níveis | **Entrada**, **Stop** (% em vermelho), **Alvo 1 (2R)** e **Alvo 2 (3R)** (% em verde), com o valor em R$ e a distância até o preço atual |
+| Etiquetas técnicas | RSI, ATR, vs Ibov, Liquidez, Volume, dist. MM20 e Horizonte |
+| Tese (IA) | 2 a 3 frases explicando o porquê |
+| Caixas | **Gatilho de entrada** (condição objetiva para comprar) e **Gestão** (como conduzir depois de entrar) |
+| Expansível | "Checklist, riscos e sinais": checklist da IA, riscos, sinais a favor (com os alertas técnicos marcados "Atenção:") e notícias consideradas |
+
+**Ranking completo:** colunas #, Ação, Setup, Nota (selo), Preço, Stop (vermelho), Alvo 2R (verde), Risco (%), RSI, vs Ibov (verde ou vermelho), Liquidez (compacta, ex. 25,3 mi) e IA (pílula do veredito).
+
+### 6.5 Balões explicativos (`InfoTip`)
+
+Na tela de swing trade, os termos técnicos têm um **balão com uma explicação curta**. Esses termos aparecem com sublinhado pontilhado e cursor de ajuda.
+
+| Como abrir | Comportamento |
+|---|---|
+| Mouse | Abre ao passar o mouse e fecha ao sair |
+| Toque (celular) | Abre e fecha com um toque |
+| Teclado | Abre ao focar com Tab; **Esc** fecha |
+| Rolagem ou redimensionamento | Fecha o balão |
+
+O balão é desenhado por cima da página, com posição fixa. Por isso não é cortado pela rolagem da tabela. Ele abre abaixo do termo, ou acima quando não há espaço embaixo, e nunca sai da tela.
+
+**Onde aparece:**
+- **Ranking completo:** cabeçalhos Setup, Nota, Preço, Stop, Alvo 2R, Risco, RSI, vs Ibov, Liquidez e IA, além da pílula do veredito em cada linha.
+- **Cards:** Nota, veredito, Entrada, Stop, Alvo 1 (2R), Alvo 2 (3R), RSI, ATR, vs Ibov, Liquidez, Volume, dist. MM20, Horizonte, Gatilho de entrada e Gestão.
+
+**Textos (arquivo `web/src/lib/glossary.ts`):**
+
+| Termo | Explicação exibida |
+|---|---|
+| Nota | Pontuação técnica de 0 a 100: tendência, momento, força contra o Ibovespa e setup. Quanto maior, melhor o quadro gráfico |
+| Setup | Padrão gráfico encontrado: rompimento, pullback na MM20 ou tendência de alta |
+| Preço | Último preço de fechamento usado na análise |
+| Entrada | Preço de referência; a compra só deve ser feita quando o gatilho de entrada acontecer |
+| **Stop** | Preço de saída para limitar o prejuízo. Se a ação cair até esse valor, venda e encerre. **Vale por preço, não por prazo:** pode acontecer no 1º dia ou no 10º |
+| **Alvo 2R** | Preço para realizar o lucro. R é o risco (entrada − stop); 2R é ganhar o dobro do que arrisca. Ex.: entrada R$ 10 e stop R$ 9 → R = R$ 1 → alvo R$ 12 |
+| Alvo 1 / Alvo 2 | 2R (costuma-se vender parte aqui) / 3R (para a parte mantida após o alvo 1) |
+| Risco | Quanto o preço cai, em %, até o stop |
+| RSI | Índice de força de 0 a 100: entre 50 e 68 indica alta saudável; acima de 70, sobrecompra |
+| ATR | Oscilação média diária (14 dias); quanto maior, mais distante precisa ficar o stop |
+| vs Ibov | Desempenho em 20 dias menos o do Ibovespa, em pontos percentuais |
+| Liquidez | Volume financeiro médio por dia (20 dias) |
+| Volume | Volume do último pregão comparado à média de 20 dias |
+| dist. MM20 | Distância até a média de 20 dias; acima de 8% indica ação esticada |
+| Horizonte | Prazo estimado da operação; se nem stop nem alvo forem atingidos, reavalie ou encerre |
+| Gatilho de entrada | Condição que precisa acontecer antes de comprar; sem ela, não entre |
+| Gestão | Como conduzir depois de entrar: subir o stop, realizar parcial etc. |
+
+**Vereditos:** o balão explica o que fazer e mostra, logo abaixo, o **gatilho específico daquela ação** gerado pela IA (exceto em Evitar).
+
+| Veredito | Explicação |
+|---|---|
+| **Operar** | Setup válido. Compre somente quando o gatilho de entrada acontecer, já com stop e alvo definidos |
+| **Aguardar** | Ainda não compre. Espere o gatilho acontecer (ex.: fechar acima de um preço). Se não acontecer, não opere |
+| **Evitar** | Não opere. O risco está maior que o potencial de ganho neste momento |
 
 ---
 
 ## 7. Design system
 
-Implementado em `web/src/app/globals.css` (tokens + classes utilitárias) sobre **Tailwind CSS 4**, com componentes em `web/src/components/`.
+Implementado em `web/src/app/globals.css` (tokens e classes de componente) sobre **Tailwind CSS 4**, com componentes React em `web/src/components/`. A referência visual é o pacote **tema escuro** em `docs/design/tema-escuro/`: telas em HTML, prévias em PNG (1440 px e 390 px), `tokens.css`, `tokens.json`, guia de componentes (`componentes.html`), logo e ícones.
 
 ### 7.1 Princípios
 
 1. **Dados em primeiro lugar:** números em fonte monoespaçada com algarismos tabulares, para que colunas e valores fiquem alinhados.
-2. **Cor com significado:** verde = alta/positivo, vermelho = baixa/negativo/risco, âmbar = neutro/cautela. A cor nunca é decorativa.
-3. **Superfícies discretas:** cartões com borda fina e sem sombra; o destaque vem do conteúdo.
-4. **Tema claro e escuro automático:** segue a preferência do sistema operacional (`prefers-color-scheme`).
-5. **Degradação elegante:** campos ausentes viram "—" e blocos vazios não aparecem.
+2. **Cores de mercado só para o que é mercado:** verde (`--pos`) marca alta e alvo, vermelho (`--neg`) marca queda e stop, âmbar (`--amb`) marca lateral, observar e pregão encerrado. A cor nunca é decorativa.
+3. **Fundo grafite azulado e cartões um tom acima:** a profundidade vem das camadas e da borda fina (`--line`), não de sombra.
+4. **Contexto do mercado no canto superior direito:** status do pregão, Ibovespa, dólar e Brent, cada um com minigráfico.
+5. **Escuro como padrão, claro adaptado:** o tema escuro é o do pacote; o claro aplica a mesma lógica com contraste ≥ 4,5:1 e vale quando o sistema operacional está no claro (`prefers-color-scheme`).
+6. **Degradação elegante:** campos ausentes viram "—" e blocos vazios não aparecem.
+7. **Explicar sem poluir:** termos técnicos ganham balão curto em vez de textos longos na tela.
 
-### 7.2 Tokens de cor
+### 7.2 Cores
 
-| Token | Uso | Claro | Escuro |
+**Tokens de superfície e texto:**
+
+| Token | Classe Tailwind | Uso | Escuro (padrão do pacote) | Claro (adaptado) |
+|---|---|---|---|---|
+| `--background` | `bg-background` | Fundo da página, campos | `#0E1218` | `#F7F8FA` |
+| `--surface` | `bg-surface` | Cartões, cabeçalho, metade direita do login | `#151A22` | `#FFFFFF` |
+| `--surface-2` | `bg-surface-2` | Item ativo, linha em hover, frase-resumo, avatar | `#1D232D` | `#EEF0F3` |
+| `--line` | `border-line` | Bordas e divisórias | `#29313D` | `#E2E5EA` |
+| `--foreground` | `text-foreground` | Texto principal; fundo do balão explicativo | `#E7EAEF` | `#14171C` |
+| `--muted` | `text-muted` | Rótulos e texto secundário | `#98A3B3` | `#5D6673` |
+| `--placeholder` | — | Texto de exemplo nos campos | `#7D889A` | `#7D889A` |
+
+**Cores de mercado:**
+
+| Token | Classe | Uso | Escuro | Claro |
+|---|---|---|---|---|
+| `--pos` | `.pos`, `text-pos` | Alta, alvo, potencial; foco de campo | `#47D19B` | `#047857` |
+| `--neg` | `.neg`, `text-neg` | Queda, stop, risco, erro | `#F47C7C` | `#C81E1E` |
+| `--amb` | `.amb`, `text-amb` | Lateral, observar, pregão encerrado | `#F2B552` | `#B45309` |
+
+**Tons das notas e recomendações** (fundo = cor do tom a 16%; texto = cor clara do tom):
+
+| Classe | Atalho | Fundo (escuro / claro) | Texto (escuro / claro) | Significado |
+|---|---|---|---|---|
+| `.tone-strong-up` | `.su` | `#10B981` / `#059669` | `#47D19B` / `#047857` | Forte alta · Comprar · Operar |
+| `.tone-up` | `.up` | `#34D399` / `#10B981` | `#86E3BE` / `#047857` | Alta · Manter |
+| `.tone-neutral` | `.ne` | `#F59E0B` / `#D97706` | `#F2B552` / `#B45309` | Lateral · Observar · Aguardar |
+| `.tone-down` | `.dn` | `#EF4444` / `#DC2626` | `#F47C7C` / `#C81E1E` | Baixa · Reduzir · Vender · Evitar · Alerta |
+
+Cada tom define `--tone` e `--tone-fg`, aplicados por `.tone-bg` (fundo a 16% + texto no tom) e `.tone-fg` (só o texto).
+
+**Gráficos, foco e marca:**
+
+| Token | Uso | Escuro | Claro |
 |---|---|---|---|
-| `--background` / `bg-background` | Fundo da página, campos de formulário | `#f7f8fa` | `#0b0e13` |
-| `--foreground` / `text-foreground` | Texto principal | `#14171c` | `#e8ebf0` |
-| `--surface` / `bg-surface` | Cartões | `#ffffff` | `#12161d` |
-| `--surface-2` / `bg-surface-2` | Etiquetas, áreas internas, hover de linha | `#eef0f3` | `#1b2029` |
-| `--line` / `border-line` | Bordas e divisores | `#e2e5ea` | `#232a35` |
-| `--muted` / `text-muted` | Texto secundário, rótulos | `#5d6673` | `#8b95a5` |
+| `--chart-close` | Linha de fechamento | `#E7EAEF` | `#14171C` |
+| `--chart-ma5` | MM5; barras da composição da nota | `#6FA8FF` | `#2563EB` |
+| `--chart-ma20` | MM20 | `#F2B552` | `#B45309` |
+| `--chart-track` | Trecho percorrido das faixas de preço | `#3A4659` | `#C9D0DA` |
+| `--focus` | Contorno de foco do teclado | `#7FB3FF` | `#2563EB` |
+| `--color-brand` (`bg-brand`) | Botão principal | `#059669` (hover `#047857`) | igual |
+| `--logo-bg` / `--logo-ink` / `--logo-accent` | Logo | `#E7EAEF` / `#0E1218` / `#059669` | `#14171C` / `#FFFFFF` / `#47D19B` |
 
-**Cores semânticas (iguais nos dois temas):**
+**Outras cores:**
 
-| Classe de tom | Cor | Significado |
-|---|---|---|
-| `.tone-strong-up` | `#059669` | Forte alta · Comprar · Operar |
-| `.tone-up` | `#10b981` | Alta · Manter |
-| `.tone-neutral` | `#d97706` | Lateral · Observar · Aguardar |
-| `.tone-down` | `#dc2626` | Baixa · Reduzir · Vender · Evitar |
-
-Cada tom define `--tone`, aplicado por:
-- `.tone-bg`: fundo com 15% da cor (`color-mix`) e texto na cor cheia (pílulas, selos de nota);
-- `.tone-fg`: só o texto na cor.
-
-**Cores pontuais do Tailwind:**
-
-| Uso | Classe / valor |
+| Uso | Valor |
 |---|---|
-| Botão primário | `bg-emerald-600`, hover `emerald-500` |
-| Variação positiva / potencial | `text-emerald-500` |
-| Variação negativa / risco | `text-red-500` |
-| Foco de campo | borda `emerald-500` + anel `emerald-500/20` |
-| Gráfico: fechamento / MM5 / MM20 | `emerald-500` / `sky-400` / `amber-400` |
-| Minigráfico | `#10b981` se subiu no período, `#ef4444` se caiu (área com 10% de opacidade) |
-| Barras de composição da nota | `bg-emerald-500` sobre trilho `bg-surface-2` |
+| Minigráficos | `--pos` se o período subiu, `--neg` se caiu; área com 10% de opacidade (sem área no painel de mercado) |
+| Linhas do gráfico | Alvo `--pos`, Compra `--muted`, Stop `--neg`, tracejadas a 60% |
+| Barra de risco × potencial | `--neg` / `--pos` |
+| Marcadores de catalisadores / alertas | `--pos` / `--neg` |
+| Caixa de erro | Borda `--neg` a 35%, fundo `--neg` a 10%, texto `--neg` |
+| Foco de campo | Borda `--pos` + anel `--pos` a 20% |
+| Hover de card clicável | Borda `--pos` |
+| Status do pregão | Bolinha `--amb` (encerrado) ou `--pos` (aberto) |
+
+**Faixas da nota (`scoreTone`):** > 70 Forte alta (`su`) · 61–70 Alta (`up`) · 40–60 Lateral (`ne`) · < 40 Baixa (`dn`) · sem nota (`ne`).
+
+**Recomendações (`actionTone`):** buy/add → Comprar (`su`) · hold → Manter (`up`) · watch → Observar (`ne`) · reduce → Reduzir · sell → Vender · avoid → Evitar · alert → Alerta (todos `dn`).
+
+**Vereditos do swing (`verdictTone`):** Operar → `su` · Aguardar → `ne` · Evitar → `dn`.
 
 ### 7.3 Tipografia
 
-| Papel | Fonte | Classes |
-|---|---|---|
-| Texto geral | Geist Sans (`--font-sans`) | padrão do `body` |
-| Números, códigos de ação, preços | Geist Mono (`--font-mono`) | `font-mono tabular-nums` |
-| Título de página | Geist Sans | `text-2xl font-semibold tracking-tight` |
-| Código da ação no detalhe | Geist Mono | `text-3xl font-semibold` |
-| Título de cartão/seção | Geist Sans | `text-sm font-semibold` |
-| Rótulos | Geist Sans | `text-xs text-muted` |
-| Corpo de relatório | Geist Sans | `text-sm leading-relaxed`, `whitespace-pre-line` |
+Fontes **Geist** (texto) e **Geist Mono** (números e códigos), via `next/font/google`.
 
-Idioma do documento: `pt-BR`.
+| Papel | Classe | Fonte | Tamanho / peso |
+|---|---|---|---|
+| Código da ação no detalhe | `.ticker` | Geist Mono | 40 px / 600 (32 px no celular) |
+| Preço no detalhe | `.price-xl` | Geist Mono | 36 px / 600 (28 px no celular) |
+| Ibovespa no login | — | Geist Mono | 44 px / 600 |
+| Título de página | `.page-title` | Geist | 32 px / 600, espaçamento −0,02em (26 px no celular) |
+| Valor de KPI | `.kpi__value` | Geist Mono | 26 px / 600 |
+| Frase-resumo da conclusão | `.lead` | Geist | 18 px / 500 |
+| Título de cartão | `.card-title` | Geist | 14 px / 600 |
+| Texto base | — | Geist | 14 px |
+| Texto secundário, tabelas | — | Geist | 13 px |
+| Rótulos | `.kpi__label`, `.stat__label`, `.level__label` | Geist | 11–12 px, `--muted` |
+| Corpo de relatório | — | Geist | 14 px, altura de linha 1,65 |
+| Números em geral | `.mono` | Geist Mono | algarismos tabulares |
 
 ### 7.4 Espaçamento, forma e layout
 
 | Elemento | Valor |
 |---|---|
-| Largura do conteúdo | `max-w-7xl` (1280 px), centralizado |
-| Margem lateral | `px-4` (16 px) |
-| Respiro vertical da página | `py-8` |
-| Espaço entre cartões | `gap-4` (KPIs: `gap-3`) |
-| Padding de cartão | `p-5` (KPIs: `p-4`) |
-| Raio: cartões | `rounded-xl` |
-| Raio: campos, botões, níveis | `rounded-lg` |
-| Raio: etiquetas | `rounded-md` |
-| Raio: pílulas e contadores | `rounded-full` |
+| Largura do conteúdo | máx. 1280 px, centralizado, margem lateral de 16 px |
+| Espaçamento | múltiplos de 4 px; cartões com padding de 16–20 px e 16 px entre si |
+| Raio: cartão, KPI | 14 px |
+| Raio: campo, botão, busca, nível, quadro interno, caixa de erro | 10 px |
+| Raio: navegação, balão, item da busca | 8 px |
+| Raio: selo de nota grande (64×56) | 12 px |
+| Raio: chip, etiqueta, selo em tabela | 6 px |
+| Raio: pílula, avatar | 999 px |
+| Raio: logo | 13/48 do tamanho |
+| Painel de mercado | 420 px de largura à direita do título (460 px no detalhe); largura total no celular |
 
-**Pontos de quebra (Tailwind):** `sm` 640 px · `md` 768 px · `lg` 1024 px · `xl` 1280 px. Tabelas largas ficam dentro de `overflow-x-auto` com largura mínima, para rolar na horizontal no celular sem quebrar a página.
+**Responsividade:** grades automáticas (`auto-fit`/`auto-fill`) e blocos flexíveis com largura-base. Pontos de quebra explícitos: `sm` (640 px: busca no cabeçalho e painel de mercado ao lado do título), `md` (768 px: KPIs em 4 colunas) e `lg` (1024 px: login em duas metades e cards do swing em 2 colunas). Tabelas largas rolam na horizontal dentro de `.table-wrap`.
 
 ### 7.5 Classes de componente (`globals.css`)
 
 | Classe | Definição | Uso |
 |---|---|---|
-| `.card` | `rounded-xl border border-line bg-surface` | Todo cartão do sistema |
-| `.input` | borda `line`, fundo `background`, `px-3 py-2 text-sm`, foco verde com anel | Campos do login |
+| `.card` | Borda 1 px `--line`, raio 12, fundo `--surface` | Todo cartão |
+| `.card--link` | Transição de borda; hover com borda `--pos` | Cards clicáveis do painel |
+| `.input` | Borda `--line`, fundo `--background`, raio 10, padding 11×14, foco com borda e anel `--pos` | Campos do login |
+| `.btn-primary` | Fundo `#059669`, texto branco 600, altura mín. 44 px, raio 10; hover `#047857`; desabilitado com opacidade 60% | Botão Entrar |
+| `.btn-ghost` | Borda `--line`, fundo transparente, 13 px / 500; hover `--surface-2` | Botão Sair |
+| `.pill` (+ `--sm`, `--md`) | Raio 999, 12–13 px / 600 | Recomendação, veredito, contadores, faixa |
+| `.score-badge` (+ `--large`) | 40×32 (64×56), mono 15 (26) / 700 | Selo da nota |
+| `.score-chip` | Mín. 32 px, mono / 700, raio 6 | Nota em tabelas |
+| `.chip` | Fundo `--surface-2`, 11 px cinza; valor em `<b>` mono | Etiquetas técnicas |
+| `.tag` | Fundo `--surface-2`, 11 px / 500, raio 6 | Setup, etiqueta "B3" |
+| `.level` (`__label`, `__value`, `__pct`) | Borda, raio 8, padding 10×12 | Entrada, stop, alvos do swing |
+| `.kpi` (`__label`, `__value`, `__hint`) | Cartão com padding 16 | Indicadores do topo |
+| `.stat__label`, `.stat__value` | 11 px cinza / 13 px mono | Níveis dos cards do painel |
+| `.alert-error` | Caixa vermelha translúcida | Erro de login |
+| `.table-wrap`, `.table` | Rolagem horizontal; células 9×12; hover de linha `--surface-2`; `.num` alinha à direita em mono; `.center` centraliza | Todas as tabelas |
+| `.info-tip`, `.info-tip--plain`, `.info-tip__bubble` | Sublinhado pontilhado e cursor de ajuda; variante sem sublinhado (pílulas); balão fixo, máx. 280 px, z-index 50 | Balões explicativos |
+| `.bar > span` | Trilho de 6 px com preenchimento `--chart-ma5` | Composição da nota |
+| `.nav-link` | Pílula de navegação; ativo com `aria-current` em `--surface-2` | Menu do cabeçalho |
+| `.avatar` | Círculo de 32 px com as iniciais | Cabeçalho |
+| `.search-input`, `.search-list` | Campo de busca com ícone; lista de sugestões flutuante | Busca de ação |
+| `.rr-bar` | Barra de 6 px dividida em risco (`--neg`) e potencial (`--pos`) | Detalhe |
+| `.ticker`, `.price-xl`, `.lead` | Ver tipografia | Detalhe |
+| `.skeleton` | Fundo `--surface-2` pulsando (1,6 s) | Carregamento |
+| `.page-title`, `.card-title` | Ver tipografia | Títulos |
+| `.chevron` | Gira 180° quando o `<details>` abre | Seções expansíveis |
+| `.t-light`, `.t-dark` | Forçam um tema | Disponíveis; o app não usa (segue o sistema) |
 
 ### 7.6 Componentes React
 
-**Compartilhados** (`web/src/components/`):
+**Compartilhados (`web/src/components/`):**
 
 | Componente | Props | Descrição |
 |---|---|---|
-| `Header` | `userName`, `active?` (`"/"` \| `"/swing"`) | Barra superior: logo, menu com item ativo, usuário, botão Sair (Server Action) |
-| `ScoreBadge` | `score`, `large?` | Selo com a nota (fundo do tom) + rótulo da faixa. Tamanho normal 40×32 px; grande 64×56 px |
-| `Sparkline` | `values[]` | Minigráfico SVG (área + linha), cor pela direção do período, sem eixos; 40 px de altura e largura total |
-| `PriceChart` | `bars[]` | Gráfico SVG responsivo (720×220 de viewBox): fechamento, MM5, MM20, 3 linhas de grade tracejadas, datas nas pontas, legenda |
-| `PageSkeleton` | — | Esqueleto pulsante (cabeçalho, título, 6 cartões) exibido enquanto os dados carregam |
+| `Header` | `userName`, `active?`, `stocks`, `status` | Barra superior com logo e nome, menu em pílulas, busca, status do pregão, avatar e botão Sair |
+| `MarketPanel` | `quotes`, `status`, `children?`, `footnote?` | Painel de mercado (status, fechamento, Ibovespa, dólar, Brent); some se não há cotações. Exporta também `StatusDot`, `fmtQuote` e `quotesNote` |
+| `RangeBar` | `label`, `low`, `high`, `value`, `aside?` | Faixa de preço com trilho e marcador (dia e 52 semanas) |
+| `StockSearch` | `stocks` | Busca de ação com sugestões (componente de cliente, combobox acessível) |
+| `InfoTip` | `text`, `children`, `className?` | Balão explicativo (componente de cliente; mouse, toque, teclado) |
+| `ScoreBadge` | `score`, `large?`, `showLabel?`, `caption?` | Selo da nota na cor da faixa, com rótulo e legenda opcionais |
+| `Sparkline` | `values[]`, `height?`, `width?`, `area?` | Minigráfico SVG (linha e área opcional), sem eixos, cor pela direção do período |
+| `PriceChart` / `ChartLegend` | `bars[]`, `levels?` (alvo, compra, stop) | Gráfico SVG responsivo (720×240) com fechamento, MM5, MM20, linhas de alvo/compra/stop e datas / legenda das séries |
+| `PageSkeleton` | — | Esqueleto pulsante (cabeçalho, título, 4 KPIs, 6 cartões) com `aria-busy` |
+| `Logo` | `size?`, `withName?` | Marca "Dois picos" nas cores do tema, com o nome em duas linhas opcional |
+| Ícones | `size?`, `strokeWidth?` | Os 16 do pacote (24×24, traço 2 px, `currentColor`): AlertCircle, AlertTriangle, Search, Calendar, Check, ChevronDown, ChevronRight, X, Filter, Candles, Clock, LogOut, TrendUp, TrendDown, User, ArrowLeft |
 
-**Locais** (definidos dentro das páginas):
+**Peças de UI (`web/src/components/ui.tsx`):**
+
+| Componente | Descrição |
+|---|---|
+| `Pill` | Pílula com tom (`su`, `up`, `ne`, `dn`) e tamanho (`sm`, padrão, `md`) |
+| `RiskRewardBar` | Barra de risco × potencial com a relação risco/retorno |
+| `Chip` | Etiqueta rótulo + valor (o rótulo aceita balão) |
+| `Kpi` | Cartão de indicador com rótulo, valor e dica |
+| `Level` | Bloco de preço com rótulo (aceita balão), valor e % colorido |
+| `ScoreChip` | Nota colorida para tabelas |
+| `Card` | Cartão com título e conteúdo à direita opcionais |
+| `SectionTable` | Cartão com título, legenda e tabela rolável com largura mínima |
+| `EmptyState` | Cartão central com ícone de gráfico, título e orientação |
+| `Disclaimer` | Aviso centralizado no rodapé |
+| `PageHeading` | Título da página com subtítulo e conteúdo à direita (`aside`, usado pelo painel de mercado) |
+
+**Locais (definidos dentro das páginas):**
 
 | Componente | Página | Descrição |
 |---|---|---|
-| `Stat` | Painel | Par rótulo/valor monoespaçado nos cards |
-| `Panel` | Detalhe | Cartão com título `text-sm font-semibold` |
-| `Field` | Detalhe | Rótulo + texto; não renderiza se vazio |
-| `Advice` | Detalhe | Caixa com borda para conselho de posição |
-| `KeyValues` | Detalhe | Grade de 2 colunas rótulo/valor |
-| `List` | Detalhe | Lista com marcador colorido pelo tom (verde, vermelho, neutro); "Nenhum identificado." quando vazia |
-| `Kpi` | Swing | Cartão de indicador com dica opcional |
-| `Level` | Swing | Bloco de preço (entrada, stop, alvo) com percentual colorido |
-| `Chip` | Swing | Etiqueta `bg-surface-2` |
-| `Box` | Swing | Caixa com borda (gatilho, gestão) |
-| `ListBlock` | Swing | Lista com título (checklist, riscos, sinais, notícias) |
+| `Summary`, `ExtremeKpi`, `StockCard`, `Stat`, `Comparison` | Painel | KPIs e contadores, card de ação, par rótulo/valor, tabela comparativa |
+| `MiniLevel`, `Field`, `InlineField`, `Advice`, `KeyValues`, `DotList` | Detalhe | Nível de preço, campo rótulo + texto (some se vazio), conselho de posição, grade rótulo/valor, lista com marcador colorido |
+| `PickCard`, `Explain`, `Box`, `ListBlock` | Swing | Card da ação avaliada, explicação dos critérios, caixa de gatilho e gestão, lista com título |
 
 ### 7.7 Padrões de formatação (`web/src/lib/format.ts`)
 
@@ -626,13 +846,21 @@ Idioma do documento: `pt-BR`.
 |---|---|---|
 | `fmtPrice` | `44,02` | 2 casas, padrão pt-BR |
 | `fmtMoney` | `R$ 44,02` / `US$ 352,78` | R$ quando `raw_result.currency = "BRL"` |
-| `fmtPct` | `+1,25%` / `-0,98%` | 2 casas, sinal explícito para positivos |
+| `fmtMoneyCompact` | `R$ 601,5 bi` | Valor de mercado |
+| `fmtPct` | `+1,25%` / `−0,98%` | 2 casas, sinal explícito (negativos com o sinal de menos tipográfico −) |
+| `fmtPctAbs` | `5,90%` | Sem sinal |
+| `fmtChange` | `+0,54 (+1,25%)` | Variação em valor e % |
+| `fmtSigned` | `+0,12` | Número com sinal (MACD, ajuste de nota) |
+| `fmtRatio` | `1,30×` | Volume relativo |
+| `fmtDecimal` | `58,4` | 1 casa (RSI) |
 | `fmtCompact` | `601,5 bi` / `25,3 mi` | Notação compacta pt-BR |
-| `fmtDateTime` | `16/11/2026, 18:19` | Fuso `America/Sao_Paulo` |
-| `scoreTone` | 78 → Forte alta | >70 Forte alta · >60 Alta · 40–60 Lateral · <40 Baixa |
-| `actionTone` | `watch` → Observar | buy/add → Comprar · hold → Manter · watch → Observar · reduce → Reduzir · sell/avoid → Vender / evitar · alert → Alerta |
+| `fmtDateTime` / `fmtDate` | `16/11/2026 18:19` / `16/11/2026` | Fuso `America/Sao_Paulo` |
+| `fmtDayMonth` / `fmtIsoDay` | `16/11` / `16/11/2026` | Data das manchetes / datas do gráfico |
 | `confidenceLabel` | `low` → Baixa | Também converte os rótulos chineses 高/中/低 |
 | `recommendationLabel` | `strong_buy` → Compra forte | Consenso dos analistas do Yahoo |
+| `checklistItem` | `✅ ...` → selo ✓ verde | ✅ verde, ⚠️ âmbar, ❌ vermelho |
+| `sentimentTone` | texto → Positivo, Neutro ou Negativo | Pela presença de palavras-chave |
+| `trendStrengthLabel` | 72 → Forte | ≥ 70 Forte · ≥ 50 Moderada · senão Fraca |
 | Valor ausente | `—` | Em todas as funções |
 
 ### 7.8 Estados de interface
@@ -640,20 +868,33 @@ Idioma do documento: `pt-BR`.
 | Estado | Tratamento |
 |---|---|
 | Carregando | `PageSkeleton` (via `<Suspense>`) |
-| Sem dados | Cartão central com título e orientação |
+| Sem dados | Cartão central com ícone, título e orientação |
 | Campo ausente | "—" ou bloco omitido |
-| Hover | Cartões ganham borda verde translúcida; linhas de tabela ganham fundo `surface-2`; botões clareiam |
+| Hover | Cards clicáveis ganham borda verde translúcida; linhas de tabela ganham fundo `surface-2`; itens do menu e botões ganham fundo; o botão primário escurece |
+| Balão aberto | Explicação curta sobre o termo (mouse, toque ou foco) |
+| Seção expansível | Seta gira 180° ao abrir |
 | Envio de formulário | Botão desabilitado com opacidade 60% e texto "Entrando…" |
-| Erro de login | Caixa vermelha translúcida com `role="alert"` |
+| Erro de login | Caixa vermelha translúcida com ícone e `role="alert"` |
 | Ação ou rota inexistente | 404 padrão do Next.js |
 
 ### 7.9 Acessibilidade
 
 - `lang="pt-BR"` no documento.
-- Gráficos com `role="img"` e `aria-label`; minigráficos decorativos com `aria-hidden`.
+- Contraste de texto ≥ 4,5:1 nos dois temas (tons de texto escurecidos no tema claro).
+- Gráfico com `role="img"` e `aria-label` com o período; minigráficos e logo decorativos com `aria-hidden`.
 - Esqueleto com `aria-busy` e `aria-label="Carregando"`.
+- Menu com `aria-label="Principal"` e `aria-current="page"` no item ativo.
+- Balões acessíveis por teclado (Tab para abrir, Esc para fechar), com `role="tooltip"` e `aria-describedby`.
 - Cor nunca é o único indicador: notas, vereditos e variações também têm texto ou sinal (+/−).
 - Campos de login com `<label>` associado e `autocomplete` (`email`, `current-password`).
+- A animação do esqueleto é desligada com `prefers-reduced-motion`.
+
+### 7.10 Marca e ícones
+
+- **Logo "Dois picos":** um traço que forma duas letras A e lembra um gráfico de alta, com a barra do segundo A em verde. No tema escuro, quadrado claro (`#E7EAEF`) com traço escuro; no claro, quadrado escuro (`#14171C`) com traço branco. Aparece no cabeçalho (32 px) e no login (40 px), sempre com o nome "Análise / de Ações" ao lado.
+- **Favicon:** `web/src/app/icon.svg` (traço mais grosso, sem a barra do primeiro A, legível a partir de 16 px). **Ícone da Apple:** `web/src/app/apple-icon.png` (192 px).
+- **Versões do logo** (SVG e PNG, fundo claro, fundo escuro, sem fundo, monocromática, horizontal): `docs/design/tema-escuro/logo/`. Espaço livre mínimo em volta: 1/4 da largura; tamanho mínimo: 20 px.
+- **Ícones:** grade 24×24, traço 2 px, pontas arredondadas, herdam a cor do texto e levam `aria-hidden`. SVGs avulsos em `docs/design/tema-escuro/icones/`.
 
 ---
 
@@ -675,12 +916,15 @@ Idioma do documento: `pt-BR`.
 
 Variáveis de ajuste fino dos scripts (opcionais): `GROQ_MODELS`, `B3_PAUSE_SECONDS`, `SWING_UNIVERSE`, `SWING_MIN_FIN_VOLUME`, `SWING_MIN_SCORE`, `SWING_PAUSE_SECONDS`.
 
+> Ao colar um secret, não deixe Enter nem espaço no final. Os scripts da B3 já ignoram esses caracteres, mas outras ferramentas podem não ignorar.
+
 ### 8.2 Deploy na Vercel
 
 1. *Add New → Project* → importar `francooo/appdeacoes`.
 2. **Root Directory:** `web`.
-3. Cadastrar `DATABASE_URL` e `AUTH_SECRET`.
+3. Cadastrar `DATABASE_URL` e `AUTH_SECRET` (Production, Preview e Development).
 4. *Deploy*. O framework (Next.js) é detectado automaticamente.
+5. Cada push na `main` publica uma nova versão.
 
 ### 8.3 Rodar localmente
 
@@ -708,20 +952,29 @@ python b3/swing_screener.py          # varredura de swing trade
 | Criar usuário ou trocar senha | `cd web` → `npm run create-user -- email "Nome" "nova-senha"` (atualiza se o e-mail já existe) |
 | Mudar ações do painel | Variável `B3_STOCK_LIST` no GitHub |
 | Rodar fora do horário | GitHub → Actions → *Análise diária de ações* → *Run workflow* |
-| Ver logs de uma execução | GitHub → Actions → execução → job `b3` |
+| Ver logs de uma execução | GitHub → Actions → execução → job `b3` → passo com erro |
+| Ajustar textos dos balões | Editar `web/src/lib/glossary.ts` e publicar |
 | Ticker mudou de código | Atualizar `DEFAULT_UNIVERSE` em `b3/swing_screener.py` ou definir `SWING_UNIVERSE`. Os códigos sem dados aparecem no log como "No data found" |
 | Atualizar o projeto original | `git submodule update --remote daily_stock_analysis` e commit |
 | Trocar o modelo de IA | Variável `GROQ_MODELS` (lista separada por vírgulas, em ordem de preferência) |
 
 **Limites da Groq (plano gratuito):** cerca de **8.000 tokens por minuto por modelo**. A análise da B3 usa entre 4.000 e 6.000 tokens por ação. A pausa entre ações, a espera automática ao receber erro 429 e o modelo reserva mantêm a execução dentro do limite. Para listas grandes, considere o plano pago da Groq.
 
+**Mensagens inofensivas no log:** `database is locked` ao baixar uma ação vem do cache local do `yfinance` e não afeta o banco. Só aquela ação fica sem dados na rodada.
+
 ---
 
 ## 10. Limitações conhecidas
 
 - **Dados com atraso:** o Yahoo Finance pode atrasar ou omitir campos (fundamentos, notícias). Por isso as análises rodam depois do fechamento.
+- **Cotações de fechamento:** o painel de mercado e os preços mostram o fechamento do dia, atualizados uma vez por dia às 18:30, e não cotações em tempo real.
+- **Feriados da B3:** o status do pregão considera só dias úteis e horário; em feriados, mostra "Pregão aberto" das 10:00 às 17:00.
+- **Sem DI futuro:** o mockup do login traz o DI jan/27, mas o Yahoo Finance não tem essa série de forma confiável.
+- **Lista pública no login:** as ações acompanhadas e seus preços ficam visíveis para quem tem o link, por decisão do produto.
 - **Notícias em inglês:** as manchetes do Yahoo para ações brasileiras costumam ser de veículos internacionais.
 - **Sem backtest:** os critérios do screener de swing trade são regras técnicas clássicas, mas a taxa de acerto histórica ainda não foi medida.
 - **Universo fixo:** a lista do screener é mantida manualmente e precisa de revisão quando o Ibovespa muda.
 - **IA pode errar:** os textos são gerados por modelo de linguagem a partir dos dados fornecidos e podem conter imprecisões. O sistema é para estudo e **não é recomendação de investimento**.
+- **Balões só no swing:** o painel e o detalhe da ação ainda não têm balões explicativos.
+- **Sem seletor de tema:** o tema segue o sistema operacional; não há botão para trocar dentro do app.
 - **Projeto original sem suporte à B3:** por isso a B3 usa o analisador próprio. O daily_stock_analysis segue disponível para ações dos EUA.

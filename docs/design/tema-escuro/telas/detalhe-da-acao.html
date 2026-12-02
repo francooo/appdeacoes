@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PETR4, escura refinada</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1218}
+.d1{--bg:#0E1218;--fg:#E7EAEF;--surface:#151A22;--surface2:#1D232D;--line:#29313D;--muted:#98A3B3;--pos:#47D19B;--neg:#F47C7C;--amb:#F2B552}
+.mono{font-family:'Geist Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.su{--tone:#10b981;--tone-fg:#47D19B}
+.up{--tone:#34d399;--tone-fg:#86E3BE}
+.ne{--tone:#f59e0b;--tone-fg:#F2B552}
+.dn{--tone:#ef4444;--tone-fg:#F47C7C}
+.tone-bg{background:color-mix(in srgb,var(--tone) 16%,transparent);color:var(--tone-fg)}
+.tone-fg{color:var(--tone-fg)}
+.pos{color:var(--pos)}.neg{color:var(--neg)}
+a{color:inherit;text-decoration:none}
+a:hover{color:#ffffff}
+.navl:hover,.ghost:hover,.row:hover{background:var(--surface2)}
+a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #7FB3FF;outline-offset:2px}
+input::placeholder{color:#7D889A}
+</style>
+</head>
+<body>
+<div class="d1" style="min-height: 100vh; background: var(--bg); color: var(--fg); font-family: 'Geist', ui-sans-serif, system-ui, sans-serif; font-size: 14px">
+
+<header style="background: var(--surface); border-bottom: 1px solid var(--line)">
+<div style="max-width: 1280px; margin: 0 auto; padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px">
+<a href="painel-do-dia.html" style="display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px">
+<svg width="34" height="34" viewBox="0 0 48 48" aria-hidden="true" style="flex: none; display: block"><rect width="48" height="48" rx="13" fill="#E7EAEF" /><polyline points="8,36 17,14 23,28 31,10 40,36" fill="none" stroke="#0E1218" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" /><line x1="12.5" y1="28" x2="20" y2="28" stroke="#0E1218" stroke-width="3.4" stroke-linecap="round" /><line x1="27.5" y1="26" x2="36" y2="26" stroke="#059669" stroke-width="3.4" stroke-linecap="round" /></svg>
+<span style="display: flex; flex-direction: column; line-height: 1.05"><span style="font-size: 16px; font-weight: 700; letter-spacing: -0.02em">Análise</span><span style="font-size: 12px; font-weight: 400; color: var(--muted)">de Ações</span></span>
+</a>
+<nav aria-label="Principal" style="display: flex; gap: 4px">
+<a href="painel-do-dia.html" style="padding: 8px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; background: var(--surface2)">Painel</a>
+<a href="swing-trade.html" class="navl" style="padding: 8px 12px; border-radius: 8px; font-size: 13px; color: var(--muted)">Swing Trade</a>
+</nav>
+<label style="flex: 0 1 280px; display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 36px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--muted)">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><line x1="21" y1="21" x2="16.6" y2="16.6" /></svg>
+<input type="search" aria-label="Buscar ação" placeholder="Buscar ação, ex.: VALE3" style="flex: 1; min-width: 0; border: 0; background: transparent; color: var(--fg); font: inherit; font-size: 13px; outline: none">
+</label>
+<div style="margin-left: auto; display: flex; align-items: center; gap: 12px">
+<span style="display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted)"><span style="width: 7px; height: 7px; border-radius: 999px; background: #F2B552"></span>Pregão encerrado</span>
+<span aria-label="usuario@exemplo.com" style="display: inline-flex; width: 32px; height: 32px; border-radius: 999px; align-items: center; justify-content: center; background: var(--surface2); border: 1px solid var(--line); font-size: 12px; font-weight: 600">UE</span>
+<a href="login.html" class="ghost" style="padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; font-weight: 500">Sair</a>
+</div>
+</div>
+</header>
+
+<main style="max-width: 1280px; margin: 0 auto; padding: 28px 16px 40px; display: flex; flex-direction: column; gap: 16px">
+
+<a href="painel-do-dia.html" class="back" style="font-size: 13px; color: var(--muted); align-self: flex-start">← Voltar ao painel</a>
+
+<!-- Cabeçalho + painel de mercado -->
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: stretch; gap: 16px">
+<div style="flex: 1 1 420px; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding-bottom: 4px">
+<div style="display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap">
+<h1 class="mono" style="margin: 0; font-size: 40px; font-weight: 600; letter-spacing: -0.02em">PETR4</h1>
+<span style="font-size: 17px; color: var(--muted)">Petróleo Brasileiro S.A. – Petrobras</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<span style="border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 12px; color: var(--muted)">Energia</span>
+<span style="border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 12px; color: var(--muted)">Ação preferencial</span>
+<span style="border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; font-size: 12px; color: var(--muted)">Ibovespa</span>
+</div>
+<div style="font-size: 12px; color: var(--muted)">Análise de <span class="mono">16/11/2026 18:36</span>, gerada pelo modelo <span class="mono">openai/gpt-oss-120b</span></div>
+</div>
+
+<section aria-label="Cotação e mercado" style="flex: 0 1 480px; min-width: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 18px 20px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+<div>
+<div style="font-size: 12px; color: var(--muted)">Fechamento de 16/11</div>
+<div class="mono" style="font-size: 36px; font-weight: 600; letter-spacing: -0.02em; margin-top: 2px">R$ 44,02</div>
+</div>
+<div style="text-align: right; padding-top: 4px">
+<span class="mono dn tone-bg" style="display: inline-block; border-radius: 8px; padding: 4px 10px; font-size: 15px; font-weight: 600">−0,98%</span>
+<div class="mono neg" style="font-size: 13px; margin-top: 6px">−R$ 0,44 no dia</div>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px">
+
+<div>
+<div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 8px"><span>Faixa do dia</span><span class="mono">Vol. 38,4 mi</span></div>
+<div style="position: relative; height: 6px; border-radius: 999px; background: var(--surface2)">
+<div style="position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: #3A4659; width: 22%"></div>
+<div style="position: absolute; top: -4px; width: 3px; height: 14px; border-radius: 2px; background: var(--fg); margin-left: -1px; left: 22%"></div>
+</div>
+<div class="mono" style="display: flex; justify-content: space-between; font-size: 12px; margin-top: 7px"><span>43,82</span><span>44,71</span></div>
+</div>
+
+<div>
+<div style="display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 8px"><span>Faixa de 52 semanas</span><span class="mono">62% da faixa</span></div>
+<div style="position: relative; height: 6px; border-radius: 999px; background: var(--surface2)">
+<div style="position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: #3A4659; width: 62%"></div>
+<div style="position: absolute; top: -4px; width: 3px; height: 14px; border-radius: 2px; background: var(--fg); margin-left: -1px; left: 62%"></div>
+</div>
+<div class="mono" style="display: flex; justify-content: space-between; font-size: 12px; margin-top: 7px"><span>35,66</span><span>49,12</span></div>
+</div>
+
+</div>
+<div style="border-top: 1px solid var(--line); padding-top: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+
+<div style="min-width: 0">
+<div style="font-size: 12px; color: var(--muted)">Ibovespa</div>
+<div class="mono" style="font-size: 15px; font-weight: 600; margin-top: 3px">127.854</div>
+<div style="display: flex; align-items: center; gap: 8px; margin-top: 4px">
+<svg width="52" height="16" viewBox="0 0 52 16" aria-hidden="true" style="flex: none"><polyline points="0.0,12.7 3.1,14.0 6.1,12.2 9.2,12.5 12.2,11.2 15.3,8.7 18.4,9.9 21.4,10.5 24.5,8.6 27.5,9.6 30.6,10.6 33.6,8.5 36.7,6.6 39.8,4.6 42.8,4.1 45.9,3.4 48.9,2.0 52.0,3.1" fill="none" stroke="#47D19B" stroke-width="1.5" stroke-linejoin="round" /></svg>
+<span class="mono pos" style="font-size: 12px; font-weight: 600">+0,42%</span>
+</div>
+</div>
+
+<div style="min-width: 0">
+<div style="font-size: 12px; color: var(--muted)">Dólar</div>
+<div class="mono" style="font-size: 15px; font-weight: 600; margin-top: 3px">R$ 5,41</div>
+<div style="display: flex; align-items: center; gap: 8px; margin-top: 4px">
+<svg width="52" height="16" viewBox="0 0 52 16" aria-hidden="true" style="flex: none"><polyline points="0.0,2.0 3.1,3.9 6.1,5.9 9.2,4.7 12.2,4.2 15.3,6.8 18.4,8.5 21.4,8.2 24.5,10.3 27.5,11.5 30.6,12.1 33.6,10.4 36.7,10.5 39.8,10.7 42.8,9.7 45.9,10.7 48.9,11.9 52.0,14.0" fill="none" stroke="#F47C7C" stroke-width="1.5" stroke-linejoin="round" /></svg>
+<span class="mono neg" style="font-size: 12px; font-weight: 600">−0,18%</span>
+</div>
+</div>
+
+<div style="min-width: 0">
+<div style="font-size: 12px; color: var(--muted)">Brent</div>
+<div class="mono" style="font-size: 15px; font-weight: 600; margin-top: 3px">US$ 68,40</div>
+<div style="display: flex; align-items: center; gap: 8px; margin-top: 4px">
+<svg width="52" height="16" viewBox="0 0 52 16" aria-hidden="true" style="flex: none"><polyline points="0.0,2.0 3.1,3.4 6.1,4.2 9.2,5.4 12.2,5.6 15.3,7.6 18.4,8.9 21.4,8.0 24.5,8.9 27.5,9.7 30.6,9.7 33.6,9.1 36.7,10.4 39.8,11.9 42.8,11.0 45.9,12.7 48.9,12.2 52.0,14.0" fill="none" stroke="#F47C7C" stroke-width="1.5" stroke-linejoin="round" /></svg>
+<span class="mono neg" style="font-size: 12px; font-weight: 600">−1,92%</span>
+</div>
+</div>
+
+</div>
+<div style="font-size: 12px; color: var(--muted)">Cotações com atraso de 15 minutos. O pregão reabre amanhã às 10:00.</div>
+</section>
+</div>
+
+<!-- Conclusão + níveis -->
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section style="flex: 2 1 560px; min-width: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 22px; display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 14px; font-weight: 600">Conclusão</h2>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
+<div style="display: flex; align-items: center; gap: 12px">
+<span class="mono ne tone-bg" style="display: inline-flex; align-items: center; justify-content: center; width: 64px; height: 56px; border-radius: 12px; font-size: 26px; font-weight: 700">55</span>
+<div><div class="ne tone-fg" style="font-size: 14px; font-weight: 600">Lateral</div><div style="font-size: 12px; color: var(--muted)">nota de 0 a 100</div></div>
+</div>
+<span class="ne tone-bg" style="border-radius: 999px; padding: 4px 14px; font-size: 13px; font-weight: 600">Observar</span>
+<div style="display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px">
+<span><span style="color: var(--muted)">Recomendação:</span> Aguardar confirmação</span>
+<span><span style="color: var(--muted)">Tendência:</span> Lateral</span>
+<span><span style="color: var(--muted)">Confiança:</span> Média</span>
+</div>
+</div>
+<p style="margin: 0; font-size: 18px; font-weight: 500; line-height: 1.45; padding: 16px 18px; border-radius: 10px; background: var(--surface2)">Petrobras oscila entre R$ 42,10 e R$ 46,30 sem direção definida; dividendos seguram o preço, mas falta gatilho para nova alta.</p>
+<p style="margin: 0; font-size: 14px; line-height: 1.65; color: var(--muted); max-width: 72ch">O papel fechou em queda de 0,98%, acompanhando o recuo do Brent. As médias de 5 e 20 dias estão entrelaçadas e o RSI em 48 indica equilíbrio entre compradores e vendedores. Os fundamentos seguem sólidos (P/L de 4,1 e dividend yield acima de 12%), mas o mercado aguarda sinais sobre a política de preços e o plano de investimentos antes de uma nova pernada.</p>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px">
+<div style="border: 1px solid var(--line); border-radius: 10px; padding: 14px">
+<div style="font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px">Se você não tem a ação</div>
+<div style="font-size: 13px; line-height: 1.55">Aguarde o rompimento de R$ 46,30 com volume ou um recuo até a faixa de R$ 42,50 para entrar com stop curto.</div>
+</div>
+<div style="border: 1px solid var(--line); border-radius: 10px; padding: 14px">
+<div style="font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 6px">Se você já tem a ação</div>
+<div style="font-size: 13px; line-height: 1.55">Mantenha a posição pelos dividendos e proteja com stop em R$ 41,40, abaixo do suporte de 20 dias.</div>
+</div>
+</div>
+</section>
+
+<section style="flex: 1 1 320px; min-width: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 22px; display: flex; flex-direction: column; gap: 14px">
+<h2 style="margin: 0; font-size: 14px; font-weight: 600">Pontos de entrada e saída</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<div style="border: 1px solid var(--line); border-radius: 10px; padding: 12px"><div style="font-size: 12px; color: var(--muted)">Compra ideal</div><div class="mono" style="font-size: 18px; font-weight: 600; margin-top: 4px">R$ 42,60</div></div>
+<div style="border: 1px solid var(--line); border-radius: 10px; padding: 12px"><div style="font-size: 12px; color: var(--muted)">Compra secundária</div><div class="mono" style="font-size: 18px; font-weight: 600; margin-top: 4px">R$ 43,20</div></div>
+<div style="border: 1px solid var(--line); border-radius: 10px; padding: 12px"><div style="font-size: 12px; color: var(--muted)">Stop loss</div><div class="mono neg" style="font-size: 18px; font-weight: 600; margin-top: 4px">R$ 41,40</div></div>
+<div style="border: 1px solid var(--line); border-radius: 10px; padding: 12px"><div style="font-size: 12px; color: var(--muted)">Alvo</div><div class="mono pos" style="font-size: 18px; font-weight: 600; margin-top: 4px">R$ 47,50</div></div>
+</div>
+<div>
+<div style="display: flex; height: 8px; border-radius: 999px; overflow: hidden; gap: 2px" aria-hidden="true"><span style="flex: 5.95; background: #F47C7C"></span><span style="flex: 7.91; background: #47D19B"></span></div>
+<div style="display: flex; justify-content: space-between; font-size: 13px; margin-top: 8px"><span><span style="color: var(--muted)">Risco</span> <span class="mono neg" style="font-weight: 600">−5,95%</span></span><span><span style="color: var(--muted)">Potencial</span> <span class="mono pos" style="font-weight: 600">+7,91%</span></span></div>
+<div style="font-size: 12px; color: var(--muted); margin-top: 4px">Relação risco/retorno de <span class="mono">1 : 1,33</span></div>
+</div>
+<div style="border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 1.5">
+<div><div style="font-size: 12px; color: var(--muted)">Posição sugerida</div>0% para novas entradas; manter até 15% para quem já tem.</div>
+<div><div style="font-size: 12px; color: var(--muted)">Plano de entrada</div>Metade em R$ 42,60 e metade após fechamento acima de R$ 46,30.</div>
+<div><div style="font-size: 12px; color: var(--muted)">Controle de risco</div>Perda máxima de 1% do capital por operação.</div>
+</div>
+</section>
+</div>
+
+<!-- Gráfico + pregão + indicadores -->
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section style="flex: 2 1 560px; min-width: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 22px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap">
+<h2 style="margin: 0; font-size: 14px; font-weight: 600">Gráfico de 60 pregões</h2>
+<div style="display: flex; gap: 14px; font-size: 12px; color: var(--muted)">
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 14px; height: 2px; background: #E7EAEF"></span>Fechamento</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 14px; height: 2px; background: #6FA8FF"></span>MM5</span>
+<span style="display: inline-flex; align-items: center; gap: 6px"><span style="width: 14px; height: 2px; background: #F2B552"></span>MM20</span>
+</div>
+</div>
+<svg viewBox="0 0 720 260" width="100%" role="img" aria-label="Fechamento da PETR4 nos últimos 60 pregões, com MM5, MM20 e as linhas de alvo, compra e stop" style="display: block; overflow: visible">
+<line x1="0" y1="21.6" x2="672" y2="21.6" stroke="#47D19B" stroke-opacity="0.55" stroke-dasharray="3 5" />
+<line x1="0" y1="161.5" x2="672" y2="161.5" stroke="#98A3B3" stroke-opacity="0.6" stroke-dasharray="3 5" />
+<line x1="0" y1="195.7" x2="672" y2="195.7" stroke="#F47C7C" stroke-opacity="0.55" stroke-dasharray="3 5" />
+<text x="720" y="21.6" text-anchor="end" dy="4" font-size="11" fill="#47D19B" font-family="Geist Mono, monospace">Alvo 47,50</text>
+<text x="720" y="161.5" text-anchor="end" dy="4" font-size="11" fill="#98A3B3" font-family="Geist Mono, monospace">Compra 42,60</text>
+<text x="720" y="195.7" text-anchor="end" dy="4" font-size="11" fill="#F47C7C" font-family="Geist Mono, monospace">Stop 41,40</text>
+<polyline points="0.0,65.9 11.4,63.5 22.8,61.1 34.2,59.4 45.6,58.0 56.9,56.4 68.3,55.5 79.7,54.8 91.1,54.7 102.5,53.7 113.9,54.4 125.3,53.8 136.7,55.0 148.1,57.4 159.5,59.4 170.8,62.5 182.2,65.8 193.6,68.9 205.0,70.6 216.4,71.4 227.8,73.2 239.2,75.6 250.6,77.5 262.0,80.7 273.4,84.7 284.7,88.7 296.1,93.1 307.5,97.2 318.9,101.2 330.3,106.0 341.7,109.8 353.1,115.1 364.5,118.9 375.9,121.3 387.3,124.7 398.6,129.1 410.0,134.0 421.4,139.3 432.8,145.3 444.2,152.3 455.6,158.9 467.0,165.1 478.4,171.3 489.8,176.2 501.2,180.7 512.5,184.8 523.9,188.3 535.3,190.6 546.7,192.5 558.1,194.4 569.5,195.5 580.9,194.7 592.3,194.4 603.7,194.5 615.1,193.7 626.4,191.7 637.8,188.8 649.2,184.7 660.6,181.2 672.0,176.7" fill="none" stroke="#F2B552" stroke-width="1.5" />
+<polyline points="0.0,42.8 11.4,45.4 22.8,50.3 34.2,51.8 45.6,50.2 56.9,49.1 68.3,48.9 79.7,49.7 91.1,54.1 102.5,58.0 113.9,66.7 125.3,71.5 136.7,76.5 148.1,82.1 159.5,88.7 170.8,91.2 182.2,97.4 193.6,99.1 205.0,94.6 216.4,88.9 227.8,85.9 239.2,84.6 250.6,84.8 262.0,92.0 273.4,103.3 284.7,110.8 296.1,119.0 307.5,128.4 318.9,136.1 330.3,143.3 341.7,151.2 353.1,159.4 364.5,163.3 375.9,162.4 387.3,163.6 398.6,168.6 410.0,172.8 421.4,180.7 432.8,190.8 444.2,199.1 455.6,205.2 467.0,209.1 478.4,212.8 489.8,215.7 501.2,216.8 512.5,214.2 523.9,211.8 535.3,205.7 546.7,201.4 558.1,198.3 569.5,193.9 580.9,185.1 592.3,178.3 603.7,170.0 615.1,160.4 626.4,153.3 637.8,149.3 649.2,141.9 660.6,137.7 672.0,131.2" fill="none" stroke="#6FA8FF" stroke-width="1.5" />
+<polyline points="0.0,46.4 11.4,45.2 22.8,57.2 34.2,55.2 45.6,47.0 56.9,41.1 68.3,43.8 79.7,61.2 91.1,77.3 102.5,66.5 113.9,84.8 125.3,67.5 136.7,86.6 148.1,104.9 159.5,99.6 170.8,97.4 182.2,98.4 193.6,95.1 205.0,82.3 216.4,71.1 227.8,82.5 239.2,92.0 250.6,96.1 262.0,118.2 273.4,127.7 284.7,120.1 296.1,132.9 307.5,143.2 318.9,156.7 330.3,163.4 341.7,159.7 353.1,174.1 364.5,162.6 375.9,152.1 387.3,169.4 398.6,184.8 410.0,195.4 421.4,202.1 432.8,202.1 444.2,210.8 455.6,215.3 467.0,215.3 478.4,220.4 489.8,216.3 501.2,216.6 512.5,202.1 523.9,203.4 535.3,189.8 546.7,195.0 558.1,201.4 569.5,180.2 580.9,159.3 592.3,155.5 603.7,153.8 615.1,153.4 626.4,144.7 637.8,139.4 649.2,118.4 660.6,132.5 672.0,120.9" fill="none" stroke="#E7EAEF" stroke-width="2.2" stroke-linejoin="round" />
+<circle cx="672" cy="120.9" r="4" fill="#E7EAEF" />
+<text x="0" y="256" font-size="11" fill="#98A3B3" font-family="Geist Mono, monospace">20/08/2026</text>
+<text x="672" y="256" text-anchor="end" font-size="11" fill="#98A3B3" font-family="Geist Mono, monospace">16/11/2026</text>
+</svg>
+</section>
+
+<section style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<div style="border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 20px">
+<h2 style="margin: 0 0 12px; font-size: 14px; font-weight: 600">Pregão</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; font-size: 13px">
+
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: var(--muted)">Abertura</span><span class="mono">44,48</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: var(--muted)">Máxima</span><span class="mono">44,71</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: var(--muted)">Mínima</span><span class="mono">43,82</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: var(--muted)">Fech. anterior</span><span class="mono">44,46</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: var(--muted)">Amplitude</span><span class="mono">2,02%</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: var(--muted)">Volume</span><span class="mono">38,4 mi</span></div>
+
+</div>
+</div>
+<div style="border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 20px">
+<h2 style="margin: 0 0 12px; font-size: 14px; font-weight: 600">Indicadores</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; font-size: 13px">
+
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: var(--muted)">MM5</span><span class="mono">44,31</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: var(--muted)">MM10</span><span class="mono">44,12</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: var(--muted)">MM20</span><span class="mono">43,96</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: var(--muted)">MM60</span><span class="mono">43,40</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: var(--muted)">Desvio MM5</span><span class="mono neg">−0,65%</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: var(--muted)">Força tendência</span><span class="mono">Fraca</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: var(--muted)">Suporte</span><span class="mono">42,10</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: var(--muted)">Resistência</span><span class="mono">46,30</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: var(--muted)">RSI 14</span><span class="mono">48,2</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: var(--muted)">MACD</span><span class="mono pos">+0,08</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: var(--muted)">Volume rel.</span><span class="mono">1,02×</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: var(--muted)">Var. 5d</span><span class="mono neg">−1,74%</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: var(--muted)">Var. 20d</span><span class="mono pos">+2,11%</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: var(--muted)">Var. 60d</span><span class="mono pos">+5,38%</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: var(--muted)">Máx. 52 sem.</span><span class="mono">49,12</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px"><span style="color: var(--muted)">Mín. 52 sem.</span><span class="mono">35,66</span></div>
+
+</div>
+</div>
+</section>
+</div>
+
+<!-- Checklist, o que fazer, composição -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px">
+<section style="border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 22px">
+<h2 style="margin: 0 0 12px; font-size: 14px; font-weight: 600">Checklist da operação</h2>
+<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 1.45">
+
+<li style="display: flex; gap: 10px"><span class="su tone-bg mono" style="flex: none; display: inline-flex; width: 20px; height: 20px; border-radius: 6px; align-items: center; justify-content: center; font-size: 12px; font-weight: 700">✓</span><span>Fundamentos sólidos e dividendos previsíveis</span></li>
+
+<li style="display: flex; gap: 10px"><span class="su tone-bg mono" style="flex: none; display: inline-flex; width: 20px; height: 20px; border-radius: 6px; align-items: center; justify-content: center; font-size: 12px; font-weight: 700">✓</span><span>Preço acima da MM60</span></li>
+
+<li style="display: flex; gap: 10px"><span class="ne tone-bg mono" style="flex: none; display: inline-flex; width: 20px; height: 20px; border-radius: 6px; align-items: center; justify-content: center; font-size: 12px; font-weight: 700">!</span><span>Médias de curto prazo sem alinhamento</span></li>
+
+<li style="display: flex; gap: 10px"><span class="ne tone-bg mono" style="flex: none; display: inline-flex; width: 20px; height: 20px; border-radius: 6px; align-items: center; justify-content: center; font-size: 12px; font-weight: 700">!</span><span>Volume na média, sem confirmação</span></li>
+
+<li style="display: flex; gap: 10px"><span class="dn tone-bg mono" style="flex: none; display: inline-flex; width: 20px; height: 20px; border-radius: 6px; align-items: center; justify-content: center; font-size: 12px; font-weight: 700">✕</span><span>Brent em queda na semana</span></li>
+
+</ul>
+</section>
+<section style="border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 22px; display: flex; flex-direction: column; gap: 12px; font-size: 13px; line-height: 1.5">
+<h2 style="margin: 0; font-size: 14px; font-weight: 600">O que fazer agora</h2>
+<div><div style="font-size: 12px; color: var(--muted)">Ação imediata</div>Não abrir posição nova. Manter quem já está posicionado.</div>
+<div><div style="font-size: 12px; color: var(--muted)">Próxima checagem</div>Após o fechamento de 18/11 ou se o Brent variar mais de 3%.</div>
+<div><div style="font-size: 12px; color: var(--muted)">Condições a acompanhar</div>
+<ul style="margin: 4px 0 0; padding-left: 18px"><li>Fechamento acima de R$ 46,30 com volume ≥ 1,3×</li><li>Perda do suporte de R$ 42,10</li><li>Anúncio de reajuste de combustíveis</li></ul></div>
+</section>
+<section style="border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 22px; display: flex; flex-direction: column; gap: 12px; font-size: 13px">
+<h2 style="margin: 0; font-size: 14px; font-weight: 600">Composição da nota</h2>
+
+<div>
+<div style="display: flex; justify-content: space-between; margin-bottom: 5px"><span>Técnicos</span><span class="mono" style="color: var(--muted)">35%</span></div>
+<div style="height: 6px; border-radius: 999px; background: var(--surface2)"><div style="height: 6px; border-radius: 999px; background: #6FA8FF; width: 35%"></div></div>
+</div>
+
+<div>
+<div style="display: flex; justify-content: space-between; margin-bottom: 5px"><span>Fundamentos</span><span class="mono" style="color: var(--muted)">30%</span></div>
+<div style="height: 6px; border-radius: 999px; background: var(--surface2)"><div style="height: 6px; border-radius: 999px; background: #6FA8FF; width: 30%"></div></div>
+</div>
+
+<div>
+<div style="display: flex; justify-content: space-between; margin-bottom: 5px"><span>Mercado</span><span class="mono" style="color: var(--muted)">20%</span></div>
+<div style="height: 6px; border-radius: 999px; background: var(--surface2)"><div style="height: 6px; border-radius: 999px; background: #6FA8FF; width: 20%"></div></div>
+</div>
+
+<div>
+<div style="display: flex; justify-content: space-between; margin-bottom: 5px"><span>Notícias</span><span class="mono" style="color: var(--muted)">15%</span></div>
+<div style="height: 6px; border-radius: 999px; background: var(--surface2)"><div style="height: 6px; border-radius: 999px; background: #6FA8FF; width: 15%"></div></div>
+</div>
+
+<div style="border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; line-height: 1.45">
+<div><span style="color: var(--muted)">Sinal mais forte de alta:</span> dividend yield de 12,4%</div>
+<div><span style="color: var(--muted)">Sinal mais forte de baixa:</span> queda do Brent na semana</div>
+<div><span style="color: var(--muted)">Ajuste de nota:</span> <span class="mono neg">−3</span> por incerteza política</div>
+</div>
+</section>
+</div>
+
+<!-- Fundamentos e manchetes -->
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section style="flex: 1 1 420px; min-width: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 22px">
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px"><h2 style="margin: 0; font-size: 14px; font-weight: 600">Fundamentos</h2><span style="font-size: 12px; color: var(--muted)">Fonte: B3</span></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 20px; font-size: 13px">
+
+<div style="display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line)"><span style="color: var(--muted)">Setor</span><span class="mono" style="text-align: right">Energia</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line)"><span style="color: var(--muted)">Indústria</span><span class="mono" style="text-align: right">Óleo e gás integrado</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line)"><span style="color: var(--muted)">Valor de mercado</span><span class="mono" style="text-align: right">R$ 572,8 bi</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line)"><span style="color: var(--muted)">P/L</span><span class="mono" style="text-align: right">4,1</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line)"><span style="color: var(--muted)">P/L projetado</span><span class="mono" style="text-align: right">4,6</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line)"><span style="color: var(--muted)">P/VP</span><span class="mono" style="text-align: right">1,12</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line)"><span style="color: var(--muted)">ROE</span><span class="mono" style="text-align: right">27,3%</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line)"><span style="color: var(--muted)">Dividend yield</span><span class="mono" style="text-align: right">12,4%</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line)"><span style="color: var(--muted)">Consenso</span><span class="mono" style="text-align: right">Compra</span></div>
+
+<div style="display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line)"><span style="color: var(--muted)">Preço-alvo médio</span><span class="mono" style="text-align: right">R$ 49,80</span></div>
+
+</div>
+</section>
+<section style="flex: 1 1 420px; min-width: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 22px">
+<h2 style="margin: 0 0 8px; font-size: 14px; font-weight: 600">Manchetes</h2>
+<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column">
+
+<li style="padding: 10px 0; border-bottom: 1px solid var(--line)">
+<div style="font-size: 13px; font-weight: 500; line-height: 1.4">Oil slips as U.S. crude inventories rise more than expected</div>
+<div style="font-size: 12px; color: var(--muted); margin-top: 3px"><span class="mono">16/11</span>, Reuters</div>
+</li>
+
+<li style="padding: 10px 0; border-bottom: 1px solid var(--line)">
+<div style="font-size: 13px; font-weight: 500; line-height: 1.4">Petrobras sets record date for interim dividend payment</div>
+<div style="font-size: 12px; color: var(--muted); margin-top: 3px"><span class="mono">14/11</span>, Bloomberg</div>
+</li>
+
+<li style="padding: 10px 0; border-bottom: 1px solid var(--line)">
+<div style="font-size: 13px; font-weight: 500; line-height: 1.4">Brazil fuel prices: analysts see room for diesel cut</div>
+<div style="font-size: 12px; color: var(--muted); margin-top: 3px"><span class="mono">13/11</span>, Valor International</div>
+</li>
+
+<li style="padding: 10px 0; border-bottom: 1px solid var(--line)">
+<div style="font-size: 13px; font-weight: 500; line-height: 1.4">Petrobras output tops 2.8 million barrels per day in October</div>
+<div style="font-size: 12px; color: var(--muted); margin-top: 3px"><span class="mono">11/11</span>, Reuters</div>
+</li>
+
+<li style="padding: 10px 0; border-bottom: 1px solid var(--line)">
+<div style="font-size: 13px; font-weight: 500; line-height: 1.4">Emerging-market energy stocks lag as Brent falls</div>
+<div style="font-size: 12px; color: var(--muted); margin-top: 3px"><span class="mono">10/11</span>, Financial Times</div>
+</li>
+
+<li style="padding: 10px 0; border-bottom: 1px solid var(--line)">
+<div style="font-size: 13px; font-weight: 500; line-height: 1.4">Petrobras board reviews 2027–2031 investment plan</div>
+<div style="font-size: 12px; color: var(--muted); margin-top: 3px"><span class="mono">07/11</span>, Bloomberg</div>
+</li>
+
+</ul>
+</section>
+</div>
+
+<!-- Notícias e catalisadores -->
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<section style="flex: 1 1 420px; min-width: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 22px; display: flex; flex-direction: column; gap: 12px; font-size: 13px; line-height: 1.55">
+<h2 style="margin: 0; font-size: 14px; font-weight: 600">Notícias e resultados</h2>
+<div><div style="font-size: 12px; color: var(--muted)">Últimas notícias</div>Brent recua com aumento de estoques nos EUA; Petrobras confirma calendário de dividendos intermediários e mantém produção acima de 2,8 milhões de barris/dia.</div>
+<div><div style="font-size: 12px; color: var(--muted)">Sentimento</div><span class="ne tone-bg" style="display: inline-block; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; margin-top: 4px">Neutro</span></div>
+<div><div style="font-size: 12px; color: var(--muted)">Perspectiva de resultados</div>Lucro do 4º trimestre deve ficar estável, com menor preço do petróleo compensado por mais volume exportado.</div>
+</section>
+<section style="flex: 1 1 420px; min-width: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 22px; display: flex; flex-direction: column; gap: 14px; font-size: 13px">
+<h2 style="margin: 0; font-size: 14px; font-weight: 600">Catalisadores e alertas</h2>
+<div><div style="font-size: 12px; color: var(--muted); margin-bottom: 6px">Catalisadores positivos</div>
+<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px">
+<li style="display: flex; gap: 8px; align-items: baseline"><span style="flex: none; width: 7px; height: 7px; border-radius: 999px; background: #47D19B"></span>Pagamento de dividendos em dezembro</li>
+<li style="display: flex; gap: 8px; align-items: baseline"><span style="flex: none; width: 7px; height: 7px; border-radius: 999px; background: #47D19B"></span>Novas plataformas entrando em operação no pré-sal</li>
+</ul></div>
+<div><div style="font-size: 12px; color: var(--muted); margin-bottom: 6px">Alertas de risco</div>
+<ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px">
+<li style="display: flex; gap: 8px; align-items: baseline"><span style="flex: none; width: 7px; height: 7px; border-radius: 999px; background: #F47C7C"></span>Interferência na política de preços</li>
+<li style="display: flex; gap: 8px; align-items: baseline"><span style="flex: none; width: 7px; height: 7px; border-radius: 999px; background: #F47C7C"></span>Brent abaixo de US$ 65 por barril</li>
+</ul></div>
+<div style="font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px">Limitações: manchetes em inglês de veículos internacionais; preço-alvo médio com 3 dias de atraso.</div>
+</section>
+</div>
+
+<!-- Textos do relatório -->
+<section style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 8px 0 0; font-size: 16px; font-weight: 600">Textos do relatório</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr)); gap: 16px">
+
+<div style="border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 20px">
+<h3 style="margin: 0 0 8px; font-size: 14px; font-weight: 600">Pontos-chave</h3>
+<p style="margin: 0; font-size: 14px; line-height: 1.65; color: var(--muted); white-space: pre-line">• Lateralização entre R$ 42,10 e R$ 46,30
+• Dividend yield acima de 12%
+• Brent pressiona no curto prazo</p>
+</div>
+
+<div style="border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 20px">
+<h3 style="margin: 0 0 8px; font-size: 14px; font-weight: 600">Justificativa</h3>
+<p style="margin: 0; font-size: 14px; line-height: 1.65; color: var(--muted); white-space: pre-line">A nota 55 reflete equilíbrio entre bons fundamentos e técnico neutro, com ajuste negativo pelo risco político.</p>
+</div>
+
+<div style="border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 20px">
+<h3 style="margin: 0 0 8px; font-size: 14px; font-weight: 600">Riscos</h3>
+<p style="margin: 0; font-size: 14px; line-height: 1.65; color: var(--muted); white-space: pre-line">Mudança na política de preços, queda adicional do petróleo e revisão do plano de investimentos.</p>
+</div>
+
+<div style="border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 20px">
+<h3 style="margin: 0 0 8px; font-size: 14px; font-weight: 600">Curto prazo</h3>
+<p style="margin: 0; font-size: 14px; line-height: 1.65; color: var(--muted); white-space: pre-line">Oscilação dentro da faixa atual; rompimento depende de volume e de notícias do setor.</p>
+</div>
+
+<div style="border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 20px">
+<h3 style="margin: 0 0 8px; font-size: 14px; font-weight: 600">Médio prazo</h3>
+<p style="margin: 0; font-size: 14px; line-height: 1.65; color: var(--muted); white-space: pre-line">Viés levemente positivo se o Brent se estabilizar acima de US$ 70 e os dividendos forem mantidos.</p>
+</div>
+
+<div style="border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 20px">
+<h3 style="margin: 0 0 8px; font-size: 14px; font-weight: 600">Análise técnica</h3>
+<p style="margin: 0; font-size: 14px; line-height: 1.65; color: var(--muted); white-space: pre-line">RSI em 48 e MACD perto de zero indicam ausência de tendência. MM60 ascendente segura o preço.</p>
+</div>
+
+<div style="border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 20px">
+<h3 style="margin: 0 0 8px; font-size: 14px; font-weight: 600">Médias móveis</h3>
+<p style="margin: 0; font-size: 14px; line-height: 1.65; color: var(--muted); white-space: pre-line">MM5 e MM20 entrelaçadas; preço 0,65% abaixo da MM5.</p>
+</div>
+
+<div style="border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 20px">
+<h3 style="margin: 0 0 8px; font-size: 14px; font-weight: 600">Volume</h3>
+<p style="margin: 0; font-size: 14px; line-height: 1.65; color: var(--muted); white-space: pre-line">Volume de 38,4 milhões, em linha com a média dos últimos 5 pregões.</p>
+</div>
+
+<div style="border: 1px solid var(--line); border-radius: 14px; background: var(--surface); padding: 20px">
+<h3 style="margin: 0 0 8px; font-size: 14px; font-weight: 600">Setor</h3>
+<p style="margin: 0; font-size: 14px; line-height: 1.65; color: var(--muted); white-space: pre-line">Petroleiras globais recuam com expectativa de oferta maior em 2027.</p>
+</div>
+
+</div>
+</section>
+
+<!-- Histórico -->
+<section style="border: 1px solid var(--line); border-radius: 14px; background: var(--surface)">
+<div style="padding: 16px 22px; border-bottom: 1px solid var(--line)"><h2 style="margin: 0; font-size: 14px; font-weight: 600">Histórico de análises</h2></div>
+<div style="overflow-x: auto">
+<table style="width: 100%; min-width: 680px; border-collapse: collapse; font-size: 13px">
+<thead><tr style="text-align: left; color: var(--muted); font-size: 12px">
+<th style="padding: 10px 22px; font-weight: 500">Data</th>
+<th style="padding: 10px 12px; font-weight: 500; text-align: center">Nota</th>
+<th style="padding: 10px 12px; font-weight: 500">Recomendação</th>
+<th style="padding: 10px 12px; font-weight: 500">Tendência</th>
+<th style="padding: 10px 12px; font-weight: 500; text-align: right">Compra</th>
+<th style="padding: 10px 12px; font-weight: 500; text-align: right">Stop</th>
+<th style="padding: 10px 22px; font-weight: 500; text-align: right">Alvo</th>
+</tr></thead>
+<tbody>
+
+<tr class="row" style="border-top: 1px solid var(--line)">
+<td class="mono" style="padding: 10px 22px">16/11/2026</td>
+<td style="padding: 10px 12px; text-align: center"><span class="mono ne tone-bg" style="display: inline-block; min-width: 32px; border-radius: 6px; padding: 2px 6px; font-weight: 700">55</span></td>
+<td style="padding: 10px 12px">Observar</td>
+<td style="padding: 10px 12px">Lateral</td>
+<td class="mono" style="padding: 10px 12px; text-align: right">42,60</td>
+<td class="mono neg" style="padding: 10px 12px; text-align: right">41,40</td>
+<td class="mono pos" style="padding: 10px 22px; text-align: right">47,50</td>
+</tr>
+
+<tr class="row" style="border-top: 1px solid var(--line)">
+<td class="mono" style="padding: 10px 22px">13/11/2026</td>
+<td style="padding: 10px 12px; text-align: center"><span class="mono ne tone-bg" style="display: inline-block; min-width: 32px; border-radius: 6px; padding: 2px 6px; font-weight: 700">58</span></td>
+<td style="padding: 10px 12px">Observar</td>
+<td style="padding: 10px 12px">Lateral</td>
+<td class="mono" style="padding: 10px 12px; text-align: right">43,10</td>
+<td class="mono neg" style="padding: 10px 12px; text-align: right">41,80</td>
+<td class="mono pos" style="padding: 10px 22px; text-align: right">47,90</td>
+</tr>
+
+<tr class="row" style="border-top: 1px solid var(--line)">
+<td class="mono" style="padding: 10px 22px">12/11/2026</td>
+<td style="padding: 10px 12px; text-align: center"><span class="mono up tone-bg" style="display: inline-block; min-width: 32px; border-radius: 6px; padding: 2px 6px; font-weight: 700">61</span></td>
+<td style="padding: 10px 12px">Manter</td>
+<td style="padding: 10px 12px">Alta</td>
+<td class="mono" style="padding: 10px 12px; text-align: right">43,40</td>
+<td class="mono neg" style="padding: 10px 12px; text-align: right">42,00</td>
+<td class="mono pos" style="padding: 10px 22px; text-align: right">48,20</td>
+</tr>
+
+<tr class="row" style="border-top: 1px solid var(--line)">
+<td class="mono" style="padding: 10px 22px">11/11/2026</td>
+<td style="padding: 10px 12px; text-align: center"><span class="mono up tone-bg" style="display: inline-block; min-width: 32px; border-radius: 6px; padding: 2px 6px; font-weight: 700">63</span></td>
+<td style="padding: 10px 12px">Manter</td>
+<td style="padding: 10px 12px">Alta</td>
+<td class="mono" style="padding: 10px 12px; text-align: right">43,20</td>
+<td class="mono neg" style="padding: 10px 12px; text-align: right">41,90</td>
+<td class="mono pos" style="padding: 10px 22px; text-align: right">48,00</td>
+</tr>
+
+<tr class="row" style="border-top: 1px solid var(--line)">
+<td class="mono" style="padding: 10px 22px">10/11/2026</td>
+<td style="padding: 10px 12px; text-align: center"><span class="mono ne tone-bg" style="display: inline-block; min-width: 32px; border-radius: 6px; padding: 2px 6px; font-weight: 700">60</span></td>
+<td style="padding: 10px 12px">Observar</td>
+<td style="padding: 10px 12px">Lateral</td>
+<td class="mono" style="padding: 10px 12px; text-align: right">42,90</td>
+<td class="mono neg" style="padding: 10px 12px; text-align: right">41,60</td>
+<td class="mono pos" style="padding: 10px 22px; text-align: right">47,40</td>
+</tr>
+
+<tr class="row" style="border-top: 1px solid var(--line)">
+<td class="mono" style="padding: 10px 22px">07/11/2026</td>
+<td style="padding: 10px 12px; text-align: center"><span class="mono ne tone-bg" style="display: inline-block; min-width: 32px; border-radius: 6px; padding: 2px 6px; font-weight: 700">57</span></td>
+<td style="padding: 10px 12px">Observar</td>
+<td style="padding: 10px 12px">Lateral</td>
+<td class="mono" style="padding: 10px 12px; text-align: right">42,40</td>
+<td class="mono neg" style="padding: 10px 12px; text-align: right">41,20</td>
+<td class="mono pos" style="padding: 10px 22px; text-align: right">46,90</td>
+</tr>
+
+<tr class="row" style="border-top: 1px solid var(--line)">
+<td class="mono" style="padding: 10px 22px">06/11/2026</td>
+<td style="padding: 10px 12px; text-align: center"><span class="mono ne tone-bg" style="display: inline-block; min-width: 32px; border-radius: 6px; padding: 2px 6px; font-weight: 700">52</span></td>
+<td style="padding: 10px 12px">Observar</td>
+<td style="padding: 10px 12px">Lateral</td>
+<td class="mono" style="padding: 10px 12px; text-align: right">41,90</td>
+<td class="mono neg" style="padding: 10px 12px; text-align: right">40,70</td>
+<td class="mono pos" style="padding: 10px 22px; text-align: right">46,30</td>
+</tr>
+
+<tr class="row" style="border-top: 1px solid var(--line)">
+<td class="mono" style="padding: 10px 22px">05/11/2026</td>
+<td style="padding: 10px 12px; text-align: center"><span class="mono ne tone-bg" style="display: inline-block; min-width: 32px; border-radius: 6px; padding: 2px 6px; font-weight: 700">48</span></td>
+<td style="padding: 10px 12px">Observar</td>
+<td style="padding: 10px 12px">Baixa</td>
+<td class="mono" style="padding: 10px 12px; text-align: right">41,50</td>
+<td class="mono neg" style="padding: 10px 12px; text-align: right">40,30</td>
+<td class="mono pos" style="padding: 10px 22px; text-align: right">45,80</td>
+</tr>
+
+</tbody>
+</table>
+</div>
+</section>
+
+<p style="margin: 8px 0 0; font-size: 12px; color: var(--muted); text-align: center">Conteúdo gerado por IA a partir de dados do Yahoo Finance. Não é recomendação de investimento.</p>
+</main>
+</div>
+</body>
+</html>

@@ -31,7 +31,13 @@ jobs:
 
       - run: pip install -r b3/requirements.txt
 
+      - name: Cotações de mercado (Ibovespa, dólar, Brent)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python b3/market_snapshot.py
+
       - name: Analisar ações da B3 (Yahoo Finance + Groq)
+        if: always()
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}

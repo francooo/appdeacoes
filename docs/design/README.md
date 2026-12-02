@@ -1,5 +1,7 @@
 # Análise de Ações · telas estáticas e design system
 
+> **Referência atual: `tema-escuro/`.** Este README descreve o pacote anterior, mantido como histórico. O app segue o pacote do tema escuro desde 02/12/2026.
+
 Mockups estáticos das telas descritas no `SISTEMA.md` (commit `15aa36b`).
 Os dados (preços, notas, notícias, textos de IA) são **fictícios**, só para preencher o layout.
 

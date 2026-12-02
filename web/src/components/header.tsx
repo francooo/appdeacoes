@@ -1,39 +1,56 @@
 import Link from "next/link";
 import { logout } from "@/app/login/actions";
 import { Logo } from "@/components/icons";
+import { StatusDot } from "@/components/market-panel";
+import { StockSearch, type SearchStock } from "@/components/stock-search";
+import type { TradingStatus } from "@/lib/market";
 
 const NAV = [
   { href: "/", label: "Painel" },
   { href: "/swing", label: "Swing Trade" },
 ] as const;
 
-export function Header({ userName, active }: { userName: string; active?: "/" | "/swing" }) {
+/** Iniciais para o avatar: "Maria Souza" → MS; "usuario@exemplo.com" → US. */
+function initials(name: string) {
+  const base = name.includes("@") ? name.split("@")[0] : name;
+  const words = base.split(/[\s._-]+/).filter(Boolean);
+  const letters = words.length > 1 ? words[0][0] + words[1][0] : base.slice(0, 2);
+  return letters.toUpperCase();
+}
+
+export function Header({
+  userName,
+  active,
+  stocks,
+  status,
+}: {
+  userName: string;
+  active?: "/" | "/swing";
+  stocks: SearchStock[];
+  status: TradingStatus;
+}) {
   return (
     <header className="border-b border-line bg-surface">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
-        <Link href="/" className="flex items-center gap-2.5 text-[15px] font-semibold">
-          <Logo size={32} radius={8} />
-          Análise de Ações
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3">
+        <Link href="/" aria-label="Análise de Ações: ir para o painel" className="shrink-0">
+          <Logo size={32} withName />
         </Link>
         <nav aria-label="Principal" className="flex gap-1">
-          {NAV.map((n) => {
-            const isActive = active === n.href;
-            return (
-              <Link
-                key={n.href}
-                href={n.href}
-                aria-current={isActive ? "page" : undefined}
-                className={`rounded-lg px-3 py-2 text-[13px] transition-colors hover:bg-surface-2 ${
-                  isActive ? "bg-surface-2 font-semibold" : "text-muted"
-                }`}
-              >
-                {n.label}
-              </Link>
-            );
-          })}
+          {NAV.map((n) => (
+            <Link key={n.href} href={n.href} aria-current={active === n.href ? "page" : undefined} className="nav-link">
+              {n.label}
+            </Link>
+          ))}
         </nav>
+        <StockSearch stocks={stocks} className="order-last w-full sm:order-none sm:w-[280px]" />
         <div className="ml-auto flex items-center gap-3">
-          <span className="text-[13px] text-muted">{userName}</span>
+          <StatusDot
+            status={status}
+            className="text-xs text-muted [&>span:last-child]:hidden sm:[&>span:last-child]:inline"
+          />
+          <span className="avatar" title={userName} aria-label={`Usuário: ${userName}`}>
+            {initials(userName)}
+          </span>
           <form action={logout}>
             <button className="btn-ghost">Sair</button>
           </form>

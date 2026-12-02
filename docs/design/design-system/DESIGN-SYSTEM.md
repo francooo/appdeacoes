@@ -1,5 +1,7 @@
 # Design system: Análise de Ações
 
+> **Desatualizado.** A referência atual é `docs/design/tema-escuro/design-system/DESIGN-SYSTEM.md`, e a implementação está descrita na seção 7 do `docs/SISTEMA.md`. Este arquivo fica como histórico do pacote anterior.
+
 Base: seção 7 do `SISTEMA.md`, implementada em Tailwind CSS 4 + `globals.css`.
 Este pacote traz os mesmos valores em CSS puro (`tokens.css`) e em JSON (`tokens.json`).
 O guia visual com todos os componentes está em `componentes.html`.
