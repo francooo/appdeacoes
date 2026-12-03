@@ -12,6 +12,15 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://appdeacoes.vercel.app"
       }
+    },
+    "production": {
+      "android": {
+        "buildType": "apk"
+      },
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://appdeacoes.vercel.app"
+      }
     }
   }
 }

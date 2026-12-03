@@ -19,17 +19,17 @@ O app **não acessa o banco**. Os dados vêm da API do próprio deploy da Vercel
    ```
 4. Leia o QR code com a câmera (iOS) ou com o Expo Go (Android).
 
-## Gerar o APK (Android, distribuição interna)
+## Gerar o APK (Android, sem loja)
 
 Exige uma conta gratuita na Expo.
 
 ```
 npm install -g eas-cli
 eas login
-eas build -p android --profile preview
+eas build -p android --profile production
 ```
 
-Ao final, o EAS mostra um link para baixar o APK e instalar direto no aparelho. A URL da API (`https://appdeacoes.vercel.app`) já está no perfil `preview` do `eas.json`, porque o `.env` local não vai para o build. Não é segredo: é só o endereço público da API. Projeto na Expo: `@francooo/analise-de-acoes`.
+Ao final, o EAS mostra um link para baixar o APK e instalar direto no aparelho. A URL da API (`https://appdeacoes.vercel.app`) já está nos perfis `production` e `preview` do `eas.json`, porque o `.env` local não vai para o build. Não é segredo: é só o endereço público da API. Projeto na Expo: `@francooo/analise-de-acoes`. O perfil `production` gera APK (não AAB) e aumenta o número de versão a cada build; o `preview` é igual, para testes internos.
 
 ## Estrutura
 

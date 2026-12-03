@@ -1005,7 +1005,7 @@ python b3/swing_screener.py          # varredura de swing trade
 
 App em `mobile/` (Expo SDK 58, React Native, Expo Router, TypeScript) com as mesmas telas da web. **Não acessa o banco**: lê tudo da API v1 (seção 5.4) do deploy da Vercel, cuja URL fica em `EXPO_PUBLIC_API_URL` (`mobile/.env`). Nenhum segredo vai para o aplicativo.
 
-**Distribuição:** Expo Go no desenvolvimento e APK Android interno via EAS Build (`eas build -p android --profile preview`). Sem publicação em lojas. Passo a passo em `mobile/README.md`.
+**Distribuição:** Expo Go no desenvolvimento e APK Android via EAS Build (`eas build -p android --profile production`). Sem publicação em lojas. Passo a passo em `mobile/README.md`.
 
 ### 11.1 Telas
 
