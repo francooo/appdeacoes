@@ -1,3 +1,6 @@
+import { fmtDayMonth, fmtPrice } from "./format";
+import type { MarketQuote } from "./types";
+
 /**
  * Status do pregão da B3 pelo horário de Brasília: aberto de segunda a sexta,
  * das 10:00 às 17:00. Feriados não são considerados.
@@ -34,4 +37,16 @@ export function tradingStatus(now: Date = new Date()): TradingStatus {
   else if (day >= 1 && day <= 4) reopens = "amanhã às 10:00";
   else reopens = `${WEEKDAYS[1]} às 10:00`;
   return { open: false, label: "Pregão encerrado", reopens };
+}
+
+/** Valor do indicador no formato de cada mercado: 127.854 · R$ 5,41 · US$ 68,40. */
+export function fmtQuote(q: Pick<MarketQuote, "key" | "close">) {
+  if (q.key === "ibov") return q.close.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
+  return `${q.key === "usd" ? "R$" : "US$"} ${fmtPrice(q.close)}`;
+}
+
+/** Nota de rodapé honesta sobre a origem dos números. */
+export function quotesNote(quotes: MarketQuote[]) {
+  const date = quotes[0]?.date;
+  return `Cotações de fechamento${date ? ` de ${fmtDayMonth(date)}` : ""}. Fonte: Yahoo Finance.`;
 }

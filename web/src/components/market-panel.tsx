@@ -1,14 +1,11 @@
 import type { ReactNode } from "react";
 import { Sparkline } from "@/components/sparkline";
 import type { MarketQuote } from "@/lib/db";
-import { fmtDayMonth, fmtPct, fmtPrice, posNegClass } from "@/lib/format";
-import type { TradingStatus } from "@/lib/market";
+import { fmtDayMonth, fmtPct, posNegClass } from "@/lib/format";
+import { fmtQuote, quotesNote, type TradingStatus } from "@/lib/market";
 
-/** Valor do indicador no formato de cada mercado: 127.854 · R$ 5,41 · US$ 68,40. */
-export function fmtQuote(q: Pick<MarketQuote, "key" | "close">) {
-  if (q.key === "ibov") return q.close.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
-  return `${q.key === "usd" ? "R$" : "US$"} ${fmtPrice(q.close)}`;
-}
+// Mantidos aqui por compatibilidade: as telas importam de "@/components/market-panel".
+export { fmtQuote, quotesNote };
 
 /** Bolinha + texto do status do pregão. */
 export function StatusDot({ status, className = "" }: { status: TradingStatus; className?: string }) {
@@ -22,12 +19,6 @@ export function StatusDot({ status, className = "" }: { status: TradingStatus; c
       <span>{status.label}</span>
     </span>
   );
-}
-
-/** Nota de rodapé honesta sobre a origem dos números. */
-export function quotesNote(quotes: MarketQuote[]) {
-  const date = quotes[0]?.date;
-  return `Cotações de fechamento${date ? ` de ${fmtDayMonth(date)}` : ""}. Fonte: Yahoo Finance.`;
 }
 
 /**

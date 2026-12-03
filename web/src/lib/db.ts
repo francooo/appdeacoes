@@ -1,5 +1,15 @@
 import "server-only";
 import { neon } from "@neondatabase/serverless";
+import type {
+  Analysis,
+  DailyBar,
+  MarketKey,
+  MarketQuote,
+  SwingPick,
+  SwingRun,
+} from "./types";
+
+export type * from "./types";
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -7,34 +17,6 @@ if (!url) {
 }
 
 export const sql = neon(url);
-
-export type Analysis = {
-  id: string;
-  code: string;
-  name: string | null;
-  report_type: string | null;
-  sentiment_score: number | null;
-  operation_advice: string | null;
-  trend_prediction: string | null;
-  analysis_summary: string | null;
-  raw_result: Record<string, unknown> | null;
-  news_content: string | null;
-  ideal_buy: number | null;
-  secondary_buy: number | null;
-  stop_loss: number | null;
-  take_profit: number | null;
-  created_at: string;
-};
-
-export type DailyBar = {
-  date: string;
-  close: number | null;
-  pct_chg: number | null;
-  ma5: number | null;
-  ma10: number | null;
-  ma20: number | null;
-  volume: number | null;
-};
 
 /** Última análise de cada ação. */
 export async function getLatestAnalyses(): Promise<Analysis[]> {
@@ -90,50 +72,6 @@ export async function getSparklines(days = 30): Promise<Record<string, number[]>
   return out;
 }
 
-export type SwingRun = {
-  id: string;
-  created_at: string;
-  universe_size: number | null;
-  screened: number | null;
-  ibov_chg20: number | null;
-  ibov_trend: string | null;
-};
-
-export type SwingAI = {
-  veredito?: string;
-  confianca?: string;
-  tese?: string;
-  gatilho_entrada?: string;
-  gestao?: string;
-  horizonte?: string;
-  riscos?: string[];
-  checklist?: string[];
-  news?: string[];
-  model?: string;
-};
-
-export type SwingPick = {
-  rank: number;
-  code: string;
-  name: string | null;
-  setup: string | null;
-  score: number | null;
-  price: number | null;
-  entry: number | null;
-  stop: number | null;
-  target: number | null;
-  target2: number | null;
-  risk_pct: number | null;
-  reward_pct: number | null;
-  rsi: number | null;
-  atr_pct: number | null;
-  fin_volume: number | null;
-  rs20: number | null;
-  selected: boolean;
-  metrics: Record<string, unknown> | null;
-  ai: SwingAI | null;
-};
-
 export async function getLatestSwing(): Promise<{ run: SwingRun; picks: SwingPick[] } | null> {
   let run: SwingRun | undefined;
   try {
@@ -145,19 +83,6 @@ export async function getLatestSwing(): Promise<{ run: SwingRun; picks: SwingPic
   const picks = (await sql`SELECT * FROM swing_picks WHERE run_id = ${run.id} ORDER BY rank`) as SwingPick[];
   return { run, picks };
 }
-
-export type MarketKey = "ibov" | "usd" | "brent";
-
-export type MarketQuote = {
-  key: MarketKey;
-  label: string;
-  date: string;
-  close: number;
-  changePct: number | null;
-  high: number | null;
-  low: number | null;
-  series: number[];
-};
 
 const MARKET_SYMBOLS: { key: MarketKey; symbol: string; label: string }[] = [
   { key: "ibov", symbol: "^BVSP", label: "Ibovespa" },
@@ -173,7 +98,7 @@ export async function getMarket(days = 30): Promise<MarketQuote[]> {
   let rows: { symbol: string; date: string; close: number; high: number | null; low: number | null }[];
   try {
     rows = (await sql`
-      SELECT symbol, date, close, high, low FROM (
+      SELECT symbol, date::text AS date, close, high, low FROM (
         SELECT symbol, date, close, high, low,
                row_number() OVER (PARTITION BY symbol ORDER BY date DESC) AS rn
         FROM market_daily
