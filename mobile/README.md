@@ -9,7 +9,7 @@ O app **não acessa o banco**. Os dados vêm da API do próprio deploy da Vercel
 1. Instale o **Expo Go** no celular (Play Store ou App Store).
 2. Crie o arquivo `mobile/.env` a partir do `.env.example`, com a URL do deploy da Vercel:
    ```
-   EXPO_PUBLIC_API_URL=https://seu-projeto.vercel.app
+   EXPO_PUBLIC_API_URL=https://appdeacoes.vercel.app
    ```
    Para testar contra a web local (`npm run dev` em `../web`), use o IP da máquina na rede, por exemplo `http://192.168.0.10:3000`. O celular precisa estar no mesmo Wi-Fi.
 3. Instale e inicie:
@@ -29,7 +29,7 @@ eas login
 eas build -p android --profile preview
 ```
 
-Ao final, o EAS mostra um link para baixar o APK e instalar direto no aparelho. Antes do build, cadastre `EXPO_PUBLIC_API_URL` nas variáveis do projeto no painel da Expo (ambiente "preview"), porque o `.env` local não vai para o build.
+Ao final, o EAS mostra um link para baixar o APK e instalar direto no aparelho. A URL da API (`https://appdeacoes.vercel.app`) já está no perfil `preview` do `eas.json`, porque o `.env` local não vai para o build. Não é segredo: é só o endereço público da API. Projeto na Expo: `@francooo/analise-de-acoes`.
 
 ## Estrutura
 
