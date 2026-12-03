@@ -1,0 +1,41 @@
+import { Tabs } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Grid, Search, TrendUp } from "@/components/icons";
+import { AppHeader } from "@/components/layout";
+import { fonts, usePalette } from "@/theme";
+
+/** Abas das telas logadas: Painel, Swing e Buscar (equivale à navegação da web). */
+export default function TabsLayout() {
+  const p = usePalette();
+  const insets = useSafeAreaInsets();
+  return (
+    <Tabs
+      screenOptions={{
+        header: () => <AppHeader />,
+        sceneStyle: { backgroundColor: p.background },
+        tabBarActiveTintColor: p.foreground,
+        tabBarInactiveTintColor: p.muted,
+        tabBarLabelStyle: { fontFamily: fonts.sans[500], fontSize: 11 },
+        tabBarStyle: {
+          backgroundColor: p.surface,
+          borderTopColor: p.line,
+          height: 58 + insets.bottom,
+          paddingTop: 6,
+        },
+      }}
+    >
+      <Tabs.Screen
+        name="index"
+        options={{ title: "Painel", tabBarIcon: ({ color, size }) => <Grid color={color as string} size={size - 2} /> }}
+      />
+      <Tabs.Screen
+        name="swing"
+        options={{ title: "Swing", tabBarIcon: ({ color, size }) => <TrendUp color={color as string} size={size - 2} /> }}
+      />
+      <Tabs.Screen
+        name="buscar"
+        options={{ title: "Buscar", tabBarIcon: ({ color, size }) => <Search color={color as string} size={size - 2} /> }}
+      />
+    </Tabs>
+  );
+}

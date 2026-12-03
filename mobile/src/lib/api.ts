@@ -1,0 +1,78 @@
+import type { Analysis, DailyBar, MarketQuote, SwingPick, SwingRun, TradingStatus } from "./shared";
+
+/** URL do deploy da Vercel (mobile/.env). O app nunca fala direto com o banco. */
+const BASE = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+let currentToken: string | null = null;
+let onUnauthorized: (() => void) | null = null;
+
+/** Chamado pela sessão: token atual e o que fazer quando ele expira (401). */
+export function configureApi(token: string | null, handler: (() => void) | null) {
+  currentToken = token;
+  onUnauthorized = handler;
+}
+
+async function request<T>(path: string, init: RequestInit = {}, auth = true): Promise<T> {
+  if (!BASE) throw new ApiError(0, "Configure EXPO_PUBLIC_API_URL no arquivo mobile/.env.");
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (init.body) headers["Content-Type"] = "application/json";
+  if (auth && currentToken) headers.Authorization = `Bearer ${currentToken}`;
+
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}/api/v1${path}`, { ...init, headers });
+  } catch {
+    throw new ApiError(0, "Sem conexão com o servidor. Verifique a internet.");
+  }
+  const body = (await res.json().catch(() => null)) as { error?: string } | null;
+  if (!res.ok) {
+    if (res.status === 401 && auth) onUnauthorized?.();
+    throw new ApiError(res.status, body?.error ?? `Erro ${res.status} no servidor.`);
+  }
+  return body as T;
+}
+
+export type User = { email: string; name: string | null };
+
+export type MarketTodayStock = {
+  code: string;
+  name: string | null;
+  price: number | null;
+  change: number | null;
+  currency: string | null;
+  series: number[];
+};
+
+export type MarketToday = { status: TradingStatus; market: MarketQuote[]; stocks: MarketTodayStock[] };
+export type Dashboard = {
+  status: TradingStatus;
+  market: MarketQuote[];
+  analyses: Analysis[];
+  sparks: Record<string, number[]>;
+};
+export type StockDetail = { status: TradingStatus; market: MarketQuote[]; history: Analysis[]; bars: DailyBar[] };
+export type Swing = {
+  status: TradingStatus;
+  market: MarketQuote[];
+  swing: { run: SwingRun; picks: SwingPick[] } | null;
+  sparks: Record<string, number[]>;
+};
+
+export const api = {
+  login: (email: string, password: string) =>
+    request<{ token: string; user: User }>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }, false),
+  me: () => request<{ user: User }>("/me"),
+  marketToday: () => request<MarketToday>("/market-today", {}, false),
+  dashboard: () => request<Dashboard>("/dashboard"),
+  stock: (code: string) => request<StockDetail>(`/stocks/${encodeURIComponent(code)}`),
+  swing: () => request<Swing>("/swing"),
+};

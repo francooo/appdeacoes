@@ -1,0 +1,9 @@
+/**
+ * Código compartilhado com a web, sem cópia (alias @shared → web/src/lib).
+ * Formatação pt-BR, tons das notas, textos dos balões e status do pregão
+ * ficam idênticos nas duas versões.
+ */
+export * from "@shared/format";
+export * from "@shared/glossary";
+export * from "@shared/market";
+export type * from "@shared/types";

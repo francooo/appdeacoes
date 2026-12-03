@@ -23,6 +23,7 @@ Este documento descreve o sistema como ele está hoje: o que ele faz, as telas e
 8. [Configuração e deploy](#8-configuração-e-deploy)
 9. [Operação e manutenção](#9-operação-e-manutenção)
 10. [Limitações conhecidas](#10-limitações-conhecidas)
+11. [App mobile (Expo)](#11-app-mobile-expo)
 
 ---
 
@@ -96,9 +97,11 @@ flowchart LR
 | `web/` | App Next.js publicado na Vercel |
 | `web/src/app/` | Rotas: `login/` (com `market-today.tsx`), `page.tsx` (painel), `acao/[code]/`, `swing/`; `globals.css` (design system); `icon.svg` e `apple-icon.png` (ícones) |
 | `web/src/components/` | Componentes: `header`, `ui`, `info-tip`, `icons`, `market-panel`, `range-bar`, `stock-search`, `score-badge`, `sparkline`, `price-chart`, `page-skeleton` |
-| `web/src/lib/` | `db.ts` (consultas), `auth.ts` e `session.ts` (login), `format.ts` (formatação e tons), `glossary.ts` (textos dos balões), `market.ts` (status do pregão) |
+| `web/src/lib/` | `db.ts` (consultas), `types.ts` (tipos dos dados, usados também pelo mobile), `credentials.ts` (checagem de senha), `api-auth.ts` (token Bearer da API), `auth.ts` e `session.ts` (login), `format.ts` (formatação e tons), `glossary.ts` (textos dos balões), `market.ts` (status do pregão) |
+| `web/src/app/api/v1/` | API JSON usada pelo app mobile (seção 5.4) |
 | `web/src/proxy.ts` | Proteção das rotas (redireciona para `/login` sem sessão) |
 | `web/scripts/create-user.mjs` | Cria ou atualiza usuários |
+| `mobile/` | App mobile em Expo (seção 11) |
 | `docs/SISTEMA.md` | Este documento |
 | `docs/design/tema-escuro/` | **Pacote visual atual**: telas em HTML, prévias em PNG, tokens, guia de componentes, logo e ícones |
 | `docs/design/` (demais pastas) | Pacote visual anterior, mantido como histórico |
@@ -437,6 +440,21 @@ flowchart LR
 - **No celular**, a busca ocupa uma linha própria e o status mostra só a bolinha.
 
 **Status do pregão (`lib/market.ts`):** aberto de segunda a sexta, das 10:00 às 17:00 de Brasília; fora disso, encerrado, com a informação de quando reabre ("hoje", "amanhã" ou "segunda às 10:00"). Feriados da B3 não são considerados.
+
+### 5.4 API v1 (usada pelo app mobile)
+
+Rotas JSON em `web/src/app/api/v1/`, publicadas junto com a web na Vercel. O `proxy.ts` não intercepta `/api`; cada rota faz a própria checagem. O token é o **mesmo JWT** da web (mesmo `AUTH_SECRET`, 7 dias), enviado no cabeçalho `Authorization: Bearer <token>`. Todas respondem com `Cache-Control: no-store`.
+
+| Rota | Acesso | Retorno |
+|---|---|---|
+| `POST /api/v1/auth/login` | Pública | `{ token, user }`. Corpo `{ email, password }`. Erros: 400 "Informe e-mail e senha.", 401 "E-mail ou senha inválidos." |
+| `GET /api/v1/me` | Token | `{ user }` |
+| `GET /api/v1/market-today` | Pública | Status do pregão, Ibovespa/dólar/Brent (60 pregões) e, por ação, só código, nome, preço, variação, moeda e 30 fechamentos (o mesmo que o login da web mostra) |
+| `GET /api/v1/dashboard` | Token | Status, mercado, última análise de cada ação e minigráficos de 30 dias |
+| `GET /api/v1/stocks/[code]` | Token | Status, mercado, histórico de análises (até 30) e últimos 60 pregões. 404 "Ação não encontrada." |
+| `GET /api/v1/swing` | Token | Status, mercado, última varredura com as escolhas e minigráficos de 60 dias |
+
+Sem token ou com token inválido/vencido, as rotas protegidas respondem **401** "Sessão expirada. Entre novamente.". O login da API usa a mesma função do login web (`lib/credentials.ts`), com a mesma proteção contra enumeração de e-mails.
 
 ---
 
@@ -977,4 +995,36 @@ python b3/swing_screener.py          # varredura de swing trade
 - **IA pode errar:** os textos são gerados por modelo de linguagem a partir dos dados fornecidos e podem conter imprecisões. O sistema é para estudo e **não é recomendação de investimento**.
 - **Balões só no swing:** o painel e o detalhe da ação ainda não têm balões explicativos.
 - **Sem seletor de tema:** o tema segue o sistema operacional; não há botão para trocar dentro do app.
+- **Login sem limite de tentativas:** nem a web nem a API limitam tentativas de senha por e-mail ou IP.
+- **Token sem revogação:** sair do app apaga o token do aparelho, mas um token copiado continua válido até vencer (7 dias). Trocar o `AUTH_SECRET` invalida todos.
 - **Projeto original sem suporte à B3:** por isso a B3 usa o analisador próprio. O daily_stock_analysis segue disponível para ações dos EUA.
+
+---
+
+## 11. App mobile (Expo)
+
+App em `mobile/` (Expo SDK 58, React Native, Expo Router, TypeScript) com as mesmas telas da web. **Não acessa o banco**: lê tudo da API v1 (seção 5.4) do deploy da Vercel, cuja URL fica em `EXPO_PUBLIC_API_URL` (`mobile/.env`). Nenhum segredo vai para o aplicativo.
+
+**Distribuição:** Expo Go no desenvolvimento e APK Android interno via EAS Build (`eas build -p android --profile preview`). Sem publicação em lojas. Passo a passo em `mobile/README.md`.
+
+### 11.1 Telas
+
+| Tela | Arquivo | Equivale a |
+|---|---|---|
+| Login + "Mercado de hoje" | `src/app/login.tsx` | `/login` (formulário em cima, mercado e ações acompanhadas embaixo) |
+| Painel | `src/app/(tabs)/index.tsx` | `/` (KPIs em 2×2, contadores, cards, comparativo em lista) |
+| Swing | `src/app/(tabs)/swing.tsx` | `/swing` (KPIs, "Como as ações são escolhidas", cards, ranking em lista) |
+| Buscar | `src/app/(tabs)/buscar.tsx` | Busca do cabeçalho (lista completa, filtro sem acento) |
+| Detalhe da ação | `src/app/acao/[code].tsx` | `/acao/[code]` (todas as seções, na mesma ordem) |
+
+- **Navegação:** abas inferiores Painel · Swing · Buscar; o detalhe abre por cima com "Voltar". O cabeçalho mostra o logo, a bolinha do pregão e o avatar com o menu **Sair**.
+- **Sessão:** o token fica no armazenamento seguro do aparelho (`expo-secure-store`). Rotas protegidas com `Stack.Protected`; qualquer 401 da API apaga o token e volta ao login.
+- **Atualização:** todas as telas têm "puxar para atualizar"; os dados ficam 5 minutos em cache na memória.
+- **Tabelas:** as tabelas largas da web (comparativo, ranking, histórico) viram listas, com os mesmos campos.
+- **Balões:** os mesmos textos do `GLOSSARY` abrem ao toque (ícone ⓘ ao lado do rótulo); o texto "passe o mouse" vira "toque".
+
+### 11.2 Código compartilhado e tema
+
+- `mobile/src/lib/shared.ts` reexporta `web/src/lib/{format,glossary,market,types}.ts` pelo alias `@shared` (`tsconfig.json` + `watchFolders` no `metro.config.js`). Formatação pt-BR, tons das notas, status do pregão e textos dos balões são **o mesmo código** nas duas versões.
+- `mobile/src/theme/tokens.ts` repete os valores de cor de `globals.css` (escuro e claro, escolhidos pelo sistema), os raios (14/10/8) e as fontes Geist e Geist Mono (`@expo-google-fonts`). Mudou uma cor na web, mude também aqui.
+- Ícone, ícone adaptativo do Android e splash foram gerados a partir da marca "Dois picos" (fundo `#0E1218`).

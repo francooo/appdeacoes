@@ -1,0 +1,79 @@
+// Fontes importadas por peso: o índice do pacote embutiria todos os 18 pesos.
+import { Geist_400Regular } from "@expo-google-fonts/geist/400Regular";
+import { Geist_500Medium } from "@expo-google-fonts/geist/500Medium";
+import { Geist_600SemiBold } from "@expo-google-fonts/geist/600SemiBold";
+import { Geist_700Bold } from "@expo-google-fonts/geist/700Bold";
+import { GeistMono_400Regular } from "@expo-google-fonts/geist-mono/400Regular";
+import { GeistMono_500Medium } from "@expo-google-fonts/geist-mono/500Medium";
+import { GeistMono_600SemiBold } from "@expo-google-fonts/geist-mono/600SemiBold";
+import { GeistMono_700Bold } from "@expo-google-fonts/geist-mono/700Bold";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useFonts } from "expo-font";
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
+import { useEffect, useState } from "react";
+import { useColorScheme } from "react-native";
+import { SessionProvider, useSession } from "@/lib/session";
+import { usePalette } from "@/theme";
+
+SplashScreen.preventAutoHideAsync();
+
+export default function RootLayout() {
+  const [fontsLoaded] = useFonts({
+    Geist_400Regular,
+    Geist_500Medium,
+    Geist_600SemiBold,
+    Geist_700Bold,
+    GeistMono_400Regular,
+    GeistMono_500Medium,
+    GeistMono_600SemiBold,
+    GeistMono_700Bold,
+  });
+  const [queryClient] = useState(
+    () => new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } }),
+  );
+
+  if (!fontsLoaded) return null;
+  return (
+    <QueryClientProvider client={queryClient}>
+      <SessionProvider>
+        <RootStack />
+      </SessionProvider>
+    </QueryClientProvider>
+  );
+}
+
+/** Rotas protegidas: sem sessão só o login fica acessível; com sessão, o resto. */
+function RootStack() {
+  const scheme = useColorScheme();
+  const p = usePalette();
+  const { ready, token } = useSession();
+
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync();
+  }, [ready]);
+
+  if (!ready) return null;
+
+  const base = scheme === "light" ? DefaultTheme : DarkTheme;
+  const theme = {
+    ...base,
+    colors: { ...base.colors, background: p.background, card: p.surface, text: p.foreground, border: p.line, primary: p.pos },
+  };
+
+  return (
+    <ThemeProvider value={theme}>
+      <StatusBar style={scheme === "light" ? "dark" : "light"} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.background } }}>
+        <Stack.Protected guard={!!token}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="acao/[code]" />
+        </Stack.Protected>
+        <Stack.Protected guard={!token}>
+          <Stack.Screen name="login" />
+        </Stack.Protected>
+      </Stack>
+    </ThemeProvider>
+  );
+}
