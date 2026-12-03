@@ -1019,7 +1019,8 @@ App em `mobile/` (Expo SDK 58, React Native, Expo Router, TypeScript) com as mes
 
 - **Navegação:** abas inferiores Painel · Swing · Buscar; o detalhe abre por cima com "Voltar". O cabeçalho mostra o logo, a bolinha do pregão e o avatar com o menu **Sair**.
 - **Sessão:** o token fica no armazenamento seguro do aparelho (`expo-secure-store`). Rotas protegidas com `Stack.Protected`; qualquer 401 da API apaga o token e volta ao login.
-- **Atualização:** todas as telas têm "puxar para atualizar"; os dados ficam 5 minutos em cache na memória.
+- **Atualização:** todas as telas têm "puxar para atualizar"; os dados ficam 5 minutos em cache antes de uma nova busca.
+- **Cache offline** (`src/lib/offline.ts`): as respostas da API ficam salvas no `AsyncStorage` por até 7 dias e voltam ao reabrir o app. Sem internet, a tela mostra os dados salvos com a faixa "Sem conexão · dados de dd/mm hh:mm"; se a internet estiver ok mas a atualização falhar, a faixa diz "Não foi possível atualizar". Tela que nunca foi aberta mostra "Sem conexão" e carrega sozinha quando a rede volta. O cache guarda só dados de ações e mercado (o token continua no armazenamento seguro) e é apagado ao **Sair**. Mudou o formato de uma resposta da API, troque `CACHE_BUSTER` para descartar caches antigos.
 - **Tabelas:** as tabelas largas da web (comparativo, ranking, histórico) viram listas, com os mesmos campos.
 - **Balões:** os mesmos textos do `GLOSSARY` abrem ao toque (ícone ⓘ ao lado do rótulo); o texto "passe o mouse" vira "toque".
 

@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useIsOnline } from "@/lib/offline";
 import { useSession } from "@/lib/session";
-import { tradingStatus } from "@/lib/shared";
-import { radius, usePalette } from "@/theme";
-import { Logo, LogOut } from "./icons";
+import { fmtDateTime, tradingStatus } from "@/lib/shared";
+import { alpha, radius, usePalette } from "@/theme";
+import { AlertCircle, Logo, LogOut, WifiOff } from "./icons";
 import { T } from "./text";
 import { Divider, StatusDot } from "./ui";
 
@@ -106,15 +107,55 @@ export function AppHeader() {
   );
 }
 
-/** Conteúdo rolável das telas, com "puxar para atualizar". */
+/** "03/12/2026 18:42" → "03/12 18:42". */
+const shortStamp = (ms: number) => fmtDateTime(new Date(ms).toISOString()).replace(/\/\d{4}/, "");
+
+/**
+ * Faixa de aviso quando a tela mostra dados salvos: sem internet, ou com a
+ * última atualização falhando (servidor fora do ar).
+ */
+export function StaleBanner({ updatedAt, failed = false }: { updatedAt?: number; failed?: boolean }) {
+  const p = usePalette();
+  const online = useIsOnline();
+  if (!updatedAt || (online && !failed)) return null;
+  const fg = p.tone.ne.fg;
+  return (
+    <View
+      accessibilityRole="alert"
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+        borderRadius: radius.input,
+        borderWidth: 1,
+        borderColor: alpha(p.tone.ne.bg, 0.4),
+        backgroundColor: alpha(p.tone.ne.bg, 0.12),
+      }}
+    >
+      {online ? <AlertCircle size={16} color={fg} /> : <WifiOff size={16} color={fg} />}
+      <T size={13} w={500} color={fg} style={{ flex: 1 }}>
+        {online ? "Não foi possível atualizar" : "Sem conexão"} · dados de {shortStamp(updatedAt)}
+      </T>
+    </View>
+  );
+}
+
+/** Conteúdo rolável das telas, com "puxar para atualizar" e a faixa de dados salvos. */
 export function Screen({
   children,
   refreshing = false,
   onRefresh,
+  updatedAt,
+  failed,
 }: {
   children: ReactNode;
   refreshing?: boolean;
   onRefresh?: () => void;
+  /** Quando os dados vieram (dataUpdatedAt do React Query); mostra a faixa se estiver offline. */
+  updatedAt?: number;
+  failed?: boolean;
 }) {
   const p = usePalette();
   return (
@@ -126,16 +167,28 @@ export function Screen({
         onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={p.muted} colors={[p.brand]} /> : undefined
       }
     >
+      <StaleBanner updatedAt={updatedAt} failed={failed} />
       {children}
     </ScrollView>
   );
 }
 
-export function Loading() {
+/** Carregando. Sem internet e sem dados salvos, a busca fica pausada: explica em vez de girar. */
+export function Loading({ paused = false }: { paused?: boolean }) {
   const p = usePalette();
   return (
-    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: p.background, padding: 40 }}>
-      <ActivityIndicator color={p.muted} />
+    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: p.background, padding: 40, gap: 10 }}>
+      {paused ? (
+        <>
+          <WifiOff size={28} color={p.muted} />
+          <T w={600}>Sem conexão</T>
+          <T size={13} color="muted" style={{ textAlign: "center" }}>
+            Ainda não há dados salvos desta tela. Eles carregam sozinhos quando a internet voltar.
+          </T>
+        </>
+      ) : (
+        <ActivityIndicator color={p.muted} />
+      )}
     </View>
   );
 }

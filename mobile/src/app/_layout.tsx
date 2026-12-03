@@ -7,13 +7,15 @@ import { GeistMono_400Regular } from "@expo-google-fonts/geist-mono/400Regular";
 import { GeistMono_500Medium } from "@expo-google-fonts/geist-mono/500Medium";
 import { GeistMono_600SemiBold } from "@expo-google-fonts/geist-mono/600SemiBold";
 import { GeistMono_700Bold } from "@expo-google-fonts/geist-mono/700Bold";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient } from "@tanstack/react-query";
+import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { useFonts } from "expo-font";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { useColorScheme } from "react-native";
+import { CACHE_BUSTER, CACHE_MAX_AGE, persister } from "@/lib/offline";
 import { SessionProvider, useSession } from "@/lib/session";
 import { usePalette } from "@/theme";
 
@@ -31,16 +33,23 @@ export default function RootLayout() {
     GeistMono_700Bold,
   });
   const [queryClient] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } }),
+    () =>
+      new QueryClient({
+        // gcTime precisa cobrir o prazo do cache salvo, senão ele é descartado antes de ir ao disco.
+        defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, gcTime: CACHE_MAX_AGE } },
+      }),
   );
 
   if (!fontsLoaded) return null;
   return (
-    <QueryClientProvider client={queryClient}>
+    <PersistQueryClientProvider
+      client={queryClient}
+      persistOptions={{ persister, maxAge: CACHE_MAX_AGE, buster: CACHE_BUSTER }}
+    >
       <SessionProvider>
         <RootStack />
       </SessionProvider>
-    </QueryClientProvider>
+    </PersistQueryClientProvider>
   );
 }
 

@@ -52,8 +52,8 @@ const brl = (v: number | null | undefined) => {
 
 export default function SwingScreen() {
   const q = useSwing();
-  if (q.isPending) return <Loading />;
-  if (q.isError) {
+  if (q.isPending) return <Loading paused={q.fetchStatus === "paused"} />;
+  if (q.data === undefined) {
     return (
       <Screen onRefresh={q.refetch} refreshing={q.isRefetching}>
         <ErrorState message={q.error.message} onRetry={q.refetch} />
@@ -64,7 +64,7 @@ export default function SwingScreen() {
   const status = tradingStatus();
 
   return (
-    <Screen onRefresh={q.refetch} refreshing={q.isRefetching}>
+    <Screen onRefresh={q.refetch} refreshing={q.isRefetching} updatedAt={q.dataUpdatedAt} failed={q.isError}>
       <PageTitle
         title="Swing Trade · B3"
         subtitle={

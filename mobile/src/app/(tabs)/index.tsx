@@ -67,8 +67,8 @@ const openStock = (code: string) => router.push({ pathname: "/acao/[code]", para
 
 export default function DashboardScreen() {
   const q = useDashboard();
-  if (q.isPending) return <Loading />;
-  if (q.isError) {
+  if (q.isPending) return <Loading paused={q.fetchStatus === "paused"} />;
+  if (q.data === undefined) {
     return (
       <Screen onRefresh={q.refetch} refreshing={q.isRefetching}>
         <ErrorState message={q.error.message} onRetry={q.refetch} />
@@ -82,7 +82,7 @@ export default function DashboardScreen() {
   const lastUpdate = analyses.reduce<string | null>((max, a) => (!max || a.created_at > max ? a.created_at : max), null);
 
   return (
-    <Screen onRefresh={q.refetch} refreshing={q.isRefetching}>
+    <Screen onRefresh={q.refetch} refreshing={q.isRefetching} updatedAt={q.dataUpdatedAt} failed={q.isError}>
       <PageTitle
         title="Painel do dia"
         subtitle={

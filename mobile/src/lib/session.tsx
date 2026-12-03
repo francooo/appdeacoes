@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, configureApi, type User } from "./api";
+import { persister } from "./offline";
 import { storage } from "./storage";
 
 const TOKEN_KEY = "session-token";
@@ -30,7 +31,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setToken(null);
     setUser(null);
     queryClient.clear();
-    await Promise.all([storage.remove(TOKEN_KEY), storage.remove(USER_KEY)]);
+    // O cache offline é do usuário que saiu: não pode aparecer para o próximo.
+    await Promise.all([storage.remove(TOKEN_KEY), storage.remove(USER_KEY), persister.removeClient()]);
   }, [queryClient]);
 
   useEffect(() => {

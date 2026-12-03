@@ -2,7 +2,7 @@ import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { FlatList, Pressable, TextInput, View } from "react-native";
 import { ChevronRight, Search } from "@/components/icons";
-import { Loading } from "@/components/layout";
+import { Loading, StaleBanner } from "@/components/layout";
 import { T } from "@/components/text";
 import { Divider, ErrorState, ScoreChip } from "@/components/ui";
 import { useDashboard } from "@/lib/queries";
@@ -28,8 +28,8 @@ export default function SearchScreen() {
     return list.filter((a) => norm(a.code).includes(t) || norm(a.name ?? "").includes(t));
   }, [q.data, term]);
 
-  if (q.isPending) return <Loading />;
-  if (q.isError) {
+  if (q.isPending) return <Loading paused={q.fetchStatus === "paused"} />;
+  if (q.data === undefined) {
     return (
       <View style={{ flex: 1, padding: 16, backgroundColor: p.background }}>
         <ErrorState message={q.error.message} onRetry={q.refetch} />
@@ -39,7 +39,8 @@ export default function SearchScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: p.background }}>
-      <View style={{ padding: 16, paddingBottom: 8 }}>
+      <View style={{ padding: 16, paddingBottom: 8, gap: 12 }}>
+        <StaleBanner updatedAt={q.dataUpdatedAt} failed={q.isError} />
         <View style={{ justifyContent: "center" }}>
           <View style={{ position: "absolute", left: 12, zIndex: 1 }}>
             <Search size={16} color={p.muted} />
@@ -71,7 +72,7 @@ export default function SearchScreen() {
             }}
           />
         </View>
-        <T size={12} color="muted" style={{ marginTop: 8 }}>
+        <T size={12} color="muted" style={{ marginTop: -4 }}>
           {term.trim() ? `${results.length} ${results.length === 1 ? "resultado" : "resultados"}` : `${results.length} ações analisadas`}
         </T>
       </View>

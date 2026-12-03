@@ -103,8 +103,8 @@ export default function StockScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       <BackBar />
       {q.isPending ? (
-        <Loading />
-      ) : q.isError ? (
+        <Loading paused={q.fetchStatus === "paused"} />
+      ) : q.data === undefined ? (
         <Screen onRefresh={q.refetch} refreshing={q.isRefetching}>
           <ErrorState
             message={q.error instanceof ApiError && q.error.status === 404 ? `A ação ${code} não tem análise registrada.` : q.error.message}
@@ -112,7 +112,7 @@ export default function StockScreen() {
           />
         </Screen>
       ) : (
-        <Screen onRefresh={q.refetch} refreshing={q.isRefetching}>
+        <Screen onRefresh={q.refetch} refreshing={q.isRefetching} updatedAt={q.dataUpdatedAt} failed={q.isError}>
           <Detail history={q.data.history} bars={q.data.bars} market={q.data.market} />
         </Screen>
       )}
