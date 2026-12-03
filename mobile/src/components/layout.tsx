@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, Switch, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useIsOnline } from "@/lib/offline";
 import { useSession } from "@/lib/session";
@@ -20,7 +20,7 @@ export function initials(nameOrEmail: string) {
 export function AppHeader() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
-  const { user, signOut } = useSession();
+  const { user, signOut, biometric, setBiometric } = useSession();
   const [menu, setMenu] = useState(false);
   const status = tradingStatus();
   const who = user?.name ?? user?.email ?? "";
@@ -62,7 +62,13 @@ export function AppHeader() {
       </Pressable>
 
       <Modal visible={menu} transparent animationType="fade" onRequestClose={() => setMenu(false)} statusBarTranslucent>
-        <Pressable onPress={() => setMenu(false)} style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.35)" }}>
+        <View style={{ flex: 1 }}>
+          {/* Fundo separado do painel: toques dentro do menu não o fecham. */}
+          <Pressable
+            onPress={() => setMenu(false)}
+            accessibilityLabel="Fechar menu"
+            style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "rgba(0,0,0,0.35)" }}
+          />
           <View
             style={{
               position: "absolute",
@@ -81,6 +87,21 @@ export function AppHeader() {
               <T size={12} color="muted">{user?.email}</T>
             </View>
             <Divider style={{ marginVertical: 4 }} />
+            {biometric.available && (
+              <>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 10, paddingVertical: 6 }}>
+                  <T size={14} w={500} style={{ flex: 1 }}>Desbloquear com {biometric.label}</T>
+                  <Switch
+                    value={biometric.enabled}
+                    onValueChange={(v) => void setBiometric(v)}
+                    accessibilityLabel={`Desbloquear com ${biometric.label}`}
+                    trackColor={{ false: p.line, true: p.brand }}
+                    thumbColor="#ffffff"
+                  />
+                </View>
+                <Divider style={{ marginVertical: 4 }} />
+              </>
+            )}
             <Pressable
               onPress={() => {
                 setMenu(false);
@@ -101,7 +122,7 @@ export function AppHeader() {
               <T size={14} w={500}>Sair</T>
             </Pressable>
           </View>
-        </Pressable>
+        </View>
       </Modal>
     </View>
   );

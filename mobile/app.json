@@ -34,7 +34,13 @@
         }
       ],
       "expo-secure-store",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Use o Face ID para desbloquear o Análise de Ações sem digitar a senha."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

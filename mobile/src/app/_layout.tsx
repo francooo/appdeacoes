@@ -15,6 +15,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { useColorScheme } from "react-native";
+import { LockScreen } from "@/components/lock";
 import { CACHE_BUSTER, CACHE_MAX_AGE, persister } from "@/lib/offline";
 import { SessionProvider, useSession } from "@/lib/session";
 import { usePalette } from "@/theme";
@@ -57,7 +58,7 @@ export default function RootLayout() {
 function RootStack() {
   const scheme = useColorScheme();
   const p = usePalette();
-  const { ready, token } = useSession();
+  const { ready, locked, token } = useSession();
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
@@ -74,15 +75,19 @@ function RootStack() {
   return (
     <ThemeProvider value={theme}>
       <StatusBar style={scheme === "light" ? "dark" : "light"} />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.background } }}>
-        <Stack.Protected guard={!!token}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="acao/[code]" />
-        </Stack.Protected>
-        <Stack.Protected guard={!token}>
-          <Stack.Screen name="login" />
-        </Stack.Protected>
-      </Stack>
+      {locked ? (
+        <LockScreen />
+      ) : (
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: p.background } }}>
+          <Stack.Protected guard={!!token}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="acao/[code]" />
+          </Stack.Protected>
+          <Stack.Protected guard={!token}>
+            <Stack.Screen name="login" />
+          </Stack.Protected>
+        </Stack>
+      )}
     </ThemeProvider>
   );
 }
