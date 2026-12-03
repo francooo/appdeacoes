@@ -40,6 +40,7 @@ Ao final, o EAS mostra um link para baixar o APK e instalar direto no aparelho. 
 | `src/lib/api.ts` | Cliente da API v1 (token Bearer) |
 | `src/lib/offline.ts` | Cache offline: respostas salvas no aparelho por 7 dias, faixa "Sem conexão" e detecção de rede |
 | `src/lib/biometric.ts` · `src/components/lock.tsx` | Desbloqueio por digital ou rosto e tela de bloqueio |
+| `src/lib/daily-reminder.ts` | Aviso diário local (19h, dias úteis), ligado no menu da conta |
 | `src/lib/session.tsx` | Sessão: token no armazenamento seguro do aparelho; um 401 volta ao login |
 | `src/lib/shared.ts` | Reexporta `web/src/lib/{format,glossary,market,types}.ts` (alias `@shared`) |
 | `src/theme/` | Tokens de cor, raios e fontes (mesmos valores de `web/src/app/globals.css`) |

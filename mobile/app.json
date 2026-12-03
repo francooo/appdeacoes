@@ -36,6 +36,13 @@
       "expo-secure-store",
       "expo-font",
       [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android-icon-monochrome.png",
+          "color": "#0e1218"
+        }
+      ],
+      [
         "expo-local-authentication",
         {
           "faceIDPermission": "Use o Face ID para desbloquear o Análise de Ações sem digitar a senha."

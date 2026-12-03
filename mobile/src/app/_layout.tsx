@@ -10,12 +10,14 @@ import { GeistMono_700Bold } from "@expo-google-fonts/geist-mono/700Bold";
 import { QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { useFonts } from "expo-font";
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
+import * as Notifications from "expo-notifications";
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
 import { useColorScheme } from "react-native";
 import { LockScreen } from "@/components/lock";
+import { reminderSupported } from "@/lib/daily-reminder";
 import { CACHE_BUSTER, CACHE_MAX_AGE, persister } from "@/lib/offline";
 import { SessionProvider, useSession } from "@/lib/session";
 import { usePalette } from "@/theme";
@@ -75,6 +77,7 @@ function RootStack() {
   return (
     <ThemeProvider value={theme}>
       <StatusBar style={scheme === "light" ? "dark" : "light"} />
+      {reminderSupported && <OpenFromReminder active={!!token && !locked} />}
       {locked ? (
         <LockScreen />
       ) : (
@@ -90,4 +93,14 @@ function RootStack() {
       )}
     </ThemeProvider>
   );
+}
+
+/** Toque no aviso diário: abre o Painel (depois do desbloqueio, se houver). Só no celular. */
+function OpenFromReminder({ active }: { active: boolean }) {
+  const response = Notifications.useLastNotificationResponse();
+  const target = response?.notification.request.content.data?.url;
+  useEffect(() => {
+    if (active && target === "/") router.navigate("/");
+  }, [active, target, response]);
+  return null;
 }

@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { Alert } from "react-native";
 import { api, configureApi, type User } from "./api";
 import { authenticate, biometricAvailable, biometricLabel } from "./biometric";
+import { disableReminder } from "./daily-reminder";
 import { persister } from "./offline";
 import { storage } from "./storage";
 
@@ -47,8 +48,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     setLocked(false);
     setBio((b) => ({ ...b, enabled: false }));
     queryClient.clear();
-    // O cache offline e a escolha da biometria são do usuário que saiu.
+    // Cache offline, biometria e aviso diário são escolhas do usuário que saiu.
     await Promise.all([
+      disableReminder(),
       storage.remove(TOKEN_KEY),
       storage.remove(USER_KEY),
       storage.remove(BIO_KEY),

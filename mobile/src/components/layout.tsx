@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, Switch, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useDailyReminder } from "@/lib/daily-reminder";
 import { useIsOnline } from "@/lib/offline";
 import { useSession } from "@/lib/session";
 import { fmtDateTime, tradingStatus } from "@/lib/shared";
@@ -21,6 +22,7 @@ export function AppHeader() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
   const { user, signOut, biometric, setBiometric } = useSession();
+  const reminder = useDailyReminder();
   const [menu, setMenu] = useState(false);
   const status = tradingStatus();
   const who = user?.name ?? user?.email ?? "";
@@ -95,6 +97,26 @@ export function AppHeader() {
                     value={biometric.enabled}
                     onValueChange={(v) => void setBiometric(v)}
                     accessibilityLabel={`Desbloquear com ${biometric.label}`}
+                    trackColor={{ false: p.line, true: p.brand }}
+                    thumbColor="#ffffff"
+                  />
+                </View>
+                <Divider style={{ marginVertical: 4 }} />
+              </>
+            )}
+            {reminder.supported && (
+              <>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 10, paddingVertical: 6 }}>
+                  <View style={{ flex: 1 }}>
+                    <T size={14} w={500}>Aviso diário</T>
+                    <T size={12} color={reminder.denied ? "neg" : "muted"}>
+                      {reminder.denied ? "Permita notificações nos ajustes do celular." : "Dias úteis, às 19h"}
+                    </T>
+                  </View>
+                  <Switch
+                    value={reminder.enabled}
+                    onValueChange={(v) => void reminder.set(v)}
+                    accessibilityLabel="Aviso diário"
                     trackColor={{ false: p.line, true: p.brand }}
                     thumbColor="#ffffff"
                   />
