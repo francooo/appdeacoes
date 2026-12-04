@@ -6,6 +6,8 @@ const STALE = 5 * 60 * 1000;
 
 export const useMarketToday = () => useQuery({ queryKey: ["market-today"], queryFn: api.marketToday, staleTime: STALE });
 export const useDashboard = () => useQuery({ queryKey: ["dashboard"], queryFn: api.dashboard, staleTime: STALE });
-export const useSwing = () => useQuery({ queryKey: ["swing"], queryFn: api.swing, staleTime: STALE });
+/** A tela Swing traz a cotação de agora: com o app aberto, atualiza a cada 5 minutos. */
+export const useSwing = () =>
+  useQuery({ queryKey: ["swing"], queryFn: api.swing, staleTime: STALE, refetchInterval: STALE });
 export const useStock = (code: string) =>
   useQuery({ queryKey: ["stock", code], queryFn: () => api.stock(code), staleTime: STALE });

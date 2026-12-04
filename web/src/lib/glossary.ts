@@ -4,7 +4,12 @@ export const GLOSSARY = {
   nota: "Pontuação técnica de 0 a 100: tendência, momento, força contra o Ibovespa e setup. Quanto maior, melhor o quadro gráfico.",
   setup:
     "Padrão gráfico encontrado. Rompimento: passou da máxima de 20 dias com volume alto. Pullback: recuou até a MM20 em tendência de alta. Tendência de alta: sobe de forma consistente.",
-  preco: "Último preço de fechamento usado na análise.",
+  preco: "Preço de fechamento do pregão anterior, usado na varredura para calcular entrada, stop e alvos.",
+  agora: "Cotação do pregão de hoje, com cerca de 15 minutos de atraso (Yahoo Finance). Atualiza a cada 5 minutos.",
+  entradaAte:
+    "Maior preço de compra que ainda vale a pena. Acima dele, o ganho até o alvo 1 fica menor que 1,5× o risco até o stop. Calculado com o stop e o alvo da varredura.",
+  situacao:
+    "Onde o preço de agora está em relação ao plano: Na zona de entrada, Esticada (acima do \"Entrada até\"), Alvo 1 atingido ou Stop atingido. Muda durante o pregão; o veredito da IA não.",
   entrada:
     "Preço de referência da análise (último fechamento). A compra só deve ser feita quando o gatilho de entrada acontecer.",
   stop: "Preço de saída para limitar o prejuízo. Se a ação cair até esse valor, venda e encerre a operação. Vale por preço, não por prazo: pode acontecer no 1º dia ou no 10º.",
@@ -21,7 +26,7 @@ export const GLOSSARY = {
   distMM20: "Distância do preço até a média de 20 dias. Muito acima (> 8%) indica ação esticada, com risco de recuo.",
   horizonte:
     "Prazo estimado pela IA para a operação. Se nem o stop nem o alvo forem atingidos nesse período, reavalie ou encerre.",
-  ia: "Veredito da IA para o setup. Passe o mouse sobre cada veredito para ver o que fazer.",
+  ia: "Veredito da IA para o setup, dado com o fechamento do pregão anterior: não muda durante o dia. Confira a coluna Situação antes de comprar. Passe o mouse sobre cada veredito para ver o que fazer.",
   gatilho: "Condição objetiva que precisa acontecer antes de comprar. Sem o gatilho, não entre.",
   gestao: "Como conduzir a operação depois de entrar: onde subir o stop, quando realizar parcial etc.",
 } as const;

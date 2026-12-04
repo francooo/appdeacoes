@@ -13,6 +13,7 @@ import {
   confidenceLabel,
   fmtCompact,
   fmtDateTime,
+  fmtDayMonth,
   fmtDecimal,
   fmtPct,
   fmtPctAbs,
@@ -22,7 +23,9 @@ import {
   verdictTone,
 } from "@/lib/format";
 import { GLOSSARY as G, verdictHelp } from "@/lib/glossary";
+import { getLiveQuotes } from "@/lib/live-quotes";
 import { tradingStatus } from "@/lib/market";
+import { hasPlan, maxEntry, pickSituation, rewardRisk, type LiveQuote } from "@/lib/swing";
 
 export const metadata: Metadata = { title: "Swing Trade · Análise de Ações" };
 
@@ -48,6 +51,7 @@ async function Swing() {
     getMarket(),
   ]);
   const status = tradingStatus();
+  const live = data ? await getLiveQuotes(data.picks.map((p) => p.code)) : {};
 
   return (
     <>
@@ -57,6 +61,11 @@ async function Swing() {
           {data && (
             <>
               Varredura de <span className="mono">{fmtDateTime(data.run.created_at)}</span>
+              {planDate(data.picks) && (
+                <>
+                  {" "}· plano e IA com o fechamento de <span className="mono">{planDate(data.picks)}</span>
+                </>
+              )}
             </>
           )}
         </PageHeading>
@@ -66,7 +75,7 @@ async function Swing() {
             O screener roda junto com a análise diária no GitHub Actions.
           </EmptyState>
         ) : (
-          <Content run={data.run} picks={data.picks} sparks={sparks} />
+          <Content run={data.run} picks={data.picks} sparks={sparks} live={live} />
         )}
 
         <Disclaimer>
@@ -78,7 +87,28 @@ async function Swing() {
   );
 }
 
-function Content({ run, picks, sparks }: { run: SwingRun; picks: SwingPick[]; sparks: Record<string, number[]> }) {
+/** Data do pregão usado na varredura ("03/12"), a partir das métricas da 1ª ação. */
+function planDate(picks: SwingPick[]) {
+  const d = (picks[0]?.metrics as { date?: string } | null)?.date;
+  return d ? fmtDayMonth(d) : null;
+}
+
+/** "2026-12-04T17:29:00Z" → "04/12 14:29". */
+const quoteStamp = (iso: string) => fmtDateTime(iso).replace(/\/\d{4}/, "");
+
+function Content({
+  run,
+  picks,
+  sparks,
+  live,
+}: {
+  run: SwingRun;
+  picks: SwingPick[];
+  sparks: Record<string, number[]>;
+  live: Record<string, LiveQuote>;
+}) {
+  const latest = Object.values(live).sort((a, b) => b.time.localeCompare(a.time))[0];
+  const plan = planDate(picks);
   const selected = picks.filter((p) => p.selected);
   const operar = selected.filter((p) => p.ai?.veredito === "Operar").length;
 
@@ -127,12 +157,21 @@ function Content({ run, picks, sparks }: { run: SwingRun; picks: SwingPick[]; sp
       {selected.length > 0 && (
         <div className="grid gap-4 lg:grid-cols-2">
           {selected.map((p) => (
-            <PickCard key={p.code} p={p} spark={sparks[p.code] ?? []} />
+            <PickCard key={p.code} p={p} spark={sparks[p.code] ?? []} quote={live[p.code]} plan={plan} />
           ))}
         </div>
       )}
 
-      <SectionTable title={`Ranking completo (top ${picks.length})`} legend="Desempate por força relativa" minWidth={900}>
+      <SectionTable
+        title={`Ranking completo (top ${picks.length})`}
+        legend={[
+          plan && `Plano e IA: fechamento de ${plan}`,
+          latest && `Agora: ${quoteStamp(latest.time)}, ~15 min de atraso`,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        minWidth={1180}
+      >
         <thead>
           <tr>
             <th>#</th>
@@ -140,6 +179,8 @@ function Content({ run, picks, sparks }: { run: SwingRun; picks: SwingPick[]; sp
             <th><InfoTip text={G.setup}>Setup</InfoTip></th>
             <th className="center"><InfoTip text={G.nota}>Nota</InfoTip></th>
             <th className="num"><InfoTip text={G.preco}>Preço</InfoTip></th>
+            <th className="num"><InfoTip text={G.agora}>Agora</InfoTip></th>
+            <th className="num"><InfoTip text={G.entradaAte}>Entrada até</InfoTip></th>
             <th className="num"><InfoTip text={G.stop}>Stop</InfoTip></th>
             <th className="num"><InfoTip text={G.alvo2r}>Alvo 2R</InfoTip></th>
             <th className="num"><InfoTip text={G.risco}>Risco</InfoTip></th>
@@ -147,33 +188,49 @@ function Content({ run, picks, sparks }: { run: SwingRun; picks: SwingPick[]; sp
             <th className="num"><InfoTip text={G.vsIbov}>vs Ibov</InfoTip></th>
             <th className="num"><InfoTip text={G.liquidez}>Liquidez</InfoTip></th>
             <th><InfoTip text={G.ia}>IA</InfoTip></th>
+            <th><InfoTip text={G.situacao}>Situação</InfoTip></th>
           </tr>
         </thead>
         <tbody>
-          {picks.map((p) => (
-            <tr key={p.code}>
-              <td className="mono text-muted">{p.rank}</td>
-              <td className="mono font-semibold">{p.code}</td>
-              <td className="whitespace-nowrap">{p.setup}</td>
-              <td className="center"><ScoreChip score={p.score} /></td>
-              <td className="num">{fmtPrice(p.price)}</td>
-              <td className="num neg">{fmtPrice(p.stop)}</td>
-              <td className="num pos">{fmtPrice(p.target)}</td>
-              <td className="num">{fmtPctAbs(p.risk_pct)}</td>
-              <td className="num">{fmtDecimal(p.rsi)}</td>
-              <td className={`num ${posNegClass(p.rs20)}`}>{fmtPct(p.rs20)}</td>
-              <td className="num">{fmtCompact(p.fin_volume)}</td>
-              <td>
-                {p.ai?.veredito ? (
-                  <InfoTip text={verdictHelp(p.ai.veredito, p.ai.gatilho_entrada)} className="info-tip--plain">
-                    <Pill tone={verdictTone(p.ai.veredito)} size="sm">{p.ai.veredito}</Pill>
-                  </InfoTip>
-                ) : (
-                  <span className="text-muted">—</span>
-                )}
-              </td>
-            </tr>
-          ))}
+          {picks.map((p) => {
+            const q = live[p.code];
+            const st = pickSituation(p, q?.price);
+            return (
+              <tr key={p.code}>
+                <td className="mono text-muted">{p.rank}</td>
+                <td className="mono font-semibold">{p.code}</td>
+                <td className="whitespace-nowrap">{p.setup}</td>
+                <td className="center"><ScoreChip score={p.score} /></td>
+                <td className="num">{fmtPrice(p.price)}</td>
+                <td className={`num ${q && p.price ? posNegClass(q.price - p.price) : ""}`}>{q ? fmtPrice(q.price) : "—"}</td>
+                <td className="num">{hasPlan(p) ? fmtPrice(maxEntry(p.stop, p.target)) : "—"}</td>
+                <td className="num neg">{fmtPrice(p.stop)}</td>
+                <td className="num pos">{fmtPrice(p.target)}</td>
+                <td className="num">{fmtPctAbs(p.risk_pct)}</td>
+                <td className="num">{fmtDecimal(p.rsi)}</td>
+                <td className={`num ${posNegClass(p.rs20)}`}>{fmtPct(p.rs20)}</td>
+                <td className="num">{fmtCompact(p.fin_volume)}</td>
+                <td>
+                  {p.ai?.veredito ? (
+                    <InfoTip text={verdictHelp(p.ai.veredito, p.ai.gatilho_entrada)} className="info-tip--plain">
+                      <Pill tone={verdictTone(p.ai.veredito)} size="sm">{p.ai.veredito}</Pill>
+                    </InfoTip>
+                  ) : (
+                    <span className="text-muted">—</span>
+                  )}
+                </td>
+                <td>
+                  {st ? (
+                    <InfoTip text={st.detail} className="info-tip--plain">
+                      <Pill tone={st.tone} size="sm" className="whitespace-nowrap">{st.label}</Pill>
+                    </InfoTip>
+                  ) : (
+                    <span className="text-muted">—</span>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </SectionTable>
     </>
@@ -189,7 +246,7 @@ function Explain({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function PickCard({ p, spark }: { p: SwingPick; spark: number[] }) {
+function PickCard({ p, spark, quote, plan }: { p: SwingPick; spark: number[]; quote?: LiveQuote; plan: string | null }) {
   const ai = p.ai;
   const m = (p.metrics ?? {}) as {
     reasons?: string[];
@@ -218,6 +275,7 @@ function PickCard({ p, spark }: { p: SwingPick; spark: number[] }) {
               <Pill tone={verdictTone(ai.veredito)} size="md">{ai.veredito}</Pill>
             </InfoTip>
           )}
+          {ai?.veredito && plan && <span className="text-[11px] text-muted">com o fechamento de {plan}</span>}
           <span className="text-xs text-muted">
             <InfoTip text={G.nota}>Nota</InfoTip> <span className="mono font-semibold text-foreground">{p.score ?? "—"}</span>
             {ai?.confianca && ` · conf. ${confidenceLabel(ai.confianca).toLowerCase()}`}
@@ -233,6 +291,8 @@ function PickCard({ p, spark }: { p: SwingPick; spark: number[] }) {
         <Level label={<InfoTip text={G.alvo1}>Alvo 1 (2R)</InfoTip>} value={brl(p.target)} pct={fmtPct(pctFrom(p.target))} pctClass="pos" />
         <Level label={<InfoTip text={G.alvo2}>Alvo 2 (3R)</InfoTip>} value={brl(p.target2)} pct={fmtPct(pctFrom(p.target2))} pctClass="pos" />
       </div>
+
+      <LiveBox p={p} quote={quote} />
 
       <div className="flex flex-wrap gap-1.5">
         <Chip label={<InfoTip text={G.rsi}>RSI</InfoTip>} value={fmtDecimal(p.rsi)} />
@@ -271,6 +331,50 @@ function PickCard({ p, spark }: { p: SwingPick; spark: number[] }) {
         </div>
       </details>
     </article>
+  );
+}
+
+/** Preço de agora contra o plano: situação, limite de entrada e ganho/risco a este preço. */
+function LiveBox({ p, quote }: { p: SwingPick; quote?: LiveQuote }) {
+  const limit = maxEntry(p.stop, p.target);
+  const st = pickSituation(p, quote?.price);
+  const rr = quote ? rewardRisk(quote.price, p.stop, p.target) : null;
+  const vsEntry = quote && p.entry ? ((quote.price - p.entry) / p.entry) * 100 : null;
+  return (
+    <div className="flex flex-col gap-2 rounded-lg border border-line p-3 text-[13px] leading-normal">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs text-muted">
+          <InfoTip text={G.agora}>Agora</InfoTip>{" "}
+          {quote ? (
+            <>
+              <span className="mono text-[15px] font-semibold text-foreground">{brl(quote.price)}</span>{" "}
+              <span className={`mono ${posNegClass(vsEntry)}`}>{fmtPct(vsEntry)}</span> vs entrada ·{" "}
+              <span className="mono">{quoteStamp(quote.time)}</span>
+            </>
+          ) : (
+            "cotação indisponível"
+          )}
+        </span>
+        {st && (
+          <InfoTip text={G.situacao} className="info-tip--plain">
+            <Pill tone={st.tone} size="sm">{st.label}</Pill>
+          </InfoTip>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+        <span>
+          <InfoTip text={G.entradaAte}>Entrada até</InfoTip>{" "}
+          <span className="mono font-semibold text-foreground">{brl(limit)}</span>
+        </span>
+        {rr != null && (
+          <span>
+            Ganho/risco agora{" "}
+            <span className="mono font-semibold text-foreground">{fmtDecimal(rr)}×</span>
+          </span>
+        )}
+      </div>
+      {st && <p className="text-xs text-muted">{st.detail}</p>}
+    </div>
   );
 }
 

@@ -27,16 +27,22 @@ import {
   confidenceLabel,
   fmtCompact,
   fmtDateTime,
+  fmtDayMonth,
   fmtDecimal,
   fmtPct,
   fmtPctAbs,
   fmtPrice,
   fmtRatio,
   GLOSSARY,
+  hasPlan,
+  maxEntry,
+  pickSituation,
   posNegClass,
+  rewardRisk,
   tradingStatus,
   verdictHelp,
   verdictTone,
+  type LiveQuote,
   type SwingPick,
   type SwingRun,
 } from "@/lib/shared";
@@ -44,6 +50,15 @@ import { radius, usePalette } from "@/theme";
 
 /** Textos dos balões: os mesmos da web; só o "passe o mouse" vira "toque". */
 const G = { ...GLOSSARY, ia: GLOSSARY.ia.replace("Passe o mouse sobre", "Toque em") };
+
+/** Data do pregão usado na varredura ("03/12"), a partir das métricas da 1ª ação. */
+function planDate(picks: SwingPick[]) {
+  const d = (picks[0]?.metrics as { date?: string } | null)?.date;
+  return d ? fmtDayMonth(d) : null;
+}
+
+/** "2026-12-04T17:29:00Z" → "04/12 14:29". */
+const quoteStamp = (iso: string) => fmtDateTime(iso).replace(/\/\d{4}/, "");
 
 const brl = (v: number | null | undefined) => {
   const s = fmtPrice(v);
@@ -61,6 +76,8 @@ export default function SwingScreen() {
     );
   }
   const { swing, sparks, market } = q.data;
+  const live = q.data.live ?? {};
+  const plan = swing ? planDate(swing.picks) : null;
   const status = tradingStatus();
 
   return (
@@ -71,6 +88,7 @@ export default function SwingScreen() {
           swing ? (
             <T size={13} color="muted">
               Varredura de <T size={13} mono color="muted">{fmtDateTime(swing.run.created_at)}</T>
+              {plan ? <> · plano e IA com o fechamento de <T size={13} mono color="muted">{plan}</T></> : null}
             </T>
           ) : undefined
         }
@@ -80,7 +98,7 @@ export default function SwingScreen() {
       {!swing ? (
         <EmptyState title="Nenhuma varredura ainda">O screener roda junto com a análise diária no GitHub Actions.</EmptyState>
       ) : (
-        <Content run={swing.run} picks={swing.picks} sparks={sparks} />
+        <Content run={swing.run} picks={swing.picks} sparks={sparks} live={live} plan={plan} />
       )}
 
       <Disclaimer>
@@ -91,7 +109,19 @@ export default function SwingScreen() {
   );
 }
 
-function Content({ run, picks, sparks }: { run: SwingRun; picks: SwingPick[]; sparks: Record<string, number[]> }) {
+function Content({
+  run,
+  picks,
+  sparks,
+  live,
+  plan,
+}: {
+  run: SwingRun;
+  picks: SwingPick[];
+  sparks: Record<string, number[]>;
+  live: Record<string, LiveQuote>;
+  plan: string | null;
+}) {
   const selected = picks.filter((p) => p.selected);
   const operar = selected.filter((p) => p.ai?.veredito === "Operar").length;
 
@@ -136,10 +166,10 @@ function Content({ run, picks, sparks }: { run: SwingRun; picks: SwingPick[]; sp
       </Collapsible>
 
       {selected.map((p) => (
-        <PickCard key={p.code} p={p} spark={sparks[p.code] ?? []} />
+        <PickCard key={p.code} p={p} spark={sparks[p.code] ?? []} quote={live[p.code]} plan={plan} />
       ))}
 
-      <Ranking picks={picks} />
+      <Ranking picks={picks} live={live} plan={plan} />
     </>
   );
 }
@@ -161,7 +191,7 @@ function Verdict({ veredito, gatilho, size = "sm" }: { veredito: string; gatilho
   );
 }
 
-function PickCard({ p, spark }: { p: SwingPick; spark: number[] }) {
+function PickCard({ p, spark, quote, plan }: { p: SwingPick; spark: number[]; quote?: LiveQuote; plan: string | null }) {
   const ai = p.ai;
   const m = (p.metrics ?? {}) as {
     reasons?: string[];
@@ -186,6 +216,7 @@ function PickCard({ p, spark }: { p: SwingPick; spark: number[] }) {
         </View>
         <View style={{ alignItems: "flex-end", gap: 6 }}>
           {ai?.veredito && <Verdict veredito={ai.veredito} gatilho={ai.gatilho_entrada} size="md" />}
+          {ai?.veredito && plan ? <T size={11} color="muted">com o fechamento de {plan}</T> : null}
           <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
             <InfoTip text={G.nota} size={12}>Nota</InfoTip>
             <T mono size={12} w={600}>{p.score ?? "—"}</T>
@@ -206,6 +237,8 @@ function PickCard({ p, spark }: { p: SwingPick; spark: number[] }) {
           <Level label={<InfoTip text={G.alvo2}>Alvo 2 (3R)</InfoTip>} value={brl(p.target2)} pct={fmtPct(pctFrom(p.target2))} pctColor="pos" />
         </Row>
       </View>
+
+      <LiveBox p={p} quote={quote} />
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         <Chip label={<InfoTip text={G.rsi}>RSI</InfoTip>} value={fmtDecimal(p.rsi)} />
@@ -238,6 +271,50 @@ function PickCard({ p, spark }: { p: SwingPick; spark: number[] }) {
   );
 }
 
+/** Preço de agora contra o plano: situação, limite de entrada e ganho/risco a este preço. */
+function LiveBox({ p, quote }: { p: SwingPick; quote?: LiveQuote }) {
+  const pal = usePalette();
+  const limit = maxEntry(p.stop, p.target);
+  const st = pickSituation(p, quote?.price);
+  const rr = quote ? rewardRisk(quote.price, p.stop, p.target) : null;
+  const vsEntry = quote && p.entry ? ((quote.price - p.entry) / p.entry) * 100 : null;
+  return (
+    <View style={{ borderWidth: 1, borderColor: pal.line, borderRadius: radius.nav, padding: 12, gap: 8 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+          <InfoTip text={G.agora} size={12}>Agora</InfoTip>
+          {quote ? (
+            <View style={{ flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", gap: 6 }}>
+              <T mono size={16} w={600}>{brl(quote.price)}</T>
+              <T mono size={12} color={posNegClass(vsEntry) || "muted"}>{fmtPct(vsEntry)}</T>
+              <T size={12} color="muted">vs entrada · {quoteStamp(quote.time)}</T>
+            </View>
+          ) : (
+            <T size={13} color="muted">cotação indisponível</T>
+          )}
+        </View>
+        {st ? (
+          <InfoTip text={G.situacao} plain>
+            <Pill tone={st.tone} size="sm">{st.label}</Pill>
+          </InfoTip>
+        ) : null}
+      </View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 4 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+          <InfoTip text={G.entradaAte} size={12}>Entrada até</InfoTip>
+          <T mono size={12} w={600}>{brl(limit)}</T>
+        </View>
+        {rr != null ? (
+          <T size={12} color="muted">
+            Ganho/risco agora <T mono size={12} w={600}>{fmtDecimal(rr)}×</T>
+          </T>
+        ) : null}
+      </View>
+      {st ? <T size={12} color="muted" lh={1.5}>{st.detail}</T> : null}
+    </View>
+  );
+}
+
 function Box({ title, text }: { title: ReactNode; text: string }) {
   const p = usePalette();
   return (
@@ -259,9 +336,14 @@ function ListBlock({ title, items }: { title: string; items: string[] }) {
 }
 
 /** Ranking completo: na web é tabela; aqui, uma linha compacta por ação. */
-function Ranking({ picks }: { picks: SwingPick[] }) {
+function Ranking({ picks, live, plan }: { picks: SwingPick[]; live: Record<string, LiveQuote>; plan: string | null }) {
+  const latest = Object.values(live).sort((a, b) => b.time.localeCompare(a.time))[0];
+  const legend = [plan && `Plano e IA: fechamento de ${plan}`, latest && `Agora: ${quoteStamp(latest.time)}, ~15 min de atraso`]
+    .filter(Boolean)
+    .join(" · ");
   return (
-    <Card padded={false} title={`Ranking completo (top ${picks.length})`} aside={<T size={12} color="muted">Desempate por força relativa</T>}>
+    <Card padded={false} title={`Ranking completo (top ${picks.length})`}>
+      {legend ? <T size={12} color="muted" style={{ paddingHorizontal: 16, paddingBottom: 8 }}>{legend}</T> : null}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, paddingHorizontal: 16, paddingBottom: 10 }}>
         <InfoTip text={G.setup}>Setup</InfoTip>
         <InfoTip text={G.nota}>Nota</InfoTip>
@@ -269,33 +351,55 @@ function Ranking({ picks }: { picks: SwingPick[] }) {
         <InfoTip text={G.alvo2r}>Alvo 2R</InfoTip>
         <InfoTip text={G.risco}>Risco</InfoTip>
         <InfoTip text={G.ia}>IA</InfoTip>
+        <InfoTip text={G.agora}>Agora</InfoTip>
+        <InfoTip text={G.entradaAte}>Entrada até</InfoTip>
+        <InfoTip text={G.situacao}>Situação</InfoTip>
       </View>
-      {picks.map((p) => (
-        <View key={p.code}>
-          <Divider />
-          <View style={{ paddingVertical: 12, paddingHorizontal: 16, gap: 8 }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <T mono size={12} color="muted" style={{ width: 22 }}>{p.rank}</T>
-              <T mono size={14} w={600}>{p.code}</T>
-              <ScoreChip score={p.score} />
-              <T size={12} color="muted" numberOfLines={1} style={{ flex: 1 }}>{p.setup}</T>
-              {p.ai?.veredito ? <Verdict veredito={p.ai.veredito} gatilho={p.ai.gatilho_entrada} /> : <T color="muted">—</T>}
-            </View>
-            <View style={{ flexDirection: "row", gap: 8, paddingLeft: 30 }}>
-              <Cell label="Preço" value={fmtPrice(p.price)} />
-              <Cell label="Stop" value={fmtPrice(p.stop)} color="neg" />
-              <Cell label="Alvo 2R" value={fmtPrice(p.target)} color="pos" />
-              <Cell label="Risco" value={fmtPctAbs(p.risk_pct)} />
-            </View>
-            <View style={{ flexDirection: "row", gap: 8, paddingLeft: 30 }}>
-              <Cell label="RSI" value={fmtDecimal(p.rsi)} />
-              <Cell label="vs Ibov" value={fmtPct(p.rs20)} color={posNegClass(p.rs20) as "pos" | "neg" | ""} />
-              <Cell label="Liquidez" value={fmtCompact(p.fin_volume)} />
-              <View style={{ flex: 1 }} />
+      {picks.map((p) => {
+        const q = live[p.code];
+        const st = pickSituation(p, q?.price);
+        return (
+          <View key={p.code}>
+            <Divider />
+            <View style={{ paddingVertical: 12, paddingHorizontal: 16, gap: 8 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <T mono size={12} color="muted" style={{ width: 22 }}>{p.rank}</T>
+                <T mono size={14} w={600}>{p.code}</T>
+                <ScoreChip score={p.score} />
+                <T size={12} color="muted" numberOfLines={1} style={{ flex: 1 }}>{p.setup}</T>
+                {p.ai?.veredito ? <Verdict veredito={p.ai.veredito} gatilho={p.ai.gatilho_entrada} /> : <T color="muted">—</T>}
+              </View>
+              <View style={{ flexDirection: "row", gap: 8, paddingLeft: 30 }}>
+                <Cell label="Preço" value={fmtPrice(p.price)} />
+                <Cell label="Stop" value={fmtPrice(p.stop)} color="neg" />
+                <Cell label="Alvo 2R" value={fmtPrice(p.target)} color="pos" />
+                <Cell label="Risco" value={fmtPctAbs(p.risk_pct)} />
+              </View>
+              <View style={{ flexDirection: "row", gap: 8, paddingLeft: 30 }}>
+                <Cell label="RSI" value={fmtDecimal(p.rsi)} />
+                <Cell label="vs Ibov" value={fmtPct(p.rs20)} color={posNegClass(p.rs20) as "pos" | "neg" | ""} />
+                <Cell label="Liquidez" value={fmtCompact(p.fin_volume)} />
+                <View style={{ flex: 1 }} />
+              </View>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 30 }}>
+                <Cell
+                  label="Agora"
+                  value={q ? fmtPrice(q.price) : "—"}
+                  color={q && p.price ? (posNegClass(q.price - p.price) as "pos" | "neg" | "") : ""}
+                />
+                <Cell label="Entrada até" value={hasPlan(p) ? fmtPrice(maxEntry(p.stop, p.target)) : "—"} />
+                <View style={{ flex: 2, alignItems: "flex-start" }}>
+                  {st ? (
+                    <InfoTip text={st.detail} plain>
+                      <Pill tone={st.tone} size="sm">{st.label}</Pill>
+                    </InfoTip>
+                  ) : null}
+                </View>
+              </View>
             </View>
           </View>
-        </View>
-      ))}
+        );
+      })}
     </Card>
   );
 }

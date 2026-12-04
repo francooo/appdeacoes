@@ -235,6 +235,7 @@ flowchart TD
 - **Alvo 1 (2R):** entrada + 2 × R. **Alvo 2 (3R):** entrada + 3 × R.
 - **Stop e alvos são por preço, não por prazo.** O prazo estimado é o `horizonte` da IA.
 - **Alerta:** stop a mais de 8% do preço gera aviso para reduzir a posição.
+- **O plano e o veredito da IA usam o fechamento do pregão anterior** e não mudam durante o dia. A tela compara com o preço de agora (seção 6.4).
 
 **Saída da IA (por ação selecionada):** `veredito` (Operar, Aguardar ou Evitar), `confianca` (Alta, Média ou Baixa), `tese`, `gatilho_entrada`, `gestao`, `horizonte`, `riscos[]`, `checklist[]` e as notícias consideradas.
 
@@ -452,7 +453,7 @@ Rotas JSON em `web/src/app/api/v1/`, publicadas junto com a web na Vercel. O `pr
 | `GET /api/v1/market-today` | Pública | Status do pregão, Ibovespa/dólar/Brent (60 pregões) e, por ação, só código, nome, preço, variação, moeda e 30 fechamentos (o mesmo que o login da web mostra) |
 | `GET /api/v1/dashboard` | Token | Status, mercado, última análise de cada ação e minigráficos de 30 dias |
 | `GET /api/v1/stocks/[code]` | Token | Status, mercado, histórico de análises (até 30) e últimos 60 pregões. 404 "Ação não encontrada." |
-| `GET /api/v1/swing` | Token | Status, mercado, última varredura com as escolhas e minigráficos de 60 dias |
+| `GET /api/v1/swing` | Token | Status, mercado, última varredura com as escolhas, minigráficos de 60 dias e `live` (cotação de agora por código) |
 
 Sem token ou com token inválido/vencido, as rotas protegidas respondem **401** "Sessão expirada. Entre novamente.". O login da API usa a mesma função do login web (`lib/credentials.ts`), com a mesma proteção contra enumeração de e-mails.
 
@@ -620,7 +621,22 @@ Ordem das seções:
 | Caixas | **Gatilho de entrada** (condição objetiva para comprar) e **Gestão** (como conduzir depois de entrar) |
 | Expansível | "Checklist, riscos e sinais": checklist da IA, riscos, sinais a favor (com os alertas técnicos marcados "Atenção:") e notícias consideradas |
 
-**Ranking completo:** colunas #, Ação, Setup, Nota (selo), Preço, Stop (vermelho), Alvo 2R (verde), Risco (%), RSI, vs Ibov (verde ou vermelho), Liquidez (compacta, ex. 25,3 mi) e IA (pílula do veredito).
+**Ranking completo:** colunas #, Ação, Setup, Nota (selo), Preço, **Agora**, **Entrada até**, Stop (vermelho), Alvo 2R (verde), Risco (%), RSI, vs Ibov (verde ou vermelho), Liquidez (compacta, ex. 25,3 mi), IA (pílula do veredito) e **Situação**. A legenda mostra a data do fechamento usado no plano e o horário da cotação de agora.
+
+**Preço de agora e situação** (`web/src/lib/swing.ts`, código puro usado também pelo app; cotações em `web/src/lib/live-quotes.ts`):
+
+- **Agora:** cotação do pregão atual pela API de gráficos do Yahoo Finance, com cerca de 15 minutos de atraso. Cada ação fica 5 minutos em cache no servidor (`'use cache'` + `cacheLife`). Se o Yahoo falhar, a tela mostra só a varredura.
+- **Entrada até:** maior preço de compra que mantém ganho de pelo menos 1,5× o risco até o alvo 1: `(alvo 1 + 1,5 × stop) ÷ 2,5`. Ex.: ABEV3 com stop R$ 15,65 e alvo R$ 16,61 → R$ 16,03. A constante é `MIN_ENTRY_RR`.
+- **Situação**, só para ações com setup:
+
+| Situação | Quando | Cor |
+|---|---|---|
+| Na zona de entrada | Entre o stop e o "Entrada até" | Verde forte com veredito Operar; verde claro nos demais |
+| Esticada | Acima do "Entrada até": o ganho até o alvo 1 fica pequeno perto do risco | Âmbar |
+| Alvo 1 atingido | Preço no alvo 1 ou acima: a oportunidade do plano passou | Âmbar |
+| Stop atingido | Preço no stop ou abaixo: setup invalidado | Vermelho |
+
+- **Card:** bloco "Agora" com o preço, a variação contra a entrada, o horário da cotação, a situação, o "Entrada até", o ganho/risco ao preço de agora e uma frase explicando. Abaixo da entrada, a frase avisa que o ganho/risco alto vem da proximidade do stop, não de força. Embaixo do veredito aparece "com o fechamento de dd/mm".
 
 ### 6.5 Balões explicativos (`InfoTip`)
 
@@ -636,7 +652,7 @@ Na tela de swing trade, os termos técnicos têm um **balão com uma explicaçã
 O balão é desenhado por cima da página, com posição fixa. Por isso não é cortado pela rolagem da tabela. Ele abre abaixo do termo, ou acima quando não há espaço embaixo, e nunca sai da tela.
 
 **Onde aparece:**
-- **Ranking completo:** cabeçalhos Setup, Nota, Preço, Stop, Alvo 2R, Risco, RSI, vs Ibov, Liquidez e IA, além da pílula do veredito em cada linha.
+- **Ranking completo:** cabeçalhos Setup, Nota, Preço, Agora, Entrada até, Stop, Alvo 2R, Risco, RSI, vs Ibov, Liquidez, IA e Situação, além das pílulas do veredito e da situação em cada linha.
 - **Cards:** Nota, veredito, Entrada, Stop, Alvo 1 (2R), Alvo 2 (3R), RSI, ATR, vs Ibov, Liquidez, Volume, dist. MM20, Horizonte, Gatilho de entrada e Gestão.
 
 **Textos (arquivo `web/src/lib/glossary.ts`):**
@@ -645,7 +661,10 @@ O balão é desenhado por cima da página, com posição fixa. Por isso não é 
 |---|---|
 | Nota | Pontuação técnica de 0 a 100: tendência, momento, força contra o Ibovespa e setup. Quanto maior, melhor o quadro gráfico |
 | Setup | Padrão gráfico encontrado: rompimento, pullback na MM20 ou tendência de alta |
-| Preço | Último preço de fechamento usado na análise |
+| Preço | Fechamento do pregão anterior, usado na varredura para calcular entrada, stop e alvos |
+| Agora | Cotação do pregão de hoje, com cerca de 15 minutos de atraso; atualiza a cada 5 minutos |
+| Entrada até | Maior preço de compra que ainda vale a pena: acima dele, o ganho até o alvo 1 fica menor que 1,5× o risco |
+| Situação | Onde o preço de agora está em relação ao plano; muda durante o pregão, o veredito da IA não |
 | Entrada | Preço de referência; a compra só deve ser feita quando o gatilho de entrada acontecer |
 | **Stop** | Preço de saída para limitar o prejuízo. Se a ação cair até esse valor, venda e encerre. **Vale por preço, não por prazo:** pode acontecer no 1º dia ou no 10º |
 | **Alvo 2R** | Preço para realizar o lucro. R é o risco (entrada − stop); 2R é ganhar o dobro do que arrisca. Ex.: entrada R$ 10 e stop R$ 9 → R = R$ 1 → alvo R$ 12 |
@@ -1013,7 +1032,7 @@ App em `mobile/` (Expo SDK 58, React Native, Expo Router, TypeScript) com as mes
 |---|---|---|
 | Login + "Mercado de hoje" | `src/app/login.tsx` | `/login` (formulário em cima, mercado e ações acompanhadas embaixo) |
 | Painel | `src/app/(tabs)/index.tsx` | `/` (KPIs em 2×2, contadores, cards, comparativo em lista) |
-| Swing | `src/app/(tabs)/swing.tsx` | `/swing` (KPIs, "Como as ações são escolhidas", cards, ranking em lista) |
+| Swing | `src/app/(tabs)/swing.tsx` | `/swing` (KPIs, "Como as ações são escolhidas", cards com o bloco "Agora", ranking em lista com Agora, Entrada até e Situação). Com a tela aberta, atualiza a cada 5 minutos |
 | Buscar | `src/app/(tabs)/buscar.tsx` | Busca do cabeçalho (lista completa, filtro sem acento) |
 | Detalhe da ação | `src/app/acao/[code].tsx` | `/acao/[code]` (todas as seções, na mesma ordem) |
 

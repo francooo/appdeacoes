@@ -1,4 +1,4 @@
-import type { Analysis, DailyBar, MarketQuote, SwingPick, SwingRun, TradingStatus } from "./shared";
+import type { Analysis, DailyBar, LiveQuote, MarketQuote, SwingPick, SwingRun, TradingStatus } from "./shared";
 
 /** URL do deploy da Vercel (mobile/.env). O app nunca fala direto com o banco. */
 const BASE = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
@@ -65,6 +65,8 @@ export type Swing = {
   market: MarketQuote[];
   swing: { run: SwingRun; picks: SwingPick[] } | null;
   sparks: Record<string, number[]>;
+  /** Cotação de agora por código (ausente em caches salvos antes desta versão). */
+  live?: Record<string, LiveQuote>;
 };
 
 export const api = {
