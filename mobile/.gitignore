@@ -44,3 +44,11 @@ example
 
 # variáveis locais (URL da API)
 .env
+
+# Projeto nativo gerado pelo expo prebuild (o build do GitHub Actions gera na hora)
+/android
+/ios
+
+# Chave de assinatura baixada com `eas credentials` (nunca versionar)
+credentials.json
+credentials/

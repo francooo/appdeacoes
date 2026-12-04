@@ -1,0 +1,106 @@
+name: APK Android
+
+# Compila o APK de produção do app (mobile/) no próprio GitHub, sem usar a cota de
+# builds da Expo. Roda só quando acionado à mão (aba Actions → "APK Android" → Run workflow).
+#
+# Assinatura: a mesma chave guardada na Expo, para o APK novo instalar por cima do
+# anterior. Segredos do repositório (Settings → Secrets and variables → Actions):
+#   ANDROID_KEYSTORE_BASE64   arquivo .jks em base64
+#   ANDROID_KEYSTORE_PASSWORD senha do keystore
+#   ANDROID_KEY_ALIAS         alias da chave
+#   ANDROID_KEY_PASSWORD      senha da chave
+# Sem esses segredos o workflow ainda compila, mas o APK sai assinado com a chave de
+# depuração: serve para testar o build, não instala por cima do app atual.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      # Endereço público da API (não é segredo); o mesmo do eas.json.
+      EXPO_PUBLIC_API_URL: https://appdeacoes.vercel.app
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Instalar dependências
+        run: npm ci
+
+      # Cada execução ganha um versionCode maior que o do APK da Expo (2), para o
+      # Android aceitar a atualização por cima.
+      - name: Definir versionCode
+        run: |
+          node -e '
+            const fs = require("fs");
+            const app = JSON.parse(fs.readFileSync("app.json", "utf8"));
+            app.expo.android.versionCode = 100 + Number(process.env.GITHUB_RUN_NUMBER);
+            fs.writeFileSync("app.json", JSON.stringify(app, null, 2));
+            console.log("versionCode", app.expo.android.versionCode);
+          '
+
+      - name: Gerar o projeto Android (expo prebuild)
+        run: npx expo prebuild --platform android --no-install
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('mobile/package-lock.json') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Compilar o APK
+        working-directory: mobile/android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Assinar com a chave de produção
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release.apk
+          mkdir -p ../dist
+          if [ -z "$KS_B64" ]; then
+            echo "::warning::Segredos de assinatura ausentes: APK assinado com a chave de depuração (não instala por cima do app atual)."
+            cp "$APK" ../dist/analise-de-acoes-teste.apk
+            exit 0
+          fi
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" sign \
+            --ks "$RUNNER_TEMP/release.jks" --ks-pass env:KS_PASS \
+            --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASS \
+            --out ../dist/analise-de-acoes.apk "$APK"
+          "$BT/apksigner" verify --print-certs ../dist/analise-de-acoes.apk | head -3
+          rm -f "$RUNNER_TEMP/release.jks"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: apk-${{ github.run_number }}
+          path: dist/*.apk
+          retention-days: 30
