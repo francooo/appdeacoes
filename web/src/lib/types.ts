@@ -45,6 +45,10 @@ export type SwingAI = {
   confianca?: string;
   tese?: string;
   gatilho_entrada?: string;
+  /** Fechamento mínimo do gatilho (varreduras novas; nas antigas vem do texto). */
+  gatilho_preco?: number | null;
+  /** Volume mínimo do gatilho, em múltiplos da média de 20 dias. */
+  gatilho_volume?: number | null;
   gestao?: string;
   horizonte?: string;
   riscos?: string[];

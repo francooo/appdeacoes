@@ -4,28 +4,58 @@ import type { LiveQuote } from "./swing";
 
 /**
  * Cotação do pregão atual pela API pública de gráficos do Yahoo Finance (com
- * cerca de 15 minutos de atraso). Cada ação fica 5 minutos em cache no servidor,
- * para não consultar o Yahoo a cada visita. Falha vira null: a tela segue só
- * com os dados da varredura.
+ * cerca de 15 minutos de atraso), com o volume do dia e a média dos 20 pregões
+ * anteriores para conferir o gatilho de entrada. Cada ação fica 5 minutos em
+ * cache no servidor. Falha vira null: a tela segue só com os dados da varredura.
  */
+
+/** Dia do pregão em São Paulo: "2026-12-04". */
+const dayBRT = (unix: number) =>
+  new Date(unix * 1000).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+
+type ChartResult = {
+  meta?: { regularMarketPrice?: number; regularMarketTime?: number };
+  timestamp?: number[];
+  indicators?: { quote?: { volume?: (number | null)[]; close?: (number | null)[] }[] };
+};
+
 async function getLiveQuote(code: string): Promise<LiveQuote | null> {
   "use cache";
   cacheLife({ stale: 60, revalidate: 300, expire: 3600 });
   try {
     const res = await fetch(
-      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(code)}.SA?interval=1d&range=1d`,
+      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(code)}.SA?interval=1d&range=1mo`,
       { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(5000) },
     );
     if (!res.ok) return null;
-    const body = (await res.json()) as {
-      chart?: { result?: { meta?: { regularMarketPrice?: number; regularMarketTime?: number; chartPreviousClose?: number } }[] };
-    };
-    const meta = body.chart?.result?.[0]?.meta;
+    const body = (await res.json()) as { chart?: { result?: ChartResult[] } };
+    const r = body.chart?.result?.[0];
+    const meta = r?.meta;
     if (typeof meta?.regularMarketPrice !== "number" || typeof meta.regularMarketTime !== "number") return null;
+
+    const date = dayBRT(meta.regularMarketTime);
+    // Volume do dia = último candle diário, se for do mesmo pregão da cotação.
+    const ts = r?.timestamp ?? [];
+    const vols = r?.indicators?.quote?.[0]?.volume ?? [];
+    const closes = r?.indicators?.quote?.[0]?.close ?? [];
+    const last = ts.length - 1;
+    const isToday = last >= 0 && dayBRT(ts[last]) === date;
+    const volume = isToday && typeof vols[last] === "number" ? vols[last] : null;
+    const prev = vols.slice(Math.max(0, (isToday ? last : ts.length) - 20), isToday ? last : ts.length);
+    const valid = prev.filter((v): v is number => typeof v === "number" && v > 0);
+    const avgVolume20 = valid.length >= 10 ? valid.reduce((a, b) => a + b, 0) / valid.length : null;
+
     return {
       price: meta.regularMarketPrice,
       time: new Date(meta.regularMarketTime * 1000).toISOString(),
-      prevClose: typeof meta.chartPreviousClose === "number" ? meta.chartPreviousClose : null,
+      date,
+      // Fechamento anterior: o candle de antes do de hoje (chartPreviousClose é o de antes do mês).
+      prevClose: (() => {
+        const v = closes[isToday ? last - 1 : last];
+        return typeof v === "number" ? v : null;
+      })(),
+      volume,
+      avgVolume20,
     };
   } catch {
     return null;

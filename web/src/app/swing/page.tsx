@@ -25,7 +25,7 @@ import {
 import { GLOSSARY as G, verdictHelp } from "@/lib/glossary";
 import { getLiveQuotes } from "@/lib/live-quotes";
 import { tradingStatus } from "@/lib/market";
-import { hasPlan, maxEntry, pickSituation, rewardRisk, type LiveQuote } from "@/lib/swing";
+import { hasPlan, maxEntry, pickSituation, rewardRisk, triggerState, type LiveQuote } from "@/lib/swing";
 
 export const metadata: Metadata = { title: "Swing Trade · Análise de Ações" };
 
@@ -75,7 +75,7 @@ async function Swing() {
             O screener roda junto com a análise diária no GitHub Actions.
           </EmptyState>
         ) : (
-          <Content run={data.run} picks={data.picks} sparks={sparks} live={live} />
+          <Content run={data.run} picks={data.picks} sparks={sparks} live={live} marketOpen={status.open} />
         )}
 
         <Disclaimer>
@@ -87,9 +87,12 @@ async function Swing() {
   );
 }
 
-/** Data do pregão usado na varredura ("03/12"), a partir das métricas da 1ª ação. */
+/** Dia do pregão usado na varredura ("2026-12-03"), a partir das métricas da 1ª ação. */
+const planDay = (picks: SwingPick[]) => (picks[0]?.metrics as { date?: string } | null)?.date ?? null;
+
+/** O mesmo dia, para exibir: "03/12". */
 function planDate(picks: SwingPick[]) {
-  const d = (picks[0]?.metrics as { date?: string } | null)?.date;
+  const d = planDay(picks);
   return d ? fmtDayMonth(d) : null;
 }
 
@@ -101,12 +104,15 @@ function Content({
   picks,
   sparks,
   live,
+  marketOpen,
 }: {
   run: SwingRun;
   picks: SwingPick[];
   sparks: Record<string, number[]>;
   live: Record<string, LiveQuote>;
+  marketOpen: boolean;
 }) {
+  const day = planDay(picks);
   const latest = Object.values(live).sort((a, b) => b.time.localeCompare(a.time))[0];
   const plan = planDate(picks);
   const selected = picks.filter((p) => p.selected);
@@ -157,7 +163,7 @@ function Content({
       {selected.length > 0 && (
         <div className="grid gap-4 lg:grid-cols-2">
           {selected.map((p) => (
-            <PickCard key={p.code} p={p} spark={sparks[p.code] ?? []} quote={live[p.code]} plan={plan} />
+            <PickCard key={p.code} p={p} spark={sparks[p.code] ?? []} quote={live[p.code]} plan={plan} day={day} marketOpen={marketOpen} />
           ))}
         </div>
       )}
@@ -170,7 +176,7 @@ function Content({
         ]
           .filter(Boolean)
           .join(" · ")}
-        minWidth={1180}
+        minWidth={1320}
       >
         <thead>
           <tr>
@@ -188,6 +194,7 @@ function Content({
             <th className="num"><InfoTip text={G.vsIbov}>vs Ibov</InfoTip></th>
             <th className="num"><InfoTip text={G.liquidez}>Liquidez</InfoTip></th>
             <th><InfoTip text={G.ia}>IA</InfoTip></th>
+            <th><InfoTip text={G.gatilhoAgora}>Gatilho</InfoTip></th>
             <th><InfoTip text={G.situacao}>Situação</InfoTip></th>
           </tr>
         </thead>
@@ -195,6 +202,7 @@ function Content({
           {picks.map((p) => {
             const q = live[p.code];
             const st = pickSituation(p, q?.price);
+            const tg = triggerState(p, q, day, marketOpen);
             return (
               <tr key={p.code}>
                 <td className="mono text-muted">{p.rank}</td>
@@ -214,6 +222,15 @@ function Content({
                   {p.ai?.veredito ? (
                     <InfoTip text={verdictHelp(p.ai.veredito, p.ai.gatilho_entrada)} className="info-tip--plain">
                       <Pill tone={verdictTone(p.ai.veredito)} size="sm">{p.ai.veredito}</Pill>
+                    </InfoTip>
+                  ) : (
+                    <span className="text-muted">—</span>
+                  )}
+                </td>
+                <td>
+                  {tg ? (
+                    <InfoTip text={tg.detail} className="info-tip--plain">
+                      <Pill tone={tg.tone} size="sm" className="whitespace-nowrap">{tg.label}</Pill>
                     </InfoTip>
                   ) : (
                     <span className="text-muted">—</span>
@@ -246,7 +263,21 @@ function Explain({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-function PickCard({ p, spark, quote, plan }: { p: SwingPick; spark: number[]; quote?: LiveQuote; plan: string | null }) {
+function PickCard({
+  p,
+  spark,
+  quote,
+  plan,
+  day,
+  marketOpen,
+}: {
+  p: SwingPick;
+  spark: number[];
+  quote?: LiveQuote;
+  plan: string | null;
+  day: string | null;
+  marketOpen: boolean;
+}) {
   const ai = p.ai;
   const m = (p.metrics ?? {}) as {
     reasons?: string[];
@@ -292,7 +323,7 @@ function PickCard({ p, spark, quote, plan }: { p: SwingPick; spark: number[]; qu
         <Level label={<InfoTip text={G.alvo2}>Alvo 2 (3R)</InfoTip>} value={brl(p.target2)} pct={fmtPct(pctFrom(p.target2))} pctClass="pos" />
       </div>
 
-      <LiveBox p={p} quote={quote} />
+      <LiveBox p={p} quote={quote} day={day} marketOpen={marketOpen} />
 
       <div className="flex flex-wrap gap-1.5">
         <Chip label={<InfoTip text={G.rsi}>RSI</InfoTip>} value={fmtDecimal(p.rsi)} />
@@ -335,7 +366,8 @@ function PickCard({ p, spark, quote, plan }: { p: SwingPick; spark: number[]; qu
 }
 
 /** Preço de agora contra o plano: situação, limite de entrada e ganho/risco a este preço. */
-function LiveBox({ p, quote }: { p: SwingPick; quote?: LiveQuote }) {
+function LiveBox({ p, quote, day, marketOpen }: { p: SwingPick; quote?: LiveQuote; day: string | null; marketOpen: boolean }) {
+  const tg = triggerState(p, quote, day, marketOpen);
   const limit = maxEntry(p.stop, p.target);
   const st = pickSituation(p, quote?.price);
   const rr = quote ? rewardRisk(quote.price, p.stop, p.target) : null;
@@ -374,6 +406,17 @@ function LiveBox({ p, quote }: { p: SwingPick; quote?: LiveQuote }) {
         )}
       </div>
       {st && <p className="text-xs text-muted">{st.detail}</p>}
+      {tg && (
+        <div className="flex flex-col gap-1 border-t border-line pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs text-muted">
+              <InfoTip text={G.gatilhoAgora}>Gatilho de entrada</InfoTip>
+            </span>
+            <Pill tone={tg.tone} size="sm">{tg.label}</Pill>
+          </div>
+          <p className="text-xs text-muted">{tg.detail}</p>
+        </div>
+      )}
     </div>
   );
 }

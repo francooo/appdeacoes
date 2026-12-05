@@ -40,6 +40,7 @@ import {
   posNegClass,
   rewardRisk,
   tradingStatus,
+  triggerState,
   verdictHelp,
   verdictTone,
   type LiveQuote,
@@ -51,9 +52,12 @@ import { radius, usePalette } from "@/theme";
 /** Textos dos balões: os mesmos da web; só o "passe o mouse" vira "toque". */
 const G = { ...GLOSSARY, ia: GLOSSARY.ia.replace("Passe o mouse sobre", "Toque em") };
 
-/** Data do pregão usado na varredura ("03/12"), a partir das métricas da 1ª ação. */
+/** Dia do pregão usado na varredura ("2026-12-03"), a partir das métricas da 1ª ação. */
+const planDay = (picks: SwingPick[]) => (picks[0]?.metrics as { date?: string } | null)?.date ?? null;
+
+/** O mesmo dia, para exibir: "03/12". */
 function planDate(picks: SwingPick[]) {
-  const d = (picks[0]?.metrics as { date?: string } | null)?.date;
+  const d = planDay(picks);
   return d ? fmtDayMonth(d) : null;
 }
 
@@ -98,7 +102,7 @@ export default function SwingScreen() {
       {!swing ? (
         <EmptyState title="Nenhuma varredura ainda">O screener roda junto com a análise diária no GitHub Actions.</EmptyState>
       ) : (
-        <Content run={swing.run} picks={swing.picks} sparks={sparks} live={live} plan={plan} />
+        <Content run={swing.run} picks={swing.picks} sparks={sparks} live={live} plan={plan} marketOpen={status.open} />
       )}
 
       <Disclaimer>
@@ -115,13 +119,16 @@ function Content({
   sparks,
   live,
   plan,
+  marketOpen,
 }: {
   run: SwingRun;
   picks: SwingPick[];
   sparks: Record<string, number[]>;
   live: Record<string, LiveQuote>;
   plan: string | null;
+  marketOpen: boolean;
 }) {
+  const day = planDay(picks);
   const selected = picks.filter((p) => p.selected);
   const operar = selected.filter((p) => p.ai?.veredito === "Operar").length;
 
@@ -166,10 +173,10 @@ function Content({
       </Collapsible>
 
       {selected.map((p) => (
-        <PickCard key={p.code} p={p} spark={sparks[p.code] ?? []} quote={live[p.code]} plan={plan} />
+        <PickCard key={p.code} p={p} spark={sparks[p.code] ?? []} quote={live[p.code]} plan={plan} day={day} marketOpen={marketOpen} />
       ))}
 
-      <Ranking picks={picks} live={live} plan={plan} />
+      <Ranking picks={picks} live={live} plan={plan} day={day} marketOpen={marketOpen} />
     </>
   );
 }
@@ -191,7 +198,21 @@ function Verdict({ veredito, gatilho, size = "sm" }: { veredito: string; gatilho
   );
 }
 
-function PickCard({ p, spark, quote, plan }: { p: SwingPick; spark: number[]; quote?: LiveQuote; plan: string | null }) {
+function PickCard({
+  p,
+  spark,
+  quote,
+  plan,
+  day,
+  marketOpen,
+}: {
+  p: SwingPick;
+  spark: number[];
+  quote?: LiveQuote;
+  plan: string | null;
+  day: string | null;
+  marketOpen: boolean;
+}) {
   const ai = p.ai;
   const m = (p.metrics ?? {}) as {
     reasons?: string[];
@@ -238,7 +259,7 @@ function PickCard({ p, spark, quote, plan }: { p: SwingPick; spark: number[]; qu
         </Row>
       </View>
 
-      <LiveBox p={p} quote={quote} />
+      <LiveBox p={p} quote={quote} day={day} marketOpen={marketOpen} />
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         <Chip label={<InfoTip text={G.rsi}>RSI</InfoTip>} value={fmtDecimal(p.rsi)} />
@@ -272,7 +293,8 @@ function PickCard({ p, spark, quote, plan }: { p: SwingPick; spark: number[]; qu
 }
 
 /** Preço de agora contra o plano: situação, limite de entrada e ganho/risco a este preço. */
-function LiveBox({ p, quote }: { p: SwingPick; quote?: LiveQuote }) {
+function LiveBox({ p, quote, day, marketOpen }: { p: SwingPick; quote?: LiveQuote; day: string | null; marketOpen: boolean }) {
+  const tg = triggerState(p, quote, day, marketOpen);
   const pal = usePalette();
   const limit = maxEntry(p.stop, p.target);
   const st = pickSituation(p, quote?.price);
@@ -311,6 +333,15 @@ function LiveBox({ p, quote }: { p: SwingPick; quote?: LiveQuote }) {
         ) : null}
       </View>
       {st ? <T size={12} color="muted" lh={1.5}>{st.detail}</T> : null}
+      {tg ? (
+        <View style={{ gap: 4, borderTopWidth: 1, borderTopColor: pal.line, paddingTop: 8 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <InfoTip text={G.gatilhoAgora} size={12}>Gatilho de entrada</InfoTip>
+            <Pill tone={tg.tone} size="sm">{tg.label}</Pill>
+          </View>
+          <T size={12} color="muted" lh={1.5}>{tg.detail}</T>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -336,7 +367,19 @@ function ListBlock({ title, items }: { title: string; items: string[] }) {
 }
 
 /** Ranking completo: na web é tabela; aqui, uma linha compacta por ação. */
-function Ranking({ picks, live, plan }: { picks: SwingPick[]; live: Record<string, LiveQuote>; plan: string | null }) {
+function Ranking({
+  picks,
+  live,
+  plan,
+  day,
+  marketOpen,
+}: {
+  picks: SwingPick[];
+  live: Record<string, LiveQuote>;
+  plan: string | null;
+  day: string | null;
+  marketOpen: boolean;
+}) {
   const latest = Object.values(live).sort((a, b) => b.time.localeCompare(a.time))[0];
   const legend = [plan && `Plano e IA: fechamento de ${plan}`, latest && `Agora: ${quoteStamp(latest.time)}, ~15 min de atraso`]
     .filter(Boolean)
@@ -351,6 +394,7 @@ function Ranking({ picks, live, plan }: { picks: SwingPick[]; live: Record<strin
         <InfoTip text={G.alvo2r}>Alvo 2R</InfoTip>
         <InfoTip text={G.risco}>Risco</InfoTip>
         <InfoTip text={G.ia}>IA</InfoTip>
+        <InfoTip text={G.gatilhoAgora}>Gatilho</InfoTip>
         <InfoTip text={G.agora}>Agora</InfoTip>
         <InfoTip text={G.entradaAte}>Entrada até</InfoTip>
         <InfoTip text={G.situacao}>Situação</InfoTip>
@@ -358,6 +402,7 @@ function Ranking({ picks, live, plan }: { picks: SwingPick[]; live: Record<strin
       {picks.map((p) => {
         const q = live[p.code];
         const st = pickSituation(p, q?.price);
+        const tg = triggerState(p, q, day, marketOpen);
         return (
           <View key={p.code}>
             <Divider />
@@ -369,6 +414,14 @@ function Ranking({ picks, live, plan }: { picks: SwingPick[]; live: Record<strin
                 <T size={12} color="muted" numberOfLines={1} style={{ flex: 1 }}>{p.setup}</T>
                 {p.ai?.veredito ? <Verdict veredito={p.ai.veredito} gatilho={p.ai.gatilho_entrada} /> : <T color="muted">—</T>}
               </View>
+              {tg ? (
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 30 }}>
+                  <T size={11} color="muted">Gatilho</T>
+                  <InfoTip text={tg.detail} plain>
+                    <Pill tone={tg.tone} size="sm">{tg.label}</Pill>
+                  </InfoTip>
+                </View>
+              ) : null}
               <View style={{ flexDirection: "row", gap: 8, paddingLeft: 30 }}>
                 <Cell label="Preço" value={fmtPrice(p.price)} />
                 <Cell label="Stop" value={fmtPrice(p.stop)} color="neg" />

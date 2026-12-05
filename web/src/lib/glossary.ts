@@ -8,6 +8,8 @@ export const GLOSSARY = {
   agora: "Cotação do pregão de hoje, com cerca de 15 minutos de atraso (Yahoo Finance). Atualiza a cada 5 minutos.",
   entradaAte:
     "Maior preço de compra que ainda vale a pena. Acima dele, o ganho até o alvo 1 fica menor que 1,5× o risco até o stop. Calculado com o stop e o alvo da varredura.",
+  gatilhoAgora:
+    "Confere o gatilho de entrada da IA com a cotação de agora. \"Momento de entrada\": preço acima do gatilho, ainda na zona de entrada e, com o pregão encerrado, volume suficiente. O gatilho é de fechamento: durante o pregão o resultado é provisório; confirme perto das 17h.",
   situacao:
     "Onde o preço de agora está em relação ao plano: Na zona de entrada, Esticada (acima do \"Entrada até\"), Alvo 1 atingido ou Stop atingido. Muda durante o pregão; o veredito da IA não.",
   entrada:

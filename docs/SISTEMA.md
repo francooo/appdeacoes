@@ -237,7 +237,7 @@ flowchart TD
 - **Alerta:** stop a mais de 8% do preço gera aviso para reduzir a posição.
 - **O plano e o veredito da IA usam o fechamento do pregão anterior** e não mudam durante o dia. A tela compara com o preço de agora (seção 6.4).
 
-**Saída da IA (por ação selecionada):** `veredito` (Operar, Aguardar ou Evitar), `confianca` (Alta, Média ou Baixa), `tese`, `gatilho_entrada`, `gestao`, `horizonte`, `riscos[]`, `checklist[]` e as notícias consideradas.
+**Saída da IA (por ação selecionada):** `veredito` (Operar, Aguardar ou Evitar), `confianca` (Alta, Média ou Baixa), `tese`, `gatilho_entrada`, `gatilho_preco` e `gatilho_volume` (o mesmo gatilho em números), `gestao`, `horizonte`, `riscos[]`, `checklist[]` e as notícias consideradas.
 
 ### 3.4 Ações dos EUA (opcional: `daily_stock_analysis` + `sync`)
 
@@ -621,7 +621,7 @@ Ordem das seções:
 | Caixas | **Gatilho de entrada** (condição objetiva para comprar) e **Gestão** (como conduzir depois de entrar) |
 | Expansível | "Checklist, riscos e sinais": checklist da IA, riscos, sinais a favor (com os alertas técnicos marcados "Atenção:") e notícias consideradas |
 
-**Ranking completo:** colunas #, Ação, Setup, Nota (selo), Preço, **Agora**, **Entrada até**, Stop (vermelho), Alvo 2R (verde), Risco (%), RSI, vs Ibov (verde ou vermelho), Liquidez (compacta, ex. 25,3 mi), IA (pílula do veredito) e **Situação**. A legenda mostra a data do fechamento usado no plano e o horário da cotação de agora.
+**Ranking completo:** colunas #, Ação, Setup, Nota (selo), Preço, **Agora**, **Entrada até**, Stop (vermelho), Alvo 2R (verde), Risco (%), RSI, vs Ibov (verde ou vermelho), Liquidez (compacta, ex. 25,3 mi), IA (pílula do veredito), **Gatilho** e **Situação**. A legenda mostra a data do fechamento usado no plano e o horário da cotação de agora.
 
 **Preço de agora e situação** (`web/src/lib/swing.ts`, código puro usado também pelo app; cotações em `web/src/lib/live-quotes.ts`):
 
@@ -636,7 +636,19 @@ Ordem das seções:
 | Alvo 1 atingido | Preço no alvo 1 ou acima: a oportunidade do plano passou | Âmbar |
 | Stop atingido | Preço no stop ou abaixo: setup invalidado | Vermelho |
 
-- **Card:** bloco "Agora" com o preço, a variação contra a entrada, o horário da cotação, a situação, o "Entrada até", o ganho/risco ao preço de agora e uma frase explicando. Abaixo da entrada, a frase avisa que o ganho/risco alto vem da proximidade do stop, não de força. Embaixo do veredito aparece "com o fechamento de dd/mm".
+- **Gatilho**, só para ações com veredito Operar ou Aguardar. Lê o preço e o volume do gatilho da IA (campos `gatilho_preco` e `gatilho_volume`; nas varreduras antigas, extraídos do texto "fechamento acima de R$ X com volume >= Nx da média 20d") e compara com a cotação de agora e com o volume do dia contra a média dos 20 pregões anteriores (Yahoo, mesma chamada da cotação):
+
+| Gatilho | Quando |
+|---|---|
+| Momento de entrada | Preço acima do gatilho e na zona de entrada. Com o pregão aberto é provisório ("confirme perto das 17h"); com o pregão encerrado, exige também o volume pedido |
+| Falta R$ X | Preço abaixo do gatilho |
+| Atingido, mas esticada | Passou do gatilho, mas também do "Entrada até" |
+| Sem volume | Pregão encerrado acima do gatilho, com volume abaixo do pedido |
+| Aguardando pregão | Ainda não houve pregão depois da varredura |
+| Setup invalidado | Preço no stop ou abaixo |
+
+  O volume do Yahoo para a B3 pode diferir um pouco do oficial; use como referência.
+- **Card:** bloco "Agora" com o preço, a variação contra a entrada, o horário da cotação, a situação, o "Entrada até", o ganho/risco ao preço de agora e uma frase explicando, e a linha "Gatilho de entrada" com a etiqueta acima. Abaixo da entrada, a frase avisa que o ganho/risco alto vem da proximidade do stop, não de força. Embaixo do veredito aparece "com o fechamento de dd/mm".
 
 ### 6.5 Balões explicativos (`InfoTip`)
 
@@ -652,7 +664,7 @@ Na tela de swing trade, os termos técnicos têm um **balão com uma explicaçã
 O balão é desenhado por cima da página, com posição fixa. Por isso não é cortado pela rolagem da tabela. Ele abre abaixo do termo, ou acima quando não há espaço embaixo, e nunca sai da tela.
 
 **Onde aparece:**
-- **Ranking completo:** cabeçalhos Setup, Nota, Preço, Agora, Entrada até, Stop, Alvo 2R, Risco, RSI, vs Ibov, Liquidez, IA e Situação, além das pílulas do veredito e da situação em cada linha.
+- **Ranking completo:** cabeçalhos Setup, Nota, Preço, Agora, Entrada até, Stop, Alvo 2R, Risco, RSI, vs Ibov, Liquidez, IA, Gatilho e Situação, além das pílulas do veredito e da situação em cada linha.
 - **Cards:** Nota, veredito, Entrada, Stop, Alvo 1 (2R), Alvo 2 (3R), RSI, ATR, vs Ibov, Liquidez, Volume, dist. MM20, Horizonte, Gatilho de entrada e Gestão.
 
 **Textos (arquivo `web/src/lib/glossary.ts`):**

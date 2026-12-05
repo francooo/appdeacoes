@@ -17,8 +17,14 @@ export type LiveQuote = {
   price: number;
   /** Momento da cotação (ISO). */
   time: string;
+  /** Dia do pregão da cotação em São Paulo ("2026-12-04"). */
+  date?: string;
   /** Fechamento do pregão anterior. */
   prevClose: number | null;
+  /** Volume negociado no pregão da cotação (parcial durante o pregão). */
+  volume?: number | null;
+  /** Média de volume dos 20 pregões anteriores. */
+  avgVolume20?: number | null;
 };
 
 const ok = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v);
@@ -107,4 +113,127 @@ export function pickSituation(
   const st = entryState(p, price);
   if (st?.key === "zona" && p.ai?.veredito !== "Operar") return { ...st, tone: "up" };
   return st;
+}
+
+// ----------------------------------------------------------------------------- gatilho
+
+/** Gatilho de entrada em números: fechamento mínimo e volume mínimo (× média de 20 dias). */
+export type Trigger = { price: number | null; volume: number | null };
+
+const toNum = (s: string) => Number(s.replace(",", "."));
+
+/**
+ * Lê o gatilho da IA. Usa os campos numéricos (gatilho_preco, gatilho_volume) quando
+ * existem; senão extrai do texto, que segue o formato "fechamento acima de R$ 34.80
+ * com volume >= 0.70x da média 20d".
+ */
+type TriggerSource = { gatilho_entrada?: string | null; gatilho_preco?: number | null; gatilho_volume?: number | null };
+
+export function parseTrigger(ai: TriggerSource | null | undefined): Trigger | null {
+  if (!ai) return null;
+  let price = ok(ai.gatilho_preco) ? ai.gatilho_preco : null;
+  let volume = ok(ai.gatilho_volume) ? ai.gatilho_volume : null;
+  const text = ai.gatilho_entrada ?? "";
+  if (price == null) {
+    const m = /acima de\s*R\$\s*(\d+(?:[.,]\d+)?)/i.exec(text);
+    if (m) price = toNum(m[1]);
+  }
+  if (volume == null) {
+    const m = /volume[^0-9]{0,12}?(\d+(?:[.,]\d+)?)\s*x/i.exec(text);
+    if (m) volume = toNum(m[1]);
+    else if (/volume\s*(?:>=|≥|acima d[ao])\s*(?:a\s+)?m[ée]dia/i.test(text)) volume = 1;
+  }
+  return price == null ? null : { price, volume };
+}
+
+export type TriggerState = {
+  key: "aguardando" | "abaixo" | "momento" | "esticada" | "sem_volume" | "invalidado";
+  label: string;
+  tone: Tone;
+  detail: string;
+};
+
+const x = (v: number) => `${v.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}×`;
+
+/**
+ * Situação do gatilho de entrada com a cotação de agora.
+ * O gatilho é de FECHAMENTO: durante o pregão o resultado é provisório; depois das
+ * 17h vale o fechamento do dia. Volume só é exigido com o pregão encerrado, porque
+ * o volume parcial do dia é sempre menor que a média.
+ */
+export function triggerState(
+  p: {
+    setup: string | null;
+    stop: number | null;
+    target: number | null;
+    entry?: number | null;
+    ai?: (TriggerSource & { veredito?: string | null }) | null;
+  },
+  quote: LiveQuote | null | undefined,
+  planDay: string | null | undefined,
+  marketOpen: boolean,
+): TriggerState | null {
+  if (!hasPlan(p) || !p.ai || p.ai.veredito === "Evitar") return null;
+  const t = parseTrigger(p.ai);
+  if (!t || t.price == null || !quote) return null;
+  const tp = t.price;
+
+  if (planDay && quote.date && quote.date <= planDay) {
+    return {
+      key: "aguardando",
+      label: "Aguardando pregão",
+      tone: "ne",
+      detail: `O gatilho (fechamento acima de R$ ${fmtPrice(tp)}) vale a partir do próximo pregão.`,
+    };
+  }
+
+  const st = entryState(p, quote.price);
+  if (st?.key === "stop") {
+    return { key: "invalidado", label: "Setup invalidado", tone: "dn", detail: st.detail };
+  }
+
+  if (quote.price < tp) {
+    const gap = tp - quote.price;
+    return {
+      key: "abaixo",
+      label: `Falta R$ ${fmtPrice(gap)}`,
+      tone: "ne",
+      detail: `Precisa ${marketOpen ? "fechar" : "fechar num próximo pregão"} acima de R$ ${fmtPrice(tp)}; está ${fmtPrice(gap)} abaixo (${((gap / quote.price) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%).`,
+    };
+  }
+
+  if (st && st.key !== "zona") {
+    return {
+      key: "esticada",
+      label: "Atingido, mas esticada",
+      tone: "ne",
+      detail: `Passou do gatilho (R$ ${fmtPrice(tp)}), mas o preço já está acima do "Entrada até": o ganho até o alvo 1 ficou pequeno perto do risco.`,
+    };
+  }
+
+  const ratio = ok(quote.volume) && ok(quote.avgVolume20) && quote.avgVolume20 > 0 ? quote.volume / quote.avgVolume20 : null;
+  const volText =
+    t.volume == null
+      ? ""
+      : ratio == null
+        ? ` Volume pedido: ${x(t.volume)} a média (sem dado de volume agora).`
+        : ` Volume ${marketOpen ? "até agora" : "do dia"}: ${x(ratio)} a média (pedido: ${x(t.volume)}).`;
+
+  if (!marketOpen && t.volume != null && ratio != null && ratio < t.volume) {
+    return {
+      key: "sem_volume",
+      label: "Sem volume",
+      tone: "ne",
+      detail: `Fechou acima de R$ ${fmtPrice(tp)}, mas com pouco volume.${volText} Gatilho não confirmado.`,
+    };
+  }
+
+  return {
+    key: "momento",
+    label: "Momento de entrada",
+    tone: "su",
+    detail: marketOpen
+      ? `Preço acima de R$ ${fmtPrice(tp)} e ainda na zona de entrada.${volText} O gatilho é de fechamento: confirme perto das 17h.`
+      : `Fechou acima de R$ ${fmtPrice(tp)} e está na zona de entrada.${volText} Gatilho confirmado para o próximo pregão, se o preço continuar abaixo do "Entrada até".`,
+  };
 }
