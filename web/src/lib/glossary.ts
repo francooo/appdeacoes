@@ -10,6 +10,16 @@ export const GLOSSARY = {
     "Maior preço de compra que ainda vale a pena. Acima dele, o ganho até o alvo 1 fica menor que 1,5× o risco até o stop. Calculado com o stop e o alvo da varredura.",
   gatilhoAgora:
     "Confere o gatilho de entrada da IA com a cotação de agora. \"Momento de entrada\": preço acima do gatilho, ainda na zona de entrada e, com o pregão encerrado, volume suficiente. O gatilho é de fechamento: durante o pregão o resultado é provisório; confirme perto das 17h.",
+  prazo:
+    "Quantos pregões você pretende ficar na operação. Ex.: comprar segunda e vender quarta = 3 pregões. Muda as colunas de saída e de ganho/risco no prazo.",
+  saidaPrazo:
+    "Saída realista no prazo escolhido: o alvo 1, se ele cabe na oscilação típica da ação nesse prazo (ATR × raiz dos pregões); senão, até onde essa oscilação costuma chegar. Verde: o alvo 1 cabe no prazo. É uma estimativa, não uma previsão de alta.",
+  semPerda:
+    "Preço mínimo de venda para não ter prejuízo, comprando ao preço de agora ou no gatilho de entrada (o que for maior): inclui os custos estimados da B3 (cerca de 0,06% ida e volta, sem corretagem). Abaixo disso é perda; no stop, a perda máxima planejada.",
+  grPrazo:
+    "Ganho até a saída no prazo dividido pelo risco até o stop, comprando ao preço de agora ou no gatilho de entrada (o que for maior: abaixo do gatilho não se compra). Verde a partir de 1,5×; vermelho abaixo de 1× (arrisca mais do que pode ganhar no prazo).",
+  melhorPrazo:
+    "Entre as ações com veredito Operar exibidas, a de maior ganho/risco no prazo escolhido. Âmbar quando mesmo a melhor arrisca mais do que pode ganhar (abaixo de 1×). Não é garantia de resultado.",
   situacao:
     "Onde o preço de agora está em relação ao plano: Na zona de entrada, Esticada (acima do \"Entrada até\"), Alvo 1 atingido ou Stop atingido. Muda durante o pregão; o veredito da IA não.",
   entrada:

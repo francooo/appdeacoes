@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { View } from "react-native";
+import { useState, type ReactNode } from "react";
+import { Pressable, View } from "react-native";
 import { Sparkline } from "@/components/charts";
 import { Loading, Screen } from "@/components/layout";
 import { InfoTip, MarketPanel } from "@/components/market";
@@ -41,6 +41,10 @@ import {
   rewardRisk,
   tradingStatus,
   triggerState,
+  DEFAULT_FILTERS,
+  HORIZONS,
+  swingRows,
+  type SwingFilters,
   verdictHelp,
   verdictTone,
   type LiveQuote,
@@ -380,13 +384,20 @@ function Ranking({
   day: string | null;
   marketOpen: boolean;
 }) {
+  const [filters, setFilters] = useState<SwingFilters>(DEFAULT_FILTERS);
+  const rows = swingRows(picks, live, filters, day, marketOpen);
+  const n = filters.prazo;
   const latest = Object.values(live).sort((a, b) => b.time.localeCompare(a.time))[0];
   const legend = [plan && `Plano e IA: fechamento de ${plan}`, latest && `Agora: ${quoteStamp(latest.time)}, ~15 min de atraso`]
     .filter(Boolean)
     .join(" · ");
   return (
-    <Card padded={false} title={`Ranking completo (top ${picks.length})`}>
+    <Card
+      padded={false}
+      title={rows.length === picks.length ? `Ranking completo (top ${picks.length})` : `Ranking: ${rows.length} de ${picks.length} ações`}
+    >
       {legend ? <T size={12} color="muted" style={{ paddingHorizontal: 16, paddingBottom: 8 }}>{legend}</T> : null}
+      <FilterBar filters={filters} onChange={(patch) => setFilters((f) => ({ ...f, ...patch }))} />
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12, paddingHorizontal: 16, paddingBottom: 10 }}>
         <InfoTip text={G.setup}>Setup</InfoTip>
         <InfoTip text={G.nota}>Nota</InfoTip>
@@ -398,11 +409,19 @@ function Ranking({
         <InfoTip text={G.agora}>Agora</InfoTip>
         <InfoTip text={G.entradaAte}>Entrada até</InfoTip>
         <InfoTip text={G.situacao}>Situação</InfoTip>
+        <InfoTip text={G.saidaPrazo}>Saída no prazo</InfoTip>
+        <InfoTip text={G.semPerda}>Sem perda</InfoTip>
+        <InfoTip text={G.grPrazo}>G/R no prazo</InfoTip>
       </View>
-      {picks.map((p) => {
-        const q = live[p.code];
-        const st = pickSituation(p, q?.price);
-        const tg = triggerState(p, q, day, marketOpen);
+      {rows.length === 0 ? (
+        <View>
+          <Divider />
+          <Pressable onPress={() => setFilters(DEFAULT_FILTERS)} accessibilityRole="button" style={{ padding: 16 }}>
+            <T size={13} color="muted">Nenhuma ação com esses filtros. Toque para limpar.</T>
+          </Pressable>
+        </View>
+      ) : null}
+      {rows.map(({ p, quote: q, situation: st, trigger: tg, horizon: hp, best }) => {
         return (
           <View key={p.code}>
             <Divider />
@@ -414,6 +433,13 @@ function Ranking({
                 <T size={12} color="muted" numberOfLines={1} style={{ flex: 1 }}>{p.setup}</T>
                 {p.ai?.veredito ? <Verdict veredito={p.ai.veredito} gatilho={p.ai.gatilho_entrada} /> : <T color="muted">—</T>}
               </View>
+              {best ? (
+                <View style={{ flexDirection: "row", paddingLeft: 30 }}>
+                  <InfoTip text={G.melhorPrazo} plain>
+                    <Pill tone={hp?.rr != null && hp.rr >= 1 ? "su" : "ne"} size="sm">Melhor no prazo</Pill>
+                  </InfoTip>
+                </View>
+              ) : null}
               {tg ? (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingLeft: 30 }}>
                   <T size={11} color="muted">Gatilho</T>
@@ -428,6 +454,18 @@ function Ranking({
                 <Cell label="Alvo 2R" value={fmtPrice(p.target)} color="pos" />
                 <Cell label="Risco" value={fmtPctAbs(p.risk_pct)} />
               </View>
+              {hp ? (
+                <View style={{ flexDirection: "row", gap: 8, paddingLeft: 30 }}>
+                  <Cell label={`Saída em ${n} preg.`} value={fmtPrice(hp.exit)} color={hp.targetInReach ? "pos" : ""} />
+                  <Cell label="Sem perda acima" value={fmtPrice(hp.breakeven)} />
+                  <Cell
+                    label={`G/R em ${n} preg.`}
+                    value={hp.rr != null ? `${fmtDecimal(hp.rr, 2)}×` : "—"}
+                    color={hp.rr == null ? "" : hp.rr >= 1.5 ? "pos" : hp.rr < 1 ? "neg" : ""}
+                  />
+                  <View style={{ flex: 1 }} />
+                </View>
+              ) : null}
               <View style={{ flexDirection: "row", gap: 8, paddingLeft: 30 }}>
                 <Cell label="RSI" value={fmtDecimal(p.rsi)} />
                 <Cell label="vs Ibov" value={fmtPct(p.rs20)} color={posNegClass(p.rs20) as "pos" | "neg" | ""} />
@@ -454,6 +492,50 @@ function Ranking({
         );
       })}
     </Card>
+  );
+}
+
+/** Filtros do ranking (mesmas regras da web, em web/src/lib/swing.ts). */
+function FilterBar({ filters, onChange }: { filters: SwingFilters; onChange: (patch: Partial<SwingFilters>) => void }) {
+  const pal = usePalette();
+  const opt = (label: string, patch: Partial<SwingFilters>) => {
+    const active = (Object.keys(patch) as (keyof SwingFilters)[]).every((k) => filters[k] === patch[k]);
+    return (
+      <Pressable
+        key={label}
+        onPress={() => onChange(patch)}
+        accessibilityRole="button"
+        accessibilityState={{ selected: active }}
+        style={{
+          borderWidth: 1,
+          borderColor: active ? pal.foreground : pal.line,
+          borderRadius: 999,
+          paddingHorizontal: 12,
+          paddingVertical: 6,
+        }}
+      >
+        <T size={12} w={active ? 600 : 400} color={active ? undefined : "muted"}>{label}</T>
+      </Pressable>
+    );
+  };
+  const group = (title: ReactNode, items: ReactNode[]) => (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
+      {typeof title === "string" ? <T size={12} color="muted" style={{ width: 58 }}>{title}</T> : title}
+      {items}
+    </View>
+  );
+  return (
+    <View style={{ gap: 8, paddingHorizontal: 16, paddingBottom: 12 }}>
+      {group("IA", [opt("Todas", { ia: "todas" }), opt("Operar", { ia: "operar" }), opt("Aguardar", { ia: "aguardar" })])}
+      {group("Gatilho", [opt("Todos", { momento: false }), opt("Momento de entrada", { momento: true })])}
+      {group(
+        <View style={{ width: 58 }}>
+          <InfoTip text={G.prazo} size={12}>Prazo</InfoTip>
+        </View>,
+        HORIZONS.map((h) => opt(`${h} preg.`, { prazo: h })),
+      )}
+      {group("Ordem", [opt("Ranking", { ordem: "ranking" }), opt("Melhor no prazo", { ordem: "prazo" })])}
+    </View>
   );
 }
 

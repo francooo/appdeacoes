@@ -621,7 +621,7 @@ Ordem das seções:
 | Caixas | **Gatilho de entrada** (condição objetiva para comprar) e **Gestão** (como conduzir depois de entrar) |
 | Expansível | "Checklist, riscos e sinais": checklist da IA, riscos, sinais a favor (com os alertas técnicos marcados "Atenção:") e notícias consideradas |
 
-**Ranking completo:** colunas #, Ação, Setup, Nota (selo), Preço, **Agora**, **Entrada até**, Stop (vermelho), Alvo 2R (verde), Risco (%), RSI, vs Ibov (verde ou vermelho), Liquidez (compacta, ex. 25,3 mi), IA (pílula do veredito), **Gatilho** e **Situação**. A legenda mostra a data do fechamento usado no plano e o horário da cotação de agora.
+**Ranking completo:** colunas #, Ação, Setup, Nota (selo), Preço, **Agora**, **Entrada até**, Stop (vermelho), Alvo 2R (verde), **Saída em N preg.**, **Sem perda acima**, **G/R em N preg.**, Risco (%), RSI, vs Ibov (verde ou vermelho), Liquidez (compacta, ex. 25,3 mi), IA (pílula do veredito), **Gatilho** e **Situação**. A legenda mostra a data do fechamento usado no plano e o horário da cotação de agora.
 
 **Preço de agora e situação** (`web/src/lib/swing.ts`, código puro usado também pelo app; cotações em `web/src/lib/live-quotes.ts`):
 
@@ -648,6 +648,13 @@ Ordem das seções:
 | Setup invalidado | Preço no stop ou abaixo |
 
   O volume do Yahoo para a B3 pode diferir um pouco do oficial; use como referência.
+- **Filtros do ranking** (na web ficam no endereço, ex. `/swing?ia=operar&prazo=3&ordem=prazo`; no app, em botões): IA (Todas, Operar, Aguardar), Gatilho (Todos, Momento de entrada), Prazo (2, 3, 5 ou 10 pregões; padrão 3) e Ordem (Ranking ou Melhor no prazo). A regra fica em `swingRows()` (`web/src/lib/swing.ts`), a mesma para web e app.
+- **Prazo** (`horizonPlan()`), para quem quer entrar e sair num número fixo de pregões (ex.: comprar segunda e vender quarta = 3):
+  - **Preço de compra considerado:** o maior entre a cotação de agora e o preço do gatilho, porque abaixo do gatilho não se compra.
+  - **Saída em N preg.:** o alvo 1 se ele cabe na oscilação típica do prazo (ATR × √N, verde); senão, até onde essa oscilação costuma chegar. É estimativa de alcance, não previsão de alta.
+  - **Sem perda acima:** preço de compra + custos estimados da B3 (`ROUND_TRIP_COST` = 0,06% ida e volta, sem corretagem; ajustar se a corretora cobrar).
+  - **G/R em N preg.:** ganho até a saída no prazo ÷ risco até o stop. Verde a partir de 1,5×; vermelho abaixo de 1×.
+  - **Melhor no prazo:** etiqueta na ação com veredito Operar de maior G/R no prazo entre as exibidas (sem stop ou alvo atingido). Âmbar quando mesmo a melhor fica abaixo de 1×.
 - **Card:** bloco "Agora" com o preço, a variação contra a entrada, o horário da cotação, a situação, o "Entrada até", o ganho/risco ao preço de agora e uma frase explicando, e a linha "Gatilho de entrada" com a etiqueta acima. Abaixo da entrada, a frase avisa que o ganho/risco alto vem da proximidade do stop, não de força. Embaixo do veredito aparece "com o fechamento de dd/mm".
 
 ### 6.5 Balões explicativos (`InfoTip`)
@@ -664,7 +671,7 @@ Na tela de swing trade, os termos técnicos têm um **balão com uma explicaçã
 O balão é desenhado por cima da página, com posição fixa. Por isso não é cortado pela rolagem da tabela. Ele abre abaixo do termo, ou acima quando não há espaço embaixo, e nunca sai da tela.
 
 **Onde aparece:**
-- **Ranking completo:** cabeçalhos Setup, Nota, Preço, Agora, Entrada até, Stop, Alvo 2R, Risco, RSI, vs Ibov, Liquidez, IA, Gatilho e Situação, além das pílulas do veredito e da situação em cada linha.
+- **Ranking completo:** cabeçalhos Setup, Nota, Preço, Agora, Entrada até, Stop, Alvo 2R, Saída no prazo, Sem perda acima, G/R no prazo, Risco, RSI, vs Ibov, Liquidez, IA, Gatilho e Situação, mais o "Prazo" dos filtros e a etiqueta "Melhor no prazo", além das pílulas do veredito e da situação em cada linha.
 - **Cards:** Nota, veredito, Entrada, Stop, Alvo 1 (2R), Alvo 2 (3R), RSI, ATR, vs Ibov, Liquidez, Volume, dist. MM20, Horizonte, Gatilho de entrada e Gestão.
 
 **Textos (arquivo `web/src/lib/glossary.ts`):**

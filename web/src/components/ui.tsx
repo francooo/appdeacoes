@@ -93,11 +93,14 @@ export function Card({
 export function SectionTable({
   title,
   legend,
+  toolbar,
   minWidth,
   children,
 }: {
   title: string;
   legend?: string;
+  /** Linha opcional abaixo do título (ex.: filtros). */
+  toolbar?: ReactNode;
   minWidth: number;
   children: ReactNode;
 }) {
@@ -107,6 +110,7 @@ export function SectionTable({
         <h2 className="card-title">{title}</h2>
         {legend && <p className="text-xs text-muted">{legend}</p>}
       </div>
+      {toolbar && <div className="border-b border-line px-5 py-3">{toolbar}</div>}
       <div className="table-wrap">
         <table className="table" style={{ minWidth }}>
           {children}

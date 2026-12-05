@@ -237,3 +237,161 @@ export function triggerState(
       : `Fechou acima de R$ ${fmtPrice(tp)} e está na zona de entrada.${volText} Gatilho confirmado para o próximo pregão, se o preço continuar abaixo do "Entrada até".`,
   };
 }
+
+// ----------------------------------------------------------------------------- prazo
+
+/**
+ * Custo estimado de ida e volta na B3 (emolumentos + liquidação, ~0,03% por ordem),
+ * sem corretagem. ESTIMATIVA: ajuste se a sua corretora cobrar taxa.
+ */
+export const ROUND_TRIP_COST = 0.0006;
+
+/** Prazos oferecidos no filtro, em pregões. */
+export const HORIZONS = [2, 3, 5, 10] as const;
+export const DEFAULT_HORIZON = 3;
+
+export type HorizonPlan = {
+  /** Preço de compra considerado: o maior entre a cotação de agora e o gatilho de entrada. */
+  base: number;
+  /** Oscilação típica no prazo: ATR × √pregões. Não é previsão de alta. */
+  reach: number;
+  /** Saída realista no prazo: o alvo 1, ou o que a oscilação típica alcança se o alvo estiver longe. */
+  exit: number;
+  /** Venda acima deste preço não dá prejuízo (cobre os custos estimados). */
+  breakeven: number;
+  /** Ganho até a saída no prazo dividido pelo risco até o stop. */
+  rr: number | null;
+  /** O alvo 1 cabe na oscilação típica do prazo. */
+  targetInReach: boolean;
+};
+
+/**
+ * Plano para um prazo fixo (ex.: comprar segunda e vender quarta = 3 pregões).
+ * Usa a volatilidade média (ATR de 14 dias) para estimar até onde o preço costuma
+ * ir no prazo. Mede o que a ação PODE entregar, não o que VAI acontecer.
+ */
+export function horizonPlan(
+  p: { stop: number | null; target: number | null; entry?: number | null; atr_pct?: number | null; metrics?: unknown },
+  price: number | null | undefined,
+  days: number,
+  /** Preço do gatilho: abaixo dele não se compra, então ele vira o preço de compra. */
+  triggerPrice?: number | null,
+): HorizonPlan | null {
+  const now = ok(price) ? price : ok(p.entry) ? p.entry : null;
+  const base = now == null ? null : ok(triggerPrice) ? Math.max(now, triggerPrice) : now;
+  if (base == null || !ok(p.stop) || !ok(p.target) || base <= p.stop) return null;
+  const atrAbs = (p.metrics as { atr?: number } | null)?.atr;
+  const atr = ok(atrAbs) ? atrAbs : ok(p.atr_pct) ? (p.atr_pct / 100) * base : null;
+  if (atr == null) return null;
+  const reach = atr * Math.sqrt(days);
+  const exit = Math.min(p.target, base + reach);
+  const gain = exit - base;
+  return {
+    base,
+    reach,
+    exit,
+    breakeven: base * (1 + ROUND_TRIP_COST),
+    rr: gain > 0 ? gain / (base - p.stop) : 0,
+    targetInReach: base + reach >= p.target,
+  };
+}
+
+// ----------------------------------------------------------------------------- filtros
+
+export type SwingFilters = {
+  /** Veredito da IA. */
+  ia: "todas" | "operar" | "aguardar";
+  /** Só ações com o gatilho em "Momento de entrada". */
+  momento: boolean;
+  /** Prazo da operação em pregões. */
+  prazo: number;
+  /** Ordem: posição do screener ou melhor ganho/risco no prazo. */
+  ordem: "ranking" | "prazo";
+};
+
+export const DEFAULT_FILTERS: SwingFilters = { ia: "todas", momento: false, prazo: DEFAULT_HORIZON, ordem: "ranking" };
+
+/** Lê os filtros de parâmetros de URL (valores inválidos voltam ao padrão). */
+export function readFilters(get: (key: string) => string | null | undefined): SwingFilters {
+  const ia = get("ia");
+  const prazo = Number(get("prazo"));
+  return {
+    ia: ia === "operar" || ia === "aguardar" ? ia : "todas",
+    momento: get("momento") === "1",
+    prazo: (HORIZONS as readonly number[]).includes(prazo) ? prazo : DEFAULT_HORIZON,
+    ordem: get("ordem") === "prazo" ? "prazo" : "ranking",
+  };
+}
+
+/** Query string com os filtros (sem os valores padrão): "?ia=operar&prazo=3". */
+export function filtersQuery(f: SwingFilters): string {
+  const q = new URLSearchParams();
+  if (f.ia !== "todas") q.set("ia", f.ia);
+  if (f.momento) q.set("momento", "1");
+  if (f.prazo !== DEFAULT_HORIZON) q.set("prazo", String(f.prazo));
+  if (f.ordem !== "ranking") q.set("ordem", f.ordem);
+  const s = q.toString();
+  return s ? `?${s}` : "";
+}
+
+type RowPick = Parameters<typeof triggerState>[0] & {
+  code: string;
+  rank: number;
+  atr_pct?: number | null;
+  metrics?: unknown;
+};
+
+export type SwingRow<P extends RowPick> = {
+  p: P;
+  quote: LiveQuote | undefined;
+  situation: EntryState | null;
+  trigger: TriggerState | null;
+  horizon: HorizonPlan | null;
+  /** Melhor ganho/risco no prazo entre as ações com veredito Operar exibidas. */
+  best: boolean;
+};
+
+/**
+ * Linhas do ranking com tudo calculado, já filtradas e ordenadas. "Melhor no prazo"
+ * só concorre entre ações com veredito Operar, com plano e sem stop/alvo atingido.
+ */
+export function swingRows<P extends RowPick>(
+  picks: P[],
+  live: Record<string, LiveQuote>,
+  filters: SwingFilters,
+  planDay: string | null,
+  marketOpen: boolean,
+): SwingRow<P>[] {
+  const rows = picks
+    .map((p) => {
+      const quote = live[p.code];
+      return {
+        p,
+        quote,
+        situation: pickSituation(p, quote?.price),
+        trigger: triggerState(p, quote, planDay, marketOpen),
+        horizon: hasPlan(p) ? horizonPlan(p, quote?.price, filters.prazo, parseTrigger(p.ai)?.price) : null,
+        best: false,
+      };
+    })
+    .filter((r) => {
+      const v = r.p.ai?.veredito;
+      if (filters.ia === "operar" && v !== "Operar") return false;
+      if (filters.ia === "aguardar" && v !== "Aguardar") return false;
+      if (filters.momento && r.trigger?.key !== "momento") return false;
+      return true;
+    });
+
+  let best: (typeof rows)[number] | null = null;
+  for (const r of rows) {
+    if (r.p.ai?.veredito !== "Operar" || r.horizon?.rr == null) continue;
+    if (r.situation?.key === "stop" || r.situation?.key === "alvo") continue;
+    if (!best || r.horizon.rr > (best.horizon?.rr ?? -1)) best = r;
+  }
+  if (best) best.best = true;
+
+  if (filters.ordem === "prazo") {
+    rows.sort((a, b) => (b.horizon?.rr ?? -1) - (a.horizon?.rr ?? -1) || a.p.rank - b.p.rank);
+  }
+  return rows;
+}

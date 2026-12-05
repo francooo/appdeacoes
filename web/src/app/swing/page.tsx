@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { Header } from "@/components/header";
 import { ChevronDown } from "@/components/icons";
@@ -25,14 +26,26 @@ import {
 import { GLOSSARY as G, verdictHelp } from "@/lib/glossary";
 import { getLiveQuotes } from "@/lib/live-quotes";
 import { tradingStatus } from "@/lib/market";
-import { hasPlan, maxEntry, pickSituation, rewardRisk, triggerState, type LiveQuote } from "@/lib/swing";
+import {
+  filtersQuery,
+  hasPlan,
+  HORIZONS,
+  maxEntry,
+  pickSituation,
+  readFilters,
+  rewardRisk,
+  swingRows,
+  triggerState,
+  type LiveQuote,
+  type SwingFilters,
+} from "@/lib/swing";
 
 export const metadata: Metadata = { title: "Swing Trade · Análise de Ações" };
 
-export default function SwingPage() {
+export default function SwingPage(props: PageProps<"/swing">) {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <Swing />
+      <Swing searchParams={props.searchParams} />
     </Suspense>
   );
 }
@@ -42,8 +55,13 @@ const brl = (v: number | null | undefined) => {
   return s === "—" ? s : `R$ ${s}`;
 };
 
-async function Swing() {
+async function Swing({ searchParams }: { searchParams: PageProps<"/swing">["searchParams"] }) {
   const user = await requireUser();
+  const sp = await searchParams;
+  const filters = readFilters((k) => {
+    const v = sp[k];
+    return Array.isArray(v) ? v[0] : v;
+  });
   const [data, sparks, analyses, market] = await Promise.all([
     getLatestSwing(),
     getSparklines(60),
@@ -75,7 +93,7 @@ async function Swing() {
             O screener roda junto com a análise diária no GitHub Actions.
           </EmptyState>
         ) : (
-          <Content run={data.run} picks={data.picks} sparks={sparks} live={live} marketOpen={status.open} />
+          <Content run={data.run} picks={data.picks} sparks={sparks} live={live} marketOpen={status.open} filters={filters} />
         )}
 
         <Disclaimer>
@@ -105,14 +123,18 @@ function Content({
   sparks,
   live,
   marketOpen,
+  filters,
 }: {
   run: SwingRun;
   picks: SwingPick[];
   sparks: Record<string, number[]>;
   live: Record<string, LiveQuote>;
   marketOpen: boolean;
+  filters: SwingFilters;
 }) {
   const day = planDay(picks);
+  const rows = swingRows(picks, live, filters, day, marketOpen);
+  const n = filters.prazo;
   const latest = Object.values(live).sort((a, b) => b.time.localeCompare(a.time))[0];
   const plan = planDate(picks);
   const selected = picks.filter((p) => p.selected);
@@ -169,14 +191,19 @@ function Content({
       )}
 
       <SectionTable
-        title={`Ranking completo (top ${picks.length})`}
+        title={
+          rows.length === picks.length
+            ? `Ranking completo (top ${picks.length})`
+            : `Ranking: ${rows.length} de ${picks.length} ações`
+        }
+        toolbar={<FilterBar filters={filters} />}
         legend={[
           plan && `Plano e IA: fechamento de ${plan}`,
           latest && `Agora: ${quoteStamp(latest.time)}, ~15 min de atraso`,
         ]
           .filter(Boolean)
           .join(" · ")}
-        minWidth={1320}
+        minWidth={1640}
       >
         <thead>
           <tr>
@@ -189,6 +216,9 @@ function Content({
             <th className="num"><InfoTip text={G.entradaAte}>Entrada até</InfoTip></th>
             <th className="num"><InfoTip text={G.stop}>Stop</InfoTip></th>
             <th className="num"><InfoTip text={G.alvo2r}>Alvo 2R</InfoTip></th>
+            <th className="num"><InfoTip text={G.saidaPrazo}>{`Saída em ${n} preg.`}</InfoTip></th>
+            <th className="num"><InfoTip text={G.semPerda}>Sem perda acima</InfoTip></th>
+            <th className="num"><InfoTip text={G.grPrazo}>{`G/R em ${n} preg.`}</InfoTip></th>
             <th className="num"><InfoTip text={G.risco}>Risco</InfoTip></th>
             <th className="num"><InfoTip text={G.rsi}>RSI</InfoTip></th>
             <th className="num"><InfoTip text={G.vsIbov}>vs Ibov</InfoTip></th>
@@ -199,14 +229,25 @@ function Content({
           </tr>
         </thead>
         <tbody>
-          {picks.map((p) => {
-            const q = live[p.code];
-            const st = pickSituation(p, q?.price);
-            const tg = triggerState(p, q, day, marketOpen);
+          {rows.length === 0 && (
+            <tr>
+              <td colSpan={20} className="py-6 text-center text-muted">
+                Nenhuma ação com esses filtros. <Link href="/swing" className="underline">Limpar filtros</Link>
+              </td>
+            </tr>
+          )}
+          {rows.map(({ p, quote: q, situation: st, trigger: tg, horizon: hp, best }) => {
             return (
               <tr key={p.code}>
                 <td className="mono text-muted">{p.rank}</td>
-                <td className="mono font-semibold">{p.code}</td>
+                <td className="mono font-semibold whitespace-nowrap">
+                  {p.code}
+                  {best && (
+                    <InfoTip text={G.melhorPrazo} className="info-tip--plain ml-2">
+                      <Pill tone={hp?.rr != null && hp.rr >= 1 ? "su" : "ne"} size="sm">Melhor no prazo</Pill>
+                    </InfoTip>
+                  )}
+                </td>
                 <td className="whitespace-nowrap">{p.setup}</td>
                 <td className="center"><ScoreChip score={p.score} /></td>
                 <td className="num">{fmtPrice(p.price)}</td>
@@ -214,6 +255,26 @@ function Content({
                 <td className="num">{hasPlan(p) ? fmtPrice(maxEntry(p.stop, p.target)) : "—"}</td>
                 <td className="num neg">{fmtPrice(p.stop)}</td>
                 <td className="num pos">{fmtPrice(p.target)}</td>
+                <td className={`num ${hp?.targetInReach ? "pos" : ""}`}>
+                  {hp ? (
+                    <InfoTip
+                      text={
+                        hp.targetInReach
+                          ? `O alvo 1 (R$ ${fmtPrice(p.target)}) cabe na oscilação típica de ${n} pregões (±R$ ${fmtPrice(hp.reach)}).`
+                          : `O alvo 1 (R$ ${fmtPrice(p.target)}) está longe para ${n} pregões: a oscilação típica chega até R$ ${fmtPrice(hp.exit)}.`
+                      }
+                      className="info-tip--plain"
+                    >
+                      {fmtPrice(hp.exit)}
+                    </InfoTip>
+                  ) : (
+                    "—"
+                  )}
+                </td>
+                <td className="num">{hp ? fmtPrice(hp.breakeven) : "—"}</td>
+                <td className={`num font-semibold ${hp?.rr == null ? "" : hp.rr >= 1.5 ? "pos" : hp.rr < 1 ? "neg" : ""}`}>
+                  {hp?.rr != null ? `${fmtDecimal(hp.rr, 2)}×` : "—"}
+                </td>
                 <td className="num">{fmtPctAbs(p.risk_pct)}</td>
                 <td className="num">{fmtDecimal(p.rsi)}</td>
                 <td className={`num ${posNegClass(p.rs20)}`}>{fmtPct(p.rs20)}</td>
@@ -251,6 +312,53 @@ function Content({
         </tbody>
       </SectionTable>
     </>
+  );
+}
+
+/** Filtros do ranking como links (funciona sem JavaScript e fica no endereço da página). */
+function FilterBar({ filters }: { filters: SwingFilters }) {
+  const opt = (label: string, patch: Partial<SwingFilters>) => {
+    const next = { ...filters, ...patch };
+    const active = (Object.keys(patch) as (keyof SwingFilters)[]).every((k) => filters[k] === patch[k]);
+    return (
+      <Link
+        key={label}
+        href={`/swing${filtersQuery(next)}`}
+        scroll={false}
+        aria-current={active ? "true" : undefined}
+        className={`rounded-full border px-3 py-1 text-xs whitespace-nowrap ${
+          active ? "border-foreground font-semibold text-foreground" : "border-line text-muted hover:text-foreground"
+        }`}
+      >
+        {label}
+      </Link>
+    );
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 text-xs">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-muted">IA</span>
+        {opt("Todas", { ia: "todas" })}
+        {opt("Operar", { ia: "operar" })}
+        {opt("Aguardar", { ia: "aguardar" })}
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-muted">Gatilho</span>
+        {opt("Todos", { momento: false })}
+        {opt("Momento de entrada", { momento: true })}
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-muted">
+          <InfoTip text={G.prazo}>Prazo</InfoTip>
+        </span>
+        {HORIZONS.map((h) => opt(`${h} pregões`, { prazo: h }))}
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-muted">Ordem</span>
+        {opt("Ranking", { ordem: "ranking" })}
+        {opt("Melhor no prazo", { ordem: "prazo" })}
+      </div>
+    </div>
   );
 }
 
