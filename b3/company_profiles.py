@@ -101,7 +101,7 @@ def summarize(client: OpenAI, code: str, info: dict) -> dict | None:
     prompt = "\n".join([
         f"Ação {code} · {info['name']} · setor {info.get('sector') or 'n/d'} / {info.get('industry') or 'n/d'}",
         f"Descrição (Yahoo Finance, em inglês): {info['description'][:3000]}",
-        "Números (ROE, margem, dividend yield e crescimento em %; dívida/patrimônio em vezes; valor de mercado em R$): "
+        "Números (ROE, margem e dividend yield em %; revenue_growth = receita do último trimestre contra o mesmo trimestre do ano anterior, em %, NÃO é taxa anual; dívida/patrimônio em vezes; valor de mercado em R$): "
         + json.dumps(nums, ensure_ascii=False),
     ])
     for model in MODELS:
