@@ -1,0 +1,279 @@
+{
+  "verificadoEm": "2026-12-07",
+  "empresas": [
+    {
+      "id": "serra-verde",
+      "nome": "Serra Verde",
+      "controladora": "USA Rare Earth",
+      "ticker": "USAR",
+      "bolsa": "Nasdaq",
+      "naB3": false,
+      "projeto": { "nome": "Mina Pela Ema", "local": "Minaçu (GO)", "estagio": "Em produção, em otimização e comissionamento" },
+      "resumo": "Mineradora de argila iônica em Goiás, comprada pela norte-americana USA Rare Earth em setembro de 2026.",
+      "fonte": {
+        "url": "https://www.financialcontent.com/article/gnwcq-2026-9-4-usa-rare-earth-completes-combination-with-serra-verde-group",
+        "titulo": "USA Rare Earth Completes Combination with Serra Verde Group",
+        "data": "2026-09-04"
+      }
+    },
+    {
+      "id": "meteoric",
+      "nome": "Meteoric Resources",
+      "controladora": "Lynas Rare Earths (compra anunciada em 01/10/2026, aguardando aprovação dos acionistas e da Justiça)",
+      "ticker": "MEI",
+      "bolsa": "ASX",
+      "naB3": false,
+      "projeto": { "nome": "Projeto Caldeira", "local": "Poços de Caldas (MG)", "estagio": "Em desenvolvimento" },
+      "resumo": "Projeto de argila iônica em Minas Gerais, apontado pela empresa como o maior recurso desse tipo fora da China.",
+      "fonte": {
+        "url": "https://www.mining-technology.com/news/lynas-to-buy-meteoric-resources-674m/",
+        "titulo": "Lynas agrees to buy Meteoric Resources in $674m all-share deal",
+        "data": "2026-10-01"
+      }
+    },
+    {
+      "id": "aclara",
+      "nome": "Aclara Resources",
+      "ticker": null,
+      "bolsa": "Exterior",
+      "naB3": false,
+      "projeto": { "nome": "Projeto Carina", "local": "Nova Roma (GO)", "estagio": "Em desenvolvimento, com planta-piloto" },
+      "resumo": "Projeto de argila iônica focado nas terras raras pesadas usadas em ímãs."
+    },
+    {
+      "id": "viridis",
+      "nome": "Viridis Mining and Minerals",
+      "ticker": null,
+      "bolsa": "Exterior",
+      "naB3": false,
+      "projeto": { "nome": "Projeto Colossus", "local": "Poços de Caldas (MG)", "estagio": "Em desenvolvimento" },
+      "resumo": "Projeto de argila iônica vizinho ao Caldeira, em Poços de Caldas."
+    },
+    {
+      "id": "brazilian-rare-earths",
+      "nome": "Brazilian Rare Earths",
+      "ticker": "BRE",
+      "bolsa": "ASX",
+      "naB3": false,
+      "projeto": { "nome": "Projeto Rocha da Rocha", "local": "Sudoeste da Bahia", "estagio": "Estudo preliminar (scoping study)" },
+      "resumo": "Projeto na Bahia com teores altos de terras raras, ainda sem financiamento nem licença ambiental segundo a imprensa."
+    },
+    {
+      "id": "st-george",
+      "nome": "St George Mining",
+      "ticker": null,
+      "bolsa": "ASX",
+      "naB3": false,
+      "projeto": { "nome": "Projeto Araxá", "local": "Araxá (MG)", "estagio": "Em desenvolvimento, com testes em escala piloto" },
+      "resumo": "Projeto de nióbio e terras raras em Araxá, vizinho à CBMM."
+    },
+    {
+      "id": "cbmm",
+      "nome": "CBMM",
+      "ticker": null,
+      "bolsa": "Fechada",
+      "naB3": false,
+      "projeto": null,
+      "resumo": "Maior produtora de nióbio do mundo, em Araxá (MG). Empresa de capital fechado."
+    },
+    {
+      "id": "weg",
+      "nome": "WEG",
+      "ticker": "WEGE3",
+      "bolsa": "B3",
+      "naB3": true,
+      "projeto": null,
+      "resumo": "Fabricante de motores elétricos. Usa ímãs permanentes e apoia a pesquisa brasileira de fabricação de ímãs."
+    },
+    {
+      "id": "tupy",
+      "nome": "Tupy",
+      "ticker": "TUPY3",
+      "bolsa": "B3",
+      "naB3": true,
+      "projeto": null,
+      "resumo": "Metalúrgica de Joinville (SC), apoiadora do projeto MagBras de ímãs de terras raras."
+    },
+    {
+      "id": "schulz",
+      "nome": "Schulz",
+      "ticker": "SHUL4",
+      "bolsa": "B3",
+      "naB3": true,
+      "projeto": null,
+      "resumo": "Fabricante de compressores e autopeças de Joinville (SC), apoiadora do projeto MagBras."
+    },
+    {
+      "id": "vale",
+      "nome": "Vale",
+      "ticker": "VALE3",
+      "bolsa": "B3",
+      "naB3": true,
+      "projeto": null,
+      "resumo": "Empresa-âncora do MagBras. Não tem projeto próprio de mineração de terras raras: em março de 2026 dizia avaliar o setor, sem planos concretos.",
+      "fonte": {
+        "url": "https://www.cnnbrasil.com.br/economia/macroeconomia/vale-avalia-terras-raras-mas-mantem-foco-em-ferro-e-cobre/",
+        "titulo": "Vale avalia terras raras, mas mantém foco em ferro e cobre",
+        "data": "2026-03-02"
+      }
+    }
+  ],
+  "vinculos": [
+    {
+      "empresa": "serra-verde",
+      "elementos": ["Nd", "Pr", "Tb", "Dy"],
+      "tipo": "produz",
+      "detalhe": "Única mina de terras raras em produção no Brasil. Vende um concentrado misto cujo valor vem principalmente dos quatro elementos de ímãs.",
+      "fonte": {
+        "url": "https://www.jornalopcao.com.br/goias/conheca-a-mineradora-em-goias-que-e-a-unica-produtora-do-mercado-mundial-de-terras-raras-fora-da-asia-728792/",
+        "titulo": "Única produtora do mercado mundial de terras raras fora da Ásia fica em Goiás",
+        "data": "2025-07-26"
+      },
+      "conferido": true,
+      "verificadoEm": "2026-12-07"
+    },
+    {
+      "empresa": "meteoric",
+      "elementos": ["Nd", "Pr", "Dy", "Tb"],
+      "tipo": "projeto",
+      "detalhe": "Recursos reportados de óxidos de neodímio-praseodímio e de disprósio-térbio. Produção ainda não começou; volumes e prazos são estimativas da empresa.",
+      "fonte": {
+        "url": "https://www.mining-technology.com/news/lynas-to-buy-meteoric-resources-674m/",
+        "titulo": "Lynas agrees to buy Meteoric Resources in $674m all-share deal",
+        "data": "2026-10-01"
+      },
+      "conferido": true,
+      "verificadoEm": "2026-12-07"
+    },
+    {
+      "empresa": "aclara",
+      "elementos": ["Dy", "Tb"],
+      "tipo": "projeto",
+      "detalhe": "Depósito com teor elevado de terras raras pesadas; a planta-piloto foi desenhada para ter disprósio e térbio como produtos principais.",
+      "fonte": {
+        "url": "https://www.mining-technology.com/projects/carina-rare-earth-project-brazil/",
+        "titulo": "Carina Rare-Earth Project, Brazil",
+        "data": "2025-12-11"
+      },
+      "conferido": true,
+      "verificadoEm": "2026-12-07"
+    },
+    {
+      "empresa": "viridis",
+      "elementos": ["Nd", "Pr", "Dy", "Tb"],
+      "tipo": "projeto",
+      "detalhe": "O produto refinado previsto contém neodímio, praseodímio, disprósio e térbio. Operação comercial ainda não começou.",
+      "fonte": {
+        "url": "https://www.mining-technology.com/projects/colossus-rare-earth-project-brazil/",
+        "titulo": "Colossus Rare Earth Project, Brazil",
+        "data": "2026-10-21"
+      },
+      "conferido": true,
+      "verificadoEm": "2026-12-07"
+    },
+    {
+      "empresa": "brazilian-rare-earths",
+      "elementos": [],
+      "tipo": "projeto",
+      "detalhe": "Estudo preliminar publicado em agosto de 2026. A fonte não detalha a participação de cada elemento.",
+      "fonte": {
+        "url": "https://www.miningweekly.com/article/scoping-study-on-brazilian-rare-earths-rocha-da-rocha-project-confirms-lowest-cost-western-supply-opportunity-2026-08-13",
+        "titulo": "Scoping study on Brazilian Rare Earths' Rocha da Rocha project confirms lowest-cost Western supply opportunity",
+        "data": "2026-08-13"
+      },
+      "conferido": false,
+      "verificadoEm": "2026-12-07"
+    },
+    {
+      "empresa": "st-george",
+      "elementos": [],
+      "tipo": "projeto",
+      "detalhe": "Recurso mineral de terras raras e nióbio revisado para cima em março de 2026. A fonte não detalha a participação de cada elemento.",
+      "fonte": {
+        "url": "https://www.miningweekly.com/article/st-george-hikes-resource-estimate-at-brazil-rare-earths-araxa-project-by-75-2026-03-03",
+        "titulo": "St George hikes resource estimate at Brazil rare earths Araxa project by 75%",
+        "data": "2026-03-03"
+      },
+      "conferido": false,
+      "verificadoEm": "2026-12-07"
+    },
+    {
+      "empresa": "cbmm",
+      "elementos": ["Nd", "Pr"],
+      "tipo": "processa",
+      "detalhe": "Com IPT e Embrapii, trabalhou na produção da liga didímio-ferro-boro (didímio = neodímio + praseodímio), base de ímãs. A fonte é de 2017; a situação atual não está registrada.",
+      "fonte": {
+        "url": "https://agencia.fapesp.br/embrapii-ipt-e-cbmm-vao-produzir-liga-de-didimio-ferro-boro/24585",
+        "titulo": "Embrapii, IPT e CBMM vão produzir liga de didímio-ferro-boro",
+        "data": "2017-01-09"
+      },
+      "conferido": true,
+      "verificadoEm": "2026-12-07"
+    },
+    {
+      "empresa": "weg",
+      "elementos": ["Nd"],
+      "tipo": "processa",
+      "detalhe": "Apoia o MagBras, projeto pioneiro de fabricação de ímãs de neodímio-ferro-boro no Brasil, ainda em fase de teste.",
+      "fonte": {
+        "url": "https://www.nsctotal.com.br/noticias/producao-de-imas-das-terras-raras-com-ajuda-da-weg-tupy-e-schulz-tem-inicio-no-brasil",
+        "titulo": "Produção de ímãs das terras raras com ajuda da WEG, Tupy e Schulz tem início no Brasil",
+        "data": "2025-12-20"
+      },
+      "conferido": true,
+      "verificadoEm": "2026-12-07"
+    },
+    {
+      "empresa": "weg",
+      "elementos": [],
+      "tipo": "usa",
+      "detalhe": "Fornece motores síncronos de ímãs permanentes para o navio-plataforma do projeto Mero 3, no pré-sal. A fonte não informa o tipo de ímã.",
+      "fonte": {
+        "url": "https://www.nsctotal.com.br/economia/com-avanco-da-exploracao-das-terras-raras-no-brasil-weg-fornece-motores-de-imas-permanentes-para-projeto-de-pre-sal",
+        "titulo": "Com avanço da exploração das terras raras no Brasil, WEG fornece motores de ímãs permanentes para projeto de pré-sal",
+        "data": "2026-07-29"
+      },
+      "conferido": true,
+      "verificadoEm": "2026-12-07"
+    },
+    {
+      "empresa": "tupy",
+      "elementos": ["Nd"],
+      "tipo": "processa",
+      "detalhe": "Apoia o MagBras, projeto de fabricação de ímãs de neodímio-ferro-boro no Brasil, ainda em fase de teste.",
+      "fonte": {
+        "url": "https://www.nsctotal.com.br/noticias/producao-de-imas-das-terras-raras-com-ajuda-da-weg-tupy-e-schulz-tem-inicio-no-brasil",
+        "titulo": "Produção de ímãs das terras raras com ajuda da WEG, Tupy e Schulz tem início no Brasil",
+        "data": "2025-12-20"
+      },
+      "conferido": true,
+      "verificadoEm": "2026-12-07"
+    },
+    {
+      "empresa": "schulz",
+      "elementos": ["Nd"],
+      "tipo": "processa",
+      "detalhe": "Apoia o MagBras, projeto de fabricação de ímãs de neodímio-ferro-boro no Brasil, ainda em fase de teste.",
+      "fonte": {
+        "url": "https://www.nsctotal.com.br/noticias/producao-de-imas-das-terras-raras-com-ajuda-da-weg-tupy-e-schulz-tem-inicio-no-brasil",
+        "titulo": "Produção de ímãs das terras raras com ajuda da WEG, Tupy e Schulz tem início no Brasil",
+        "data": "2025-12-20"
+      },
+      "conferido": true,
+      "verificadoEm": "2026-12-07"
+    },
+    {
+      "empresa": "vale",
+      "elementos": [],
+      "tipo": "processa",
+      "detalhe": "Empresa-âncora do MagBras, aprovado no programa Mover para montar no Brasil a cadeia de ímãs permanentes de terras raras.",
+      "fonte": {
+        "url": "https://www.fiemg.com.br/fiemg/noticias/projeto-de-industrializacao-de-terras-raras-e-aprovado-no-programa-mover",
+        "titulo": "Projeto de industrialização de terras raras é aprovado no Programa Mover",
+        "data": "2025-02-19"
+      },
+      "conferido": true,
+      "verificadoEm": "2026-12-07"
+    }
+  ]
+}
