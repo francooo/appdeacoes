@@ -465,6 +465,7 @@ Rotas JSON em `web/src/app/api/v1/`, publicadas junto com a web na Vercel. O `pr
 | `GET /api/v1/dashboard` | Token | Status, mercado, última análise de cada ação e minigráficos de 30 dias |
 | `GET /api/v1/stocks/[code]` | Token | Status, mercado, histórico de análises (até 30) e últimos 60 pregões. 404 "Ação não encontrada." |
 | `GET /api/v1/swing` | Token | Status, mercado, última varredura com as escolhas, minigráficos de 60 dias e `live` (cotação de agora por código) |
+| `POST /api/v1/assistant` | Token ou cookie | Assistente de IA. Corpo `{ messages: [{ role, content }] }` (só a conversa desta sessão; nada é salvo). Devolve `{ reply, tools }` com os resultados das ferramentas usadas. 400 conversa inválida ou mensagem acima de 2.000 caracteres; 429 limite de 20 perguntas por hora ou Groq ocupada; 503 sem `GROQ_API_KEY` |
 | `GET /api/v1/companies/[code]` | Token | `{ profile }` com `info` (dados do Yahoo) e `summary` (resumo da IA). 404 "Perfil ainda não gerado." |
 | `GET /api/v1/terras-raras` | Token | Base de terras raras: `elements` (com os vínculos de cada um), `companies`, `unspecified` (vínculos sem elemento detalhado), `notes` e `verificadoEm`. Ações da B3 trazem `quote` (preço de agora e nota da análise diária) |
 
@@ -700,6 +701,21 @@ Mostra o ecossistema de terras raras do Brasil: cada elemento, para que serve e 
   - **Governança:** automação com IA que lê apenas notícias públicas; não acessa o banco, dado pessoal ou de cliente; só escreve no branch de sugestões. Quem aprova é quem faz o merge.
 
 - **Modal "Sobre a empresa":** o código da ação (ranking e cards) abre um `<dialog>` (`components/company-modal.tsx`) com: cabeçalho (nome, setor, cidade, funcionários e etiqueta "Terras raras" quando houver vínculo), "O que a empresa faz" e pontos principais (resumo por IA de `company_profiles`, com a data), números-chave (`lib/company.ts`, com balão explicando cada um), "No swing hoje" (nota, setup, veredito, gatilho, situação, tese, riscos e notícias da IA do swing) e o link "Ver análise completa" quando a ação está na análise diária. O perfil é buscado pela Server Action `app/swing/actions.ts` só quando o modal abre; sem perfil, aparece "Dados da empresa chegam na próxima análise diária." Fecha com Esc, clique fora ou "Fechar".
+
+### 6.7 Assistente de IA
+
+Conversa para tirar dúvidas sobre as ações, principalmente "com este preço, já posso entrar?".
+
+- **Regra:** a IA (Groq, `openai/gpt-oss-120b` com `gpt-oss-20b` de reserva) não calcula nada. Ela chama ferramentas (`web/src/lib/assistant/tools.ts`) que usam o mesmo código das telas e só explica o resultado.
+- **Ferramentas:**
+  - `verificar_entrada(codigo, preco, volume_relativo?, prazo_pregoes?)`: com o preço informado pelo usuário, roda `triggerState`, `entryState`, `rewardRisk`, `maxEntry` e `horizonPlan` sobre o plano da última varredura;
+  - `plano_swing(codigo)`: plano, veredito, tese e riscos da varredura;
+  - `cotacao_atual(codigo)`: Yahoo, com cerca de 15 minutos de atraso;
+  - `perfil_empresa(codigo)`: `company_profiles`;
+  - `analise_diaria(codigo)`: última análise diária da ação.
+- **Laço** (`lib/assistant/agent.ts`): até 4 rodadas de ferramenta por pergunta e as últimas 12 mensagens de histórico. A resposta começa pela conclusão, explica em 2 a 4 linhas e termina com "Não é recomendação de investimento.".
+- **Proteções:** só usuário logado; 20 perguntas por hora por usuário (em memória); até 2.000 caracteres por mensagem; a IA não recebe nome, e-mail, banco nem chaves.
+- **Configuração:** `GROQ_API_KEY` nas variáveis da Vercel.
 
 ### 6.5 Balões explicativos (`InfoTip`)
 
