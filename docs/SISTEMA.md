@@ -699,6 +699,8 @@ Mostra o ecossistema de terras raras do Brasil: cada elemento, para que serve e 
   - **Aprovação:** uma pessoa abre cada fonte, troca `conferido` para `true` quando confirmar, apaga o que não confirmar e faz o merge. Sem merge, nada muda.
   - **Governança:** automação com IA que lê apenas notícias públicas; não acessa o banco, dado pessoal ou de cliente; só escreve no branch de sugestões. Quem aprova é quem faz o merge.
 
+- **Modal "Sobre a empresa":** o código da ação (ranking e cards) abre um `<dialog>` (`components/company-modal.tsx`) com: cabeçalho (nome, setor, cidade, funcionários e etiqueta "Terras raras" quando houver vínculo), "O que a empresa faz" e pontos principais (resumo por IA de `company_profiles`, com a data), números-chave (`lib/company.ts`, com balão explicando cada um), "No swing hoje" (nota, setup, veredito, gatilho, situação, tese, riscos e notícias da IA do swing) e o link "Ver análise completa" quando a ação está na análise diária. O perfil é buscado pela Server Action `app/swing/actions.ts` só quando o modal abre; sem perfil, aparece "Dados da empresa chegam na próxima análise diária." Fecha com Esc, clique fora ou "Fechar".
+
 ### 6.5 Balões explicativos (`InfoTip`)
 
 Na tela de swing trade, os termos técnicos têm um **balão com uma explicação curta**. Esses termos aparecem com sublinhado pontilhado e cursor de ajuda.

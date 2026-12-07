@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { CompanyButton, type SwingToday } from "@/components/company-modal";
 import { Header } from "@/components/header";
 import { ChevronDown } from "@/components/icons";
 import { InfoTip } from "@/components/info-tip";
@@ -26,6 +27,7 @@ import {
 import { GLOSSARY as G, verdictHelp } from "@/lib/glossary";
 import { getLiveQuotes } from "@/lib/live-quotes";
 import { tradingStatus } from "@/lib/market";
+import { rareEarthTickers } from "@/lib/terras-raras/load";
 import {
   filtersQuery,
   hasPlan,
@@ -93,7 +95,15 @@ async function Swing({ searchParams }: { searchParams: PageProps<"/swing">["sear
             O screener roda junto com a análise diária no GitHub Actions.
           </EmptyState>
         ) : (
-          <Content run={data.run} picks={data.picks} sparks={sparks} live={live} marketOpen={status.open} filters={filters} />
+          <Content
+            run={data.run}
+            picks={data.picks}
+            sparks={sparks}
+            live={live}
+            marketOpen={status.open}
+            filters={filters}
+            analysisCodes={analyses.map((a) => a.code)}
+          />
         )}
 
         <Disclaimer>
@@ -124,6 +134,7 @@ function Content({
   live,
   marketOpen,
   filters,
+  analysisCodes,
 }: {
   run: SwingRun;
   picks: SwingPick[];
@@ -131,8 +142,16 @@ function Content({
   live: Record<string, LiveQuote>;
   marketOpen: boolean;
   filters: SwingFilters;
+  analysisCodes: string[];
 }) {
   const day = planDay(picks);
+  const company = (p: SwingPick) => ({
+    code: p.code,
+    name: p.name,
+    today: swingToday(p, live[p.code], day, marketOpen),
+    hasAnalysis: analysisCodes.includes(p.code),
+    rareEarth: rareEarthTickers.includes(p.code),
+  });
   const rows = swingRows(picks, live, filters, day, marketOpen);
   const n = filters.prazo;
   const latest = Object.values(live).sort((a, b) => b.time.localeCompare(a.time))[0];
@@ -185,7 +204,7 @@ function Content({
       {selected.length > 0 && (
         <div className="grid gap-4 lg:grid-cols-2">
           {selected.map((p) => (
-            <PickCard key={p.code} p={p} spark={sparks[p.code] ?? []} quote={live[p.code]} plan={plan} day={day} marketOpen={marketOpen} />
+            <PickCard key={p.code} p={p} spark={sparks[p.code] ?? []} quote={live[p.code]} plan={plan} day={day} marketOpen={marketOpen} company={company(p)} />
           ))}
         </div>
       )}
@@ -241,7 +260,7 @@ function Content({
               <tr key={p.code}>
                 <td className="mono text-muted">{p.rank}</td>
                 <td className="mono font-semibold whitespace-nowrap">
-                  {p.code}
+                  <CompanyButton {...company(p)} />
                   {best && (
                     <InfoTip text={G.melhorPrazo} className="info-tip--plain ml-2">
                       <Pill tone={hp?.rr != null && hp.rr >= 1 ? "su" : "ne"} size="sm">Melhor no prazo</Pill>
@@ -378,6 +397,7 @@ function PickCard({
   plan,
   day,
   marketOpen,
+  company,
 }: {
   p: SwingPick;
   spark: number[];
@@ -385,6 +405,7 @@ function PickCard({
   plan: string | null;
   day: string | null;
   marketOpen: boolean;
+  company: Parameters<typeof CompanyButton>[0];
 }) {
   const ai = p.ai;
   const m = (p.metrics ?? {}) as {
@@ -403,7 +424,7 @@ function PickCard({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="mono text-[13px] text-muted">#{p.rank}</span>
-            <span className="mono text-lg font-semibold">{p.code}</span>
+            <CompanyButton {...company} className="mono text-lg font-semibold" />
             {p.setup && <span className="tag">{p.setup}</span>}
           </div>
           {p.name && <p className="mt-0.5 truncate text-[13px] text-muted">{p.name}</p>}
@@ -471,6 +492,25 @@ function PickCard({
       </details>
     </article>
   );
+}
+
+/** Quadro do swing de hoje para o modal "Sobre a empresa" (só dados serializáveis). */
+function swingToday(p: SwingPick, quote: LiveQuote | undefined, day: string | null, marketOpen: boolean): SwingToday {
+  const st = pickSituation(p, quote?.price);
+  const tg = triggerState(p, quote, day, marketOpen);
+  const badge = (b: { label: string; tone: SwingToday["verdictTone"]; detail: string } | null | undefined) =>
+    b ? { label: b.label, tone: b.tone, detail: b.detail } : null;
+  return {
+    score: p.score,
+    setup: p.setup,
+    veredito: p.ai?.veredito ?? null,
+    verdictTone: verdictTone(p.ai?.veredito),
+    situation: badge(st),
+    trigger: badge(tg),
+    tese: p.ai?.tese ?? null,
+    riscos: p.ai?.riscos ?? [],
+    news: p.ai?.news ?? [],
+  };
 }
 
 /** Preço de agora contra o plano: situação, limite de entrada e ganho/risco a este preço. */
