@@ -724,6 +724,7 @@ Conversa para tirar dúvidas sobre as ações, principalmente "com este preço, 
 - **Configuração:** `GROQ_API_KEY` nas variáveis da Vercel.
 - **Web:** página `/assistente` (item "Assistente" no menu; `?codigo=XXXX3` já preenche a pergunta) com o componente `components/assistant-chat.tsx`: sugestões prontas, Enter envia, a conversa fica só na tela. Quando a resposta usa `verificar_entrada`, aparece acima dela um cartão com gatilho, zona, entrada máxima, stop, alvo e G/R ao preço informado. O modal "Sobre a empresa" tem o atalho "Perguntar ao assistente".
 - **App:** aba "Assistente" (`mobile/src/app/(tabs)/assistente.tsx`) com o mesmo chat e o mesmo cartão de números; a folha "Sobre a empresa" abre a aba já com o código. Sem internet, mostra "O assistente precisa de conexão com a internet." (sem cache).
+- **Teclado:** no Android (edge-to-edge, padrão do Expo SDK 58) o sistema não empurra mais a tela quando o teclado abre. O app usa `react-native-keyboard-controller` (`KeyboardProvider` na raiz e o `KeyboardAvoidingView` da biblioteca no Assistente e no login), que mede o teclado e sobe o campo de texto logo acima dele.
 
 ### 6.5 Balões explicativos (`InfoTip`)
 

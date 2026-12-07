@@ -1,5 +1,6 @@
 import { useRef, useState, type ComponentRef } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, TextInput, View } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Sparkline } from "@/components/charts";
 import { AlertCircle, Logo } from "@/components/icons";
@@ -17,7 +18,7 @@ export default function LoginScreen() {
   const market = useMarketToday();
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: p.background }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: p.background }} behavior="padding">
       <ScrollView
         contentContainerStyle={{ paddingTop: insets.top + 32, paddingBottom: insets.bottom + 32, paddingHorizontal: 20, gap: 28 }}
         keyboardShouldPersistTaps="handled"

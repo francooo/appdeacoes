@@ -21,6 +21,7 @@ import { reminderSupported } from "@/lib/daily-reminder";
 import { CACHE_BUSTER, CACHE_MAX_AGE, persister } from "@/lib/offline";
 import { SessionProvider, useSession } from "@/lib/session";
 import { usePalette } from "@/theme";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -49,9 +50,12 @@ export default function RootLayout() {
       client={queryClient}
       persistOptions={{ persister, maxAge: CACHE_MAX_AGE, buster: CACHE_BUSTER }}
     >
-      <SessionProvider>
-        <RootStack />
-      </SessionProvider>
+      {/* Mede o teclado de verdade: no Android edge-to-edge o sistema não empurra mais a tela. */}
+      <KeyboardProvider>
+        <SessionProvider>
+          <RootStack />
+        </SessionProvider>
+      </KeyboardProvider>
     </PersistQueryClientProvider>
   );
 }

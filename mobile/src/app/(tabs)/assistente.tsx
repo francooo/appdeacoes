@@ -1,6 +1,7 @@
 import { useLocalSearchParams } from "expo-router";
 import { useRef, useState, type ComponentRef } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
+import { Pressable, ScrollView, TextInput, View } from "react-native";
+import { KeyboardAvoidingView } from "react-native-keyboard-controller";
 import { T } from "@/components/text";
 import { Pill } from "@/components/ui";
 import { api, type ChatTurn } from "@/lib/api";
@@ -74,11 +75,14 @@ export default function AssistantScreen() {
     }
   }
 
+  // O campo de texto sobe junto com o teclado (Android e iOS); a área da conversa encolhe.
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: pal.background }} behavior={Platform.OS === "ios" ? "padding" : undefined} keyboardVerticalOffset={90}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: pal.background }} behavior="padding">
       <ScrollView
         ref={scrollRef}
         onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
+        // Quando o teclado abre a área encolhe: mantém a última mensagem à vista.
+        onLayout={() => scrollRef.current?.scrollToEnd({ animated: false })}
         contentContainerStyle={{ padding: 16, gap: 12, flexGrow: 1 }}
         keyboardShouldPersistTaps="handled"
       >
