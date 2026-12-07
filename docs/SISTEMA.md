@@ -682,7 +682,7 @@ Mostra o ecossistema de terras raras do Brasil: cada elemento, para que serve e 
 - **Regras da base:**
   - todo vínculo tem fonte com link https, título e data `aaaa-mm-dd`. Se faltar, o `next build` falha com a lista de erros;
   - `conferido: false` quando a página da fonte não pôde ser aberta para conferir: aparece a etiqueta "A conferir";
-  - vínculo que deixa de valer ganha `revogadoEm` e sai da tela, mas fica no arquivo (nada é apagado);
+  - vínculo que deixa de valer ganha `revogadoEm` e `motivoRevogacao` (obrigatório) e sai da tela, mas fica no arquivo (nada é apagado);
   - nenhuma empresa entra sem fonte; volumes e prazos de projetos são estimativas das empresas.
 - **Tipos de vínculo:** Produz / extrai, Projeto / pesquisa, Processa / ímãs, Usa.
 - **Tela:**
@@ -694,7 +694,7 @@ Mostra o ecossistema de terras raras do Brasil: cada elemento, para que serve e 
 - **Busca semanal** (`b3/rare_earths_watch.py`, workflow `.github/workflows/rare-earths-watch.yml`, segunda 08:00 de Brasília ou à mão):
   1. busca notícias dos últimos 8 dias (Tavily se houver o segredo `TAVILY_API_KEY`; senão o RSS público do Google News), com termos gerais e o nome de cada empresa da base. Links que já estão na base são ignorados;
   2. a IA da Groq (`GROQ_API_KEY`) só extrai sugestões das notícias: vínculo novo, mudança de estágio ou revogação, cada uma apontando a notícia que a sustenta;
-  3. o script descarta sugestão sem notícia válida, com tipo ou elemento inexistente ou que repete um vínculo; grava as demais no `vinculos.json` sempre com `"conferido": false`;
+  3. o script descarta sugestão sem notícia válida, com tipo ou elemento inexistente, que repete um vínculo ou que marca como "usa" uma mineradora com projeto; grava as demais no `vinculos.json` sempre com `"conferido": false`;
   4. o workflow sobe o branch `terras-raras/sugestoes` e abre (ou comenta) o Pull Request. Se o repositório não permitir que o Actions abra PR, o resumo da execução traz o link pronto para abrir.
   - **Aprovação:** uma pessoa abre cada fonte, troca `conferido` para `true` quando confirmar, apaga o que não confirmar e faz o merge. Sem merge, nada muda.
   - **Governança:** automação com IA que lê apenas notícias públicas; não acessa o banco, dado pessoal ou de cliente; só escreve no branch de sugestões. Quem aprova é quem faz o merge.

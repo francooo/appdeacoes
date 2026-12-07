@@ -168,6 +168,11 @@ Regras:
 - Só vale vínculo com o Brasil: mina, projeto, processamento ou uso de terras raras no país, ou empresa listada na B3.
 - Tipos: "produz" (mina em operação vendendo), "projeto" (pesquisa ou mina em implantação),
   "processa" (separação, refino, ligas ou ímãs), "usa" (compra o material ou componentes feitos com ele).
+- Mineradora que assina contrato de VENDA ou fornecimento (offtake) continua "projeto" ou "produz": NUNCA "usa".
+  "usa" é só para quem COMPRA para fabricar (motores, turbinas, eletrônicos).
+- Notícia sobre empresa que JÁ ESTÁ na base (licença, autuação, venda da empresa, financiamento, contrato,
+  início de produção, disputa judicial) vira "novo_estagio", com o estágio atualizado em uma frase.
+- Números (toneladas, valores, datas) só se estiverem escritos na notícia; na dúvida, omita o número.
 - Elementos: só símbolos da lista dada. Se a notícia não diz quais, use [].
 - Não repita vínculo que já está na base (mesma empresa e mesmo tipo), a não ser para mudar o estágio do projeto.
 - "detalhe": 1 a 2 frases em português do Brasil, factuais, sem recomendação de investimento.
@@ -243,6 +248,8 @@ def apply(base: dict, suggestions: list[dict], news: list[dict], symbols: set[st
             continue
         acao = s.get("acao")
         ref = f"[{fonte['titulo']}]({fonte['url']}) ({fonte['data']})"
+        if fonte["url"].startswith("https://news.google.com/"):
+            ref += " (link do Google News: abra no navegador e, se confirmar, troque pelo link do artigo)"
 
         if acao == "novo_vinculo":
             emp = s.get("empresa")
@@ -267,6 +274,9 @@ def apply(base: dict, suggestions: list[dict], news: list[dict], symbols: set[st
             elementos = [e for e in (s.get("elementos") or []) if e in symbols]
             if tipo not in TYPES or not (s.get("detalhe") or "").strip():
                 print(f"  descartada (tipo/detalhe inválido): {str(s)[:120]}")
+                continue
+            if tipo == "usa" and ids[emp].get("projeto"):
+                print(f"  descartada (mineradora com projeto não vira 'usa'): {emp}")
                 continue
             dup = any(v["empresa"] == emp and v["tipo"] == tipo and not v.get("revogadoEm")
                       and set(v["elementos"]) >= set(elementos) for v in base["vinculos"])
@@ -296,6 +306,7 @@ def apply(base: dict, suggestions: list[dict], news: list[dict], symbols: set[st
                 continue
             for v in hits:
                 v["revogadoEm"] = today
+                v["motivoRevogacao"] = s["motivo"].strip()
             lines.append(f"- **Revogar:** {ids[emp]['nome']}, {tipo}. Motivo: {s['motivo'].strip()} Fonte: {ref}")
     return lines
 
