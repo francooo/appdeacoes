@@ -87,9 +87,14 @@
       "projeto": {
         "nome": "Projeto Araxá",
         "local": "Araxá (MG)",
-        "estagio": "Em desenvolvimento, com testes em escala piloto"
+        "estagio": "Em desenvolvimento; acordo de fornecimento de longo prazo com a Phoenix Tailings (EUA), entregas previstas a partir de 2029"
       },
-      "resumo": "Projeto de nióbio e terras raras em Araxá, vizinho à CBMM."
+      "resumo": "Projeto de nióbio e terras raras em Araxá, vizinho à CBMM.",
+      "fonte": {
+        "url": "https://www.otempo.com.br/economia/2026/12/2/st-george-anuncia-que-vai-exportar-terras-raras-de-araxa-para-projeto-nos-eua",
+        "titulo": "St George anuncia que vai exportar terras raras de Araxá para projeto nos EUA",
+        "data": "2026-12-02"
+      }
     },
     {
       "id": "cbmm",
@@ -310,7 +315,9 @@
         "data": "2026-12-07"
       },
       "conferido": false,
-      "verificadoEm": "2026-12-07"
+      "verificadoEm": "2026-12-07",
+      "revogadoEm": "2026-12-07",
+      "motivoRevogacao": "Tipo errado: a St George vai fornecer terras raras (projeto), não usar. O volume de 6,5 mil t/ano não aparece na reportagem do O Tempo, que cita 1.625 a 3.250 t/ano."
     }
   ]
 }

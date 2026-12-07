@@ -48,6 +48,8 @@ export type CompanyLink = {
   conferido: boolean;
   verificadoEm: string;
   revogadoEm?: string;
+  /** Por que foi revogado (fica no histórico). */
+  motivoRevogacao?: string;
 };
 
 export type RareEarthBase = {
@@ -90,6 +92,7 @@ export function validateBase(base: RareEarthBase): string[] {
     if (typeof v.conferido !== "boolean") errors.push(`${where}: sem "conferido"`);
     if (!DATE.test(v.verificadoEm ?? "")) errors.push(`${where}: verificadoEm inválido`);
     if (v.revogadoEm !== undefined && !DATE.test(v.revogadoEm)) errors.push(`${where}: revogadoEm inválido`);
+    if (v.revogadoEm && !v.motivoRevogacao?.trim()) errors.push(`${where}: revogado sem motivoRevogacao`);
   });
   return errors;
 }
