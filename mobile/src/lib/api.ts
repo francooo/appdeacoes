@@ -1,4 +1,4 @@
-import type { Analysis, DailyBar, LiveQuote, MarketQuote, RareEarthData, SwingPick, SwingRun, TradingStatus } from "./shared";
+import type { Analysis, CompanyProfile, DailyBar, LiveQuote, MarketQuote, RareEarthData, SwingPick, SwingRun, TradingStatus } from "./shared";
 
 /** URL do deploy da Vercel (mobile/.env). O app nunca fala direto com o banco. */
 const BASE = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
@@ -77,5 +77,6 @@ export const api = {
   dashboard: () => request<Dashboard>("/dashboard"),
   stock: (code: string) => request<StockDetail>(`/stocks/${encodeURIComponent(code)}`),
   swing: () => request<Swing>("/swing"),
+  company: (code: string) => request<{ profile: CompanyProfile }>(`/companies/${encodeURIComponent(code)}`),
   rareEarths: () => request<RareEarthData>("/terras-raras"),
 };

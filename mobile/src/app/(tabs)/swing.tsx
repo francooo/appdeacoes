@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { Sparkline } from "@/components/charts";
+import { CompanyCode } from "@/components/company-sheet";
 import { Loading, Screen } from "@/components/layout";
 import { InfoTip, MarketPanel } from "@/components/market";
 import { T } from "@/components/text";
@@ -234,7 +235,7 @@ function PickCard({
         <View style={{ flex: 1, minWidth: 0 }}>
           <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
             <T mono size={13} color="muted">#{p.rank}</T>
-            <T mono size={18} w={600}>{p.code}</T>
+            <CompanyCode p={p} size={18} quote={quote} day={day} marketOpen={marketOpen} />
             {p.setup ? <Tag>{p.setup}</Tag> : null}
           </View>
           {p.name ? <T size={13} color="muted" numberOfLines={1} style={{ marginTop: 2 }}>{p.name}</T> : null}
@@ -428,7 +429,7 @@ function Ranking({
             <View style={{ paddingVertical: 12, paddingHorizontal: 16, gap: 8 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <T mono size={12} color="muted" style={{ width: 22 }}>{p.rank}</T>
-                <T mono size={14} w={600}>{p.code}</T>
+                <CompanyCode p={p} quote={q} day={day} marketOpen={marketOpen} />
                 <ScoreChip score={p.score} />
                 <T size={12} color="muted" numberOfLines={1} style={{ flex: 1 }}>{p.setup}</T>
                 {p.ai?.veredito ? <Verdict veredito={p.ai.veredito} gatilho={p.ai.gatilho_entrada} /> : <T color="muted">—</T>}

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { api } from "./api";
+import { api, ApiError } from "./api";
 
 /** Dados mudam uma vez por dia (18:30); 5 minutos de cache evitam recargas à toa. */
 const STALE = 5 * 60 * 1000;
@@ -14,3 +14,13 @@ export const useRareEarths = () =>
   useQuery({ queryKey: ["terras-raras"], queryFn: api.rareEarths, staleTime: 30 * 60 * 1000, refetchInterval: 30 * 60 * 1000 });
 export const useStock = (code: string) =>
   useQuery({ queryKey: ["stock", code], queryFn: () => api.stock(code), staleTime: STALE });
+
+/** Perfil da empresa (modal do swing): só busca com o modal aberto; 404 = ainda não gerado, sem nova tentativa. */
+export const useCompany = (code: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ["company", code],
+    queryFn: () => api.company(code),
+    enabled,
+    staleTime: 12 * 60 * 60 * 1000,
+    retry: (count, e) => !(e instanceof ApiError && e.status === 404) && count < 2,
+  });

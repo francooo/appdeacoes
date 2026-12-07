@@ -1095,7 +1095,7 @@ App em `mobile/` (Expo SDK 58, React Native, Expo Router, TypeScript) com as mes
 |---|---|---|
 | Login + "Mercado de hoje" | `src/app/login.tsx` | `/login` (formulário em cima, mercado e ações acompanhadas embaixo) |
 | Painel | `src/app/(tabs)/index.tsx` | `/` (KPIs em 2×2, contadores, cards, comparativo em lista) |
-| Swing | `src/app/(tabs)/swing.tsx` | `/swing` (KPIs, "Como as ações são escolhidas", cards com o bloco "Agora", ranking em lista com Agora, Entrada até e Situação). Com a tela aberta, atualiza a cada 5 minutos |
+| Swing | `src/app/(tabs)/swing.tsx` | `/swing` (KPIs, "Como as ações são escolhidas", cards com o bloco "Agora", ranking em lista com Agora, Entrada até e Situação). Com a tela aberta, atualiza a cada 5 minutos. Tocar no código abre a folha "Sobre a empresa" (`components/company-sheet.tsx`), com o mesmo conteúdo do modal da web e cache offline |
 | Terras | `src/app/(tabs)/terras-raras.tsx` | `/terras-raras` (alternância Por elemento / Por empresa, filtros recolhíveis, cartões com vínculo, projeto, fonte e "A conferir"; toque numa ação da B3 abre o detalhe, toque na fonte abre o navegador). Atualiza a cada 30 minutos; o detalhe da ação ganha o cartão "Terras raras" |
 | Buscar | `src/app/(tabs)/buscar.tsx` | Busca do cabeçalho (lista completa, filtro sem acento) |
 | Detalhe da ação | `src/app/acao/[code].tsx` | `/acao/[code]` (todas as seções, na mesma ordem) |
