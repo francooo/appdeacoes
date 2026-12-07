@@ -52,6 +52,13 @@ jobs:
           SWING_TOP_N: ${{ vars.SWING_TOP_N || '8' }}
         run: python b3/swing_screener.py
 
+      - name: Perfil das empresas do swing (Yahoo Finance + Groq)
+        if: always()
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python b3/company_profiles.py
+
   # ---------------------------------------------------------------- EUA (opcional)
   # Usa o daily_stock_analysis original. Ative criando a variável ENABLE_US=true.
   us:

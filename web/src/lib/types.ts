@@ -91,3 +91,41 @@ export type MarketQuote = {
   low: number | null;
   series: number[];
 };
+
+/** Perfil da empresa (b3/company_profiles.py): dados do Yahoo + resumo da IA. */
+export type CompanyInfo = {
+  name: string;
+  sector: string | null;
+  industry: string | null;
+  description: string | null;
+  website: string | null;
+  employees: number | null;
+  city: string | null;
+  state: string | null;
+  market_cap: number | null;
+  pe: number | null;
+  pb: number | null;
+  /** Em %. */
+  roe: number | null;
+  /** Em %. */
+  net_margin: number | null;
+  /** Em %. */
+  dividend_yield: number | null;
+  /** Em vezes (dívida ÷ patrimônio). */
+  debt_to_equity: number | null;
+  /** Em %. */
+  revenue_growth: number | null;
+  recommendation: string | null;
+  analysts: number | null;
+  target_mean: number | null;
+  currency: string | null;
+};
+
+export type CompanySummary = { setor: string | null; o_que_faz: string; pontos: string[]; model?: string };
+
+export type CompanyProfile = {
+  code: string;
+  updated_at: string;
+  info: CompanyInfo;
+  summary: CompanySummary | null;
+};

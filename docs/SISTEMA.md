@@ -266,6 +266,16 @@ Alimenta o painel de mercado do app (cabeçalho das telas e login).
 
 ---
 
+### 3.6 Perfil das empresas (`b3/company_profiles.py`)
+
+Passo do workflow diário, depois do screener. Para cada ação da última varredura sem perfil ou com perfil de mais de 7 dias (`PROFILE_MAX_AGE_DAYS`):
+
+1. busca no Yahoo Finance nome, setor, indústria, descrição, site, funcionários e fundamentos (valor de mercado, P/L, P/VP, ROE, margem líquida, dividend yield, dívida/patrimônio, crescimento da receita, consenso e preço-alvo);
+2. pede à Groq um resumo em pt-BR: setor traduzido, "o que a empresa faz" (2 a 3 frases) e 3 a 5 pontos, usando só a descrição e os números do Yahoo;
+3. grava em `company_profiles`. Se a IA falhar, mantém o resumo anterior.
+
+Com códigos na linha de comando (`python b3/company_profiles.py EMBJ3`), renova só essas ações. Usado pelo modal "Sobre a empresa" do swing trade.
+
 ## 4. Banco de dados
 
 Arquivo: `db/schema.sql` (idempotente: `CREATE ... IF NOT EXISTS`). É aplicado automaticamente pelos scripts e pelo `npm run create-user`.
@@ -455,6 +465,7 @@ Rotas JSON em `web/src/app/api/v1/`, publicadas junto com a web na Vercel. O `pr
 | `GET /api/v1/dashboard` | Token | Status, mercado, última análise de cada ação e minigráficos de 30 dias |
 | `GET /api/v1/stocks/[code]` | Token | Status, mercado, histórico de análises (até 30) e últimos 60 pregões. 404 "Ação não encontrada." |
 | `GET /api/v1/swing` | Token | Status, mercado, última varredura com as escolhas, minigráficos de 60 dias e `live` (cotação de agora por código) |
+| `GET /api/v1/companies/[code]` | Token | `{ profile }` com `info` (dados do Yahoo) e `summary` (resumo da IA). 404 "Perfil ainda não gerado." |
 | `GET /api/v1/terras-raras` | Token | Base de terras raras: `elements` (com os vínculos de cada um), `companies`, `unspecified` (vínculos sem elemento detalhado), `notes` e `verificadoEm`. Ações da B3 trazem `quote` (preço de agora e nota da análise diária) |
 
 Sem token ou com token inválido/vencido, as rotas protegidas respondem **401** "Sessão expirada. Entre novamente.". O login da API usa a mesma função do login web (`lib/credentials.ts`), com a mesma proteção contra enumeração de e-mails.

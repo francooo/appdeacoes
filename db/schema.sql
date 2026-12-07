@@ -99,3 +99,13 @@ CREATE TABLE IF NOT EXISTS market_daily (
     volume  DOUBLE PRECISION,
     PRIMARY KEY (symbol, date)
 );
+
+-- Perfil das empresas do swing trade (b3/company_profiles.py): dados do Yahoo
+-- Finance e um resumo em pt-BR gerado por IA. Um registro por ação, renovado a
+-- cada 7 dias; lido pelo modal "Sobre a empresa".
+CREATE TABLE IF NOT EXISTS company_profiles (
+    code        TEXT PRIMARY KEY,
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    info        JSONB NOT NULL,
+    summary     JSONB
+);

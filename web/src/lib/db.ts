@@ -2,6 +2,7 @@ import "server-only";
 import { neon } from "@neondatabase/serverless";
 import type {
   Analysis,
+  CompanyProfile,
   DailyBar,
   MarketKey,
   MarketQuote,
@@ -82,6 +83,16 @@ export async function getLatestSwing(): Promise<{ run: SwingRun; picks: SwingPic
   if (!run) return null;
   const picks = (await sql`SELECT * FROM swing_picks WHERE run_id = ${run.id} ORDER BY rank`) as SwingPick[];
   return { run, picks };
+}
+
+/** Perfil da empresa para o modal "Sobre a empresa". Null se ainda não foi gerado. */
+export async function getCompanyProfile(code: string): Promise<CompanyProfile | null> {
+  try {
+    const [row] = (await sql`SELECT * FROM company_profiles WHERE code = ${code}`) as CompanyProfile[];
+    return row ?? null;
+  } catch {
+    return null; // tabela ainda não criada (o script nunca rodou)
+  }
 }
 
 const MARKET_SYMBOLS: { key: MarketKey; symbol: string; label: string }[] = [
