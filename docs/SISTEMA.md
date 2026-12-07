@@ -718,6 +718,7 @@ Conversa para tirar dúvidas sobre as ações, principalmente "com este preço, 
 - **Proteções:** só usuário logado; 20 perguntas por hora por usuário (em memória); até 2.000 caracteres por mensagem; a IA não recebe nome, e-mail, banco nem chaves.
 - **Configuração:** `GROQ_API_KEY` nas variáveis da Vercel.
 - **Web:** página `/assistente` (item "Assistente" no menu; `?codigo=XXXX3` já preenche a pergunta) com o componente `components/assistant-chat.tsx`: sugestões prontas, Enter envia, a conversa fica só na tela. Quando a resposta usa `verificar_entrada`, aparece acima dela um cartão com gatilho, zona, entrada máxima, stop, alvo e G/R ao preço informado. O modal "Sobre a empresa" tem o atalho "Perguntar ao assistente".
+- **App:** aba "Assistente" (`mobile/src/app/(tabs)/assistente.tsx`) com o mesmo chat e o mesmo cartão de números; a folha "Sobre a empresa" abre a aba já com o código. Sem internet, mostra "O assistente precisa de conexão com a internet." (sem cache).
 
 ### 6.5 Balões explicativos (`InfoTip`)
 
@@ -1118,7 +1119,7 @@ App em `mobile/` (Expo SDK 58, React Native, Expo Router, TypeScript) com as mes
 | Buscar | `src/app/(tabs)/buscar.tsx` | Busca do cabeçalho (lista completa, filtro sem acento) |
 | Detalhe da ação | `src/app/acao/[code].tsx` | `/acao/[code]` (todas as seções, na mesma ordem) |
 
-- **Navegação:** abas inferiores Painel · Swing · Terras · Buscar; o detalhe abre por cima com "Voltar". O cabeçalho mostra o logo, a bolinha do pregão e o avatar com o menu **Sair**.
+- **Navegação:** abas inferiores Painel · Swing · Terras · Assistente · Buscar; o detalhe abre por cima com "Voltar". O cabeçalho mostra o logo, a bolinha do pregão e o avatar com o menu **Sair**.
 - **Sessão:** o token fica no armazenamento seguro do aparelho (`expo-secure-store`). Rotas protegidas com `Stack.Protected`; qualquer 401 da API apaga o token e volta ao login.
 - **Atualização:** todas as telas têm "puxar para atualizar"; os dados ficam 5 minutos em cache antes de uma nova busca.
 - **Cache offline** (`src/lib/offline.ts`): as respostas da API ficam salvas no `AsyncStorage` por até 7 dias e voltam ao reabrir o app. Sem internet, a tela mostra os dados salvos com a faixa "Sem conexão · dados de dd/mm hh:mm"; se a internet estiver ok mas a atualização falhar, a faixa diz "Não foi possível atualizar". Tela que nunca foi aberta mostra "Sem conexão" e carrega sozinha quando a rede volta. O cache guarda só dados de ações e mercado (o token continua no armazenamento seguro) e é apagado ao **Sair**. Mudou o formato de uma resposta da API, troque `CACHE_BUSTER` para descartar caches antigos.

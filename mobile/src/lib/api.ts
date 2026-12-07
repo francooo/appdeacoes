@@ -69,6 +69,9 @@ export type Swing = {
   live?: Record<string, LiveQuote>;
 };
 
+export type ChatTurn = { role: "user" | "assistant"; content: string };
+export type AssistantReply = { reply: string; tools: { name: string; args: Record<string, unknown>; result: unknown }[] };
+
 export const api = {
   login: (email: string, password: string) =>
     request<{ token: string; user: User }>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }, false),
@@ -78,5 +81,7 @@ export const api = {
   stock: (code: string) => request<StockDetail>(`/stocks/${encodeURIComponent(code)}`),
   swing: () => request<Swing>("/swing"),
   company: (code: string) => request<{ profile: CompanyProfile }>(`/companies/${encodeURIComponent(code)}`),
+  assistant: (messages: ChatTurn[]) =>
+    request<AssistantReply>("/assistant", { method: "POST", body: JSON.stringify({ messages }) }),
   rareEarths: () => request<RareEarthData>("/terras-raras"),
 };

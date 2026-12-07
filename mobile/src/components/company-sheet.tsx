@@ -193,6 +193,15 @@ function Sheet({ p, quote, day, marketOpen, onClose }: { p: SwingPick; onClose: 
                 <T size={13} w={600} style={{ textDecorationLine: "underline" }}>Ver análise completa</T>
               </Pressable>
             )}
+            <Pressable
+              onPress={() => {
+                onClose();
+                router.navigate({ pathname: "/assistente", params: { codigo: p.code } });
+              }}
+              accessibilityRole="link"
+            >
+              <T size={13} w={600} style={{ textDecorationLine: "underline" }}>Perguntar ao assistente</T>
+            </Pressable>
             <T size={11} color="muted">Fonte: Yahoo Finance. Resumo e tese gerados por IA. Não é recomendação de investimento.</T>
           </View>
         </ScrollView>

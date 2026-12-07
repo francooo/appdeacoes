@@ -65,6 +65,12 @@ export const LogOut = (p: IconProps) => (
 export const TrendUp = (p: IconProps) => (
   <Icon {...p}><Polyline points="3 17 9 11 13 15 21 7" /><Polyline points="15 7 21 7 21 13" /></Icon>
 );
+/** Balão de conversa: aba Assistente. */
+export const Chat = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z" />
+  </Icon>
+);
 /** Pedra lapidada: aba Terras Raras. */
 export const Gem = (p: IconProps) => (
   <Icon {...p}>
