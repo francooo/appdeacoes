@@ -389,6 +389,7 @@ erDiagram
 | `/acao/[code]` | Sim | Detalhe da ação (código inexistente → 404) |
 | `/swing` | Sim | Swing Trade |
 | `/terras-raras` | Sim | Terras raras × empresas (seção 6.6) |
+| `/assistente` | Sim | Assistente de IA (seção 6.7) |
 
 As páginas protegidas usam **prerender parcial**: o esqueleto é estático e os dados chegam por streaming dentro de `<Suspense>`, com `PageSkeleton` enquanto carregam (modo `cacheComponents` do Next.js 16).
 
@@ -716,6 +717,7 @@ Conversa para tirar dúvidas sobre as ações, principalmente "com este preço, 
 - **Laço** (`lib/assistant/agent.ts`): até 4 rodadas de ferramenta por pergunta e as últimas 12 mensagens de histórico. A resposta começa pela conclusão, explica em 2 a 4 linhas e termina com "Não é recomendação de investimento.".
 - **Proteções:** só usuário logado; 20 perguntas por hora por usuário (em memória); até 2.000 caracteres por mensagem; a IA não recebe nome, e-mail, banco nem chaves.
 - **Configuração:** `GROQ_API_KEY` nas variáveis da Vercel.
+- **Web:** página `/assistente` (item "Assistente" no menu; `?codigo=XXXX3` já preenche a pergunta) com o componente `components/assistant-chat.tsx`: sugestões prontas, Enter envia, a conversa fica só na tela. Quando a resposta usa `verificar_entrada`, aparece acima dela um cartão com gatilho, zona, entrada máxima, stop, alvo e G/R ao preço informado. O modal "Sobre a empresa" tem o atalho "Perguntar ao assistente".
 
 ### 6.5 Balões explicativos (`InfoTip`)
 

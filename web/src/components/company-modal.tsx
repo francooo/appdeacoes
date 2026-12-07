@@ -233,11 +233,16 @@ function Body({
       {/* Rodapé */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs text-muted">
         <span>Fonte: Yahoo Finance. Resumo e tese gerados por IA. Não é recomendação de investimento.</span>
-        {hasAnalysis && (
-          <Link href={`/acao/${code}`} className="font-semibold text-foreground underline">
-            Ver análise completa
+        <span className="flex gap-4">
+          <Link href={`/assistente?codigo=${code}`} className="font-semibold text-foreground underline">
+            Perguntar ao assistente
           </Link>
-        )}
+          {hasAnalysis && (
+            <Link href={`/acao/${code}`} className="font-semibold text-foreground underline">
+              Ver análise completa
+            </Link>
+          )}
+        </span>
       </div>
     </div>
   );
