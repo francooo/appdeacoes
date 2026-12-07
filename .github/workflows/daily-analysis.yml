@@ -2,10 +2,18 @@ name: Análise diária de ações
 
 on:
   schedule:
-    # Seg–sex 21:30 UTC (18:30 em Brasília), depois do fechamento da B3.
-    - cron: '30 21 * * 1-5'
+    # O GitHub atrasa as execuções agendadas (já passou de 12 h). Por isso há três
+    # horários depois do fechamento da B3 (17h); a trava b3/should_run.py faz só o
+    # primeiro que conseguir rodar analisar o pregão, e os outros saem em segundos.
+    - cron: '20 20 * * 1-5'   # 17:20 em Brasília
+    - cron: '30 21 * * 1-5'   # 18:30 em Brasília
+    - cron: '0 0 * * 2-6'     # 21:00 em Brasília (00:00 UTC do dia seguinte)
   workflow_dispatch:
     inputs:
+      force_b3:
+        description: 'B3: rodar mesmo se o pregão já foi analisado'
+        type: boolean
+        default: false
       force_run:
         description: 'EUA: rodar mesmo fora de dia útil'
         type: boolean
@@ -31,13 +39,22 @@ jobs:
 
       - run: pip install -r b3/requirements.txt
 
+      # Pula tudo se o último pregão fechado já foi analisado (execução repetida ou atrasada).
+      - name: Conferir se o pregão já foi analisado
+        id: guard
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          FORCE: ${{ inputs.force_b3 }}
+        run: python b3/should_run.py
+
       - name: Cotações de mercado (Ibovespa, dólar, Brent)
+        if: steps.guard.outputs.run == 'true'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python b3/market_snapshot.py
 
       - name: Analisar ações da B3 (Yahoo Finance + Groq)
-        if: always()
+        if: always() && steps.guard.outputs.run == 'true'
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -45,7 +62,7 @@ jobs:
         run: python b3/analyze_b3.py
 
       - name: Screener de swing trade (B3)
-        if: always()
+        if: always() && steps.guard.outputs.run == 'true'
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -53,7 +70,7 @@ jobs:
         run: python b3/swing_screener.py
 
       - name: Perfil das empresas do swing (Yahoo Finance + Groq)
-        if: always()
+        if: always() && steps.guard.outputs.run == 'true'
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}

@@ -116,12 +116,15 @@ Arquivo: `.github/workflows/daily-analysis.yml`
 
 ```mermaid
 flowchart TD
-    T["Gatilho<br/>cron 30 21 * * 1-5 (18:30 BRT)<br/>ou execução manual"] --> B3
+    T["Gatilho<br/>17:20, 18:30 e 21:00 BRT (seg–sex)<br/>ou execução manual"] --> B3
 
     subgraph B3["Job b3 (sempre)"]
-        S1["Instala b3/requirements.txt"] --> S0["market_snapshot.py<br/>(Ibovespa, dólar, Brent)"]
+        S1["Instala b3/requirements.txt"] --> G{"should_run.py<br/>pregão já analisado?"}
+        G -- sim --> FIM["Pula os passos (segundos)"]
+        G -- não --> S0["market_snapshot.py<br/>(Ibovespa, dólar, Brent)"]
         S0 --> S2["analyze_b3.py<br/>(lista B3_STOCK_LIST)<br/>(roda mesmo se o passo anterior falhar)"]
         S2 --> S3["swing_screener.py<br/>(roda mesmo se o passo anterior falhar)"]
+        S3 --> S4["company_profiles.py"]
     end
 
     B3 --> Q{"ENABLE_US == 'true'?"}
@@ -130,7 +133,9 @@ flowchart TD
     US --> F
 ```
 
-- **Horário:** 18h30 de Brasília, de segunda a sexta, depois do fechamento da B3.
+- **Horários:** 17h20, 18h30 e 21h00 de Brasília, de segunda a sexta. O GitHub atrasa execuções agendadas (já passou de 12 horas); com três horários, ao menos um costuma sair na mesma noite.
+- **Trava (`b3/should_run.py`):** o último pregão fechado é a data do último candle diário do Ibovespa no Yahoo; um candle de hoje antes das 17h15 ainda é do pregão aberto. Se a última varredura do swing (`swing_picks.metrics.date`) já é desse pregão, os passos seguintes são pulados e a execução termina em segundos, sem chamar a Groq. Funciona em feriados, porque o último pregão continua sendo o anterior. Se o Yahoo ou o banco falharem, roda por segurança.
+- **Forçar:** na execução manual, marque `force_b3` para rodar mesmo com o pregão já analisado.
 - **Concorrência:** `concurrency: daily-analysis` impede duas execuções simultâneas.
 - **Execução manual:** aba *Actions* → *Análise diária de ações* → *Run workflow*.
 - **Ambiente:** `ubuntu-latest`, Python 3.11, `actions/checkout@v5` e `actions/setup-python@v6` (Node.js 24).
