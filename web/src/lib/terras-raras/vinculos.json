@@ -298,6 +298,19 @@
       },
       "conferido": true,
       "verificadoEm": "2026-12-07"
+    },
+    {
+      "empresa": "st-george",
+      "elementos": [],
+      "tipo": "usa",
+      "detalhe": "Projeto Araxá da St George Mining firmou contrato para abastecer a indústria dos Estados Unidos com até 6,5 mil toneladas de terras raras por ano.",
+      "fonte": {
+        "url": "https://news.google.com/rss/articles/CBMiygFBVV95cUxQN21jMFpXZlAwZlJXOTJseF95ZEd6RHFhU3Y2b0hoa005ZVI4eG1PRVE4blV0TXlPTk1jcGltRHZiNzZuSXdaVWJ1emFwZURQQnVJT3Y4dXoyNVNBRVZPOEV3cnN0RWpTMmhtSkJfNV9MSTBQOW9BczJWVVRhemVrRlRJSVFFSDFZVDRVejBvWHU3Z0Q4bjFFaU9qMGJ5LVVMVXkybFhLa1NtSDZGc001ZFluaVo2Ql9pcEZYMDNyWldVc29ZQmlIMk13?oc=5",
+        "titulo": "Terras raras de Araxá poderão abastecer indústria dos Estados Unidos com até 6,5 mil toneladas por ano - Clube Notícia",
+        "data": "2026-12-07"
+      },
+      "conferido": false,
+      "verificadoEm": "2026-12-07"
     }
   ]
 }
