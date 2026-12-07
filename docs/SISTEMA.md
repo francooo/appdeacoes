@@ -378,6 +378,7 @@ erDiagram
 | `/` | Sim | Painel do dia |
 | `/acao/[code]` | Sim | Detalhe da ação (código inexistente → 404) |
 | `/swing` | Sim | Swing Trade |
+| `/terras-raras` | Sim | Terras raras × empresas (seção 6.6) |
 
 As páginas protegidas usam **prerender parcial**: o esqueleto é estático e os dados chegam por streaming dentro de `<Suspense>`, com `PageSkeleton` enquanto carregam (modo `cacheComponents` do Next.js 16).
 
@@ -454,6 +455,7 @@ Rotas JSON em `web/src/app/api/v1/`, publicadas junto com a web na Vercel. O `pr
 | `GET /api/v1/dashboard` | Token | Status, mercado, última análise de cada ação e minigráficos de 30 dias |
 | `GET /api/v1/stocks/[code]` | Token | Status, mercado, histórico de análises (até 30) e últimos 60 pregões. 404 "Ação não encontrada." |
 | `GET /api/v1/swing` | Token | Status, mercado, última varredura com as escolhas, minigráficos de 60 dias e `live` (cotação de agora por código) |
+| `GET /api/v1/terras-raras` | Token | Base de terras raras: `elements` (com os vínculos de cada um), `companies`, `unspecified` (vínculos sem elemento detalhado), `notes` e `verificadoEm`. Ações da B3 trazem `quote` (preço de agora e nota da análise diária) |
 
 Sem token ou com token inválido/vencido, as rotas protegidas respondem **401** "Sessão expirada. Entre novamente.". O login da API usa a mesma função do login web (`lib/credentials.ts`), com a mesma proteção contra enumeração de e-mails.
 
@@ -656,6 +658,28 @@ Ordem das seções:
   - **G/R em N preg.:** ganho até a saída no prazo ÷ risco até o stop. Verde a partir de 1,5×; vermelho abaixo de 1×.
   - **Melhor no prazo:** etiqueta na ação com veredito Operar de maior G/R no prazo entre as exibidas (sem stop ou alvo atingido). Âmbar quando mesmo a melhor fica abaixo de 1×.
 - **Card:** bloco "Agora" com o preço, a variação contra a entrada, o horário da cotação, a situação, o "Entrada até", o ganho/risco ao preço de agora e uma frase explicando, e a linha "Gatilho de entrada" com a etiqueta acima. Abaixo da entrada, a frase avisa que o ganho/risco alto vem da proximidade do stop, não de força. Embaixo do veredito aparece "com o fechamento de dd/mm".
+
+### 6.6 Terras Raras (`/terras-raras`)
+
+Mostra o ecossistema de terras raras do Brasil: cada elemento, para que serve e quais empresas se ligam a ele.
+
+- **Base curada** em `web/src/lib/terras-raras/`:
+  - `elementos.ts`: os 17 elementos (grupo leve/pesada, resumo, usos, etiquetas de uso, por que importa) e as notas gerais ("O Brasil nas terras raras", "E as baterias?"). Texto educativo, puro, compartilhado com o app.
+  - `vinculos.json`: `empresas` (nome, controladora, ticker, bolsa, `naB3`, projeto, resumo, fonte opcional) e `vinculos` (empresa, elementos, tipo, detalhe, `fonte {url, titulo, data}`, `conferido`, `verificadoEm`, `revogadoEm?`).
+  - `index.ts`: tipos, `validateBase()`, `buildViews()` (visões por elemento e por empresa), `filterViews()` e leitura dos filtros da URL.
+  - `load.ts` (servidor): valida ao carregar e junta a cotação de agora (`getLiveQuotes`) e a nota da análise diária das ações da B3.
+- **Regras da base:**
+  - todo vínculo tem fonte com link https, título e data `aaaa-mm-dd`. Se faltar, o `next build` falha com a lista de erros;
+  - `conferido: false` quando a página da fonte não pôde ser aberta para conferir: aparece a etiqueta "A conferir";
+  - vínculo que deixa de valer ganha `revogadoEm` e sai da tela, mas fica no arquivo (nada é apagado);
+  - nenhuma empresa entra sem fonte; volumes e prazos de projetos são estimativas das empresas.
+- **Tipos de vínculo:** Produz / extrai, Projeto / pesquisa, Processa / ímãs, Usa.
+- **Tela:**
+  - **Visões:** "Por elemento" (uma tabela por elemento com vínculo, uma tabela de vínculos sem elemento detalhado e um cartão "Outros elementos") e "Por empresa".
+  - **Filtros** em chips na URL: `elemento`, `uso`, `tipo`, `b3=1` (só B3) e `visao=empresa`.
+  - **Colunas:** Empresa (link para `/acao/[code]` quando é da B3), Bolsa (etiqueta "Fora da B3"), Vínculo, Projeto / estágio, Como se relaciona, Agora, Nota e Fonte.
+- **Detalhe da ação:** ações da B3 com vínculo ganham o cartão "Terras raras", com os vínculos, o link da fonte e o atalho "Ver o ecossistema".
+- **Atualizar a base:** editar `vinculos.json`, rodar `npm run build` em `web/` (valida) e fazer o commit. A Vercel publica e o app recebe pela API, sem APK novo.
 
 ### 6.5 Balões explicativos (`InfoTip`)
 

@@ -11,6 +11,8 @@ import { ScoreBadge } from "@/components/score-badge";
 import { Card, Disclaimer, Pill, RiskRewardBar, ScoreChip, SectionTable } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { getAnalysesForCode, getDailyBars, getLatestAnalyses, getMarket } from "@/lib/db";
+import { LINK_LABELS } from "@/lib/terras-raras";
+import { rareEarthLinksFor } from "@/lib/terras-raras/load";
 import {
   actionTone,
   checklistItem,
@@ -95,6 +97,7 @@ async function StockDetail({ params }: { params: Promise<{ code: string }> }) {
   ]);
   if (history.length === 0) notFound();
   const status = tradingStatus();
+  const rareEarths = rareEarthLinksFor(code);
 
   const latest = history[0];
   const raw = latest.raw_result ?? {};
@@ -453,6 +456,30 @@ async function StockDetail({ params }: { params: Promise<{ code: string }> }) {
             </div>
           </Card>
         </div>
+
+        {rareEarths && (
+          <Card
+            title="Terras raras"
+            aside={
+              <Link href="/terras-raras?b3=1&visao=empresa" className="text-xs text-muted underline">
+                Ver o ecossistema
+              </Link>
+            }
+          >
+            <div className="flex flex-col gap-2.5 text-[13px]">
+              {rareEarths.links.map((l, i) => (
+                <p key={i}>
+                  <span className="font-semibold">{LINK_LABELS[l.tipo]}</span>
+                  {l.elementos.length > 0 && <span className="mono text-xs text-muted"> · {l.elementos.join(" · ")}</span>}
+                  <span className="text-muted"> · {l.detalhe} </span>
+                  <a href={l.fonte.url} target="_blank" rel="noopener noreferrer" className="text-xs underline">
+                    Fonte
+                  </a>
+                </p>
+              ))}
+            </div>
+          </Card>
+        )}
 
         {/* Textos do relatório */}
         {sections.length > 0 && (

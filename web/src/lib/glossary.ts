@@ -41,6 +41,19 @@ export const GLOSSARY = {
   ia: "Veredito da IA para o setup, dado com o fechamento do pregão anterior: não muda durante o dia. Confira a coluna Situação antes de comprar. Passe o mouse sobre cada veredito para ver o que fazer.",
   gatilho: "Condição objetiva que precisa acontecer antes de comprar. Sem o gatilho, não entre.",
   gestao: "Como conduzir a operação depois de entrar: onde subir o stop, quando realizar parcial etc.",
+  // Terras raras
+  reLeve: "Terras raras leves: do lantânio ao európio. Mais abundantes; incluem o neodímio e o praseodímio dos ímãs.",
+  rePesada:
+    "Terras raras pesadas: do gadolínio ao lutécio, mais o ítrio. Mais escassas e caras; incluem o disprósio e o térbio, que deixam os ímãs resistentes ao calor.",
+  argilaIonica:
+    "Depósito em que as terras raras ficam presas na argila e saem com uma lavagem química simples, sem moer rocha. Costuma ter mais terras raras pesadas. É o tipo dos projetos de Goiás e Minas Gerais.",
+  monazita: "Mineral (areia) com terras raras leves e tório, que é radioativo. Exige licença nuclear para processar.",
+  ndpr: "Óxido de neodímio e praseodímio, vendidos juntos. É o principal insumo dos ímãs de motores elétricos e define boa parte do valor de um projeto.",
+  vinculo:
+    "Como a empresa se liga ao elemento. Produz: mina em operação. Projeto: mina em estudo ou implantação. Processa: separa, refina ou fabrica ímãs e ligas. Usa: compra o material ou componentes feitos com ele.",
+  aConferir:
+    "A página da fonte não pôde ser aberta para conferir o que ela diz. A informação veio de um resumo de busca: confira antes de usar.",
+  foraB3: "Empresa de fora da B3 (listada no exterior ou de capital fechado). Aparece para mostrar o ecossistema, mas não dá para comprar a ação pela B3.",
 } as const;
 
 const VERDICTS: Record<string, string> = {

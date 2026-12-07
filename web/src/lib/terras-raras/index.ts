@@ -95,7 +95,7 @@ export function validateBase(base: RareEarthBase): string[] {
 }
 
 /** Dados de mercado da análise diária, quando a ação da B3 está nela. */
-export type Quote = { price: number; changePct: number | null; score: number | null; verdict: string | null };
+export type Quote = { price: number | null; changePct: number | null; score: number | null };
 
 /** Um vínculo pronto para a tela, com a empresa embutida. */
 export type LinkRow = CompanyLink & { company: Company; quote: Quote | null };

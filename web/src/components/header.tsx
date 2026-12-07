@@ -8,6 +8,7 @@ import type { TradingStatus } from "@/lib/market";
 const NAV = [
   { href: "/", label: "Painel" },
   { href: "/swing", label: "Swing Trade" },
+  { href: "/terras-raras", label: "Terras Raras" },
 ] as const;
 
 /** Iniciais para o avatar: "Maria Souza" → MS; "usuario@exemplo.com" → US. */
@@ -25,7 +26,7 @@ export function Header({
   status,
 }: {
   userName: string;
-  active?: "/" | "/swing";
+  active?: (typeof NAV)[number]["href"];
   stocks: SearchStock[];
   status: TradingStatus;
 }) {
