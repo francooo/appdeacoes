@@ -9,5 +9,8 @@ export const useDashboard = () => useQuery({ queryKey: ["dashboard"], queryFn: a
 /** A tela Swing traz a cotação de agora: com o app aberto, atualiza a cada 5 minutos. */
 export const useSwing = () =>
   useQuery({ queryKey: ["swing"], queryFn: api.swing, staleTime: STALE, refetchInterval: STALE });
+/** Base de terras raras: muda pouco; preço das ações da B3 atualiza a cada 30 min com o app aberto. */
+export const useRareEarths = () =>
+  useQuery({ queryKey: ["terras-raras"], queryFn: api.rareEarths, staleTime: 30 * 60 * 1000, refetchInterval: 30 * 60 * 1000 });
 export const useStock = (code: string) =>
   useQuery({ queryKey: ["stock", code], queryFn: () => api.stock(code), staleTime: STALE });

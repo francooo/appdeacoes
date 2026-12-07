@@ -7,4 +7,5 @@ export * from "@shared/format";
 export * from "@shared/glossary";
 export * from "@shared/market";
 export * from "@shared/swing";
+export * from "@shared/terras-raras";
 export type * from "@shared/types";

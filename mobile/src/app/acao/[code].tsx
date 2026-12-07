@@ -1,6 +1,6 @@
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import type { ReactNode } from "react";
-import { Pressable, View } from "react-native";
+import { Linking, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChartLegend, PriceChart, RangeBar, rangePosition } from "@/components/charts";
 import { ArrowLeft } from "@/components/icons";
@@ -23,7 +23,7 @@ import {
   useTone,
 } from "@/components/ui";
 import { ApiError } from "@/lib/api";
-import { useStock } from "@/lib/queries";
+import { useRareEarths, useStock } from "@/lib/queries";
 import {
   actionTone,
   checklistItem,
@@ -41,6 +41,7 @@ import {
   fmtPrice,
   fmtRatio,
   fmtSigned,
+  LINK_LABELS,
   pick,
   pickList,
   pickNum,
@@ -454,6 +455,8 @@ function Detail({ history, bars, market }: { history: Analysis[]; bars: DailyBar
         </View>
       </Card>
 
+      <RareEarthCard code={latest.code} />
+
       {/* Textos do relatório */}
       {sections.length > 0 && (
         <>
@@ -600,5 +603,37 @@ function HistCell({ label, value, color, sans, flex = 1 }: { label: string; valu
       <T size={11} color="muted">{label}</T>
       <T size={12} mono={!sans} numberOfLines={1} color={color}>{value}</T>
     </View>
+  );
+}
+
+/** Vínculos da ação com terras raras (mesma base da aba Terras). Some se não houver. */
+function RareEarthCard({ code }: { code: string }) {
+  const q = useRareEarths();
+  const company = q.data?.companies.find((c) => c.naB3 && c.ticker === code);
+  if (!company) return null;
+  return (
+    <Card
+      title="Terras raras"
+      aside={
+        <Pressable onPress={() => router.navigate("/terras-raras")} accessibilityRole="link" hitSlop={6}>
+          <T size={12} color="muted" style={{ textDecorationLine: "underline" }}>Ver o ecossistema</T>
+        </Pressable>
+      }
+    >
+      <View style={{ gap: 10 }}>
+        {company.links.map((l, i) => (
+          <View key={i} style={{ gap: 2 }}>
+            <T size={13} w={600}>
+              {LINK_LABELS[l.tipo]}
+              {l.elementos.length > 0 ? <T mono size={12} color="muted">  {l.elementos.join(" · ")}</T> : null}
+            </T>
+            <T size={13} color="muted" lh={1.5}>{l.detalhe}</T>
+            <Pressable onPress={() => void Linking.openURL(l.fonte.url)} accessibilityRole="link" hitSlop={6}>
+              <T size={12} style={{ textDecorationLine: "underline" }}>Fonte</T>
+            </Pressable>
+          </View>
+        ))}
+      </View>
+    </Card>
   );
 }

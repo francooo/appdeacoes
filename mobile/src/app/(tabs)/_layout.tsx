@@ -1,10 +1,10 @@
 import { Tabs } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Grid, Search, TrendUp } from "@/components/icons";
+import { Gem, Grid, Search, TrendUp } from "@/components/icons";
 import { AppHeader } from "@/components/layout";
 import { fonts, usePalette } from "@/theme";
 
-/** Abas das telas logadas: Painel, Swing e Buscar (equivale à navegação da web). */
+/** Abas das telas logadas: Painel, Swing, Terras (raras) e Buscar (equivale à navegação da web). */
 export default function TabsLayout() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
@@ -31,6 +31,10 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="swing"
         options={{ title: "Swing", tabBarIcon: ({ color, size }) => <TrendUp color={color as string} size={size - 2} /> }}
+      />
+      <Tabs.Screen
+        name="terras-raras"
+        options={{ title: "Terras", tabBarIcon: ({ color, size }) => <Gem color={color as string} size={size - 2} /> }}
       />
       <Tabs.Screen
         name="buscar"

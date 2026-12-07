@@ -1,6 +1,6 @@
 # Análise de Ações · app mobile (Expo)
 
-Versão para celular do painel web (`../web`). Tem as mesmas telas: login com "Mercado de hoje", Painel do dia, Swing Trade, busca e detalhe da ação. Usa tema escuro ou claro conforme o sistema.
+Versão para celular do painel web (`../web`). Tem as mesmas telas: login com "Mercado de hoje", Painel do dia, Swing Trade, Terras Raras, busca e detalhe da ação. Usa tema escuro ou claro conforme o sistema.
 
 O app **não acessa o banco**. Os dados vêm da API do próprio deploy da Vercel (`/api/v1/*`), autenticada com o mesmo login da web. Nenhuma chave ou senha fica no aplicativo.
 

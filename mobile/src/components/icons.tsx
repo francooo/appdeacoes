@@ -65,6 +65,12 @@ export const LogOut = (p: IconProps) => (
 export const TrendUp = (p: IconProps) => (
   <Icon {...p}><Polyline points="3 17 9 11 13 15 21 7" /><Polyline points="15 7 21 7 21 13" /></Icon>
 );
+/** Pedra lapidada: aba Terras Raras. */
+export const Gem = (p: IconProps) => (
+  <Icon {...p}>
+    <Polygon points="6 3 18 3 22 9 12 21 2 9 6 3" /><Polyline points="2 9 22 9" /><Polyline points="10 3 8 9 12 21 16 9 14 3" />
+  </Icon>
+);
 export const ArrowLeft = (p: IconProps) => (
   <Icon {...p}><Line x1="19" y1="12" x2="5" y2="12" /><Polyline points="12 19 5 12 12 5" /></Icon>
 );
