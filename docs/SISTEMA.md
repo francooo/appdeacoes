@@ -680,6 +680,13 @@ Mostra o ecossistema de terras raras do Brasil: cada elemento, para que serve e 
   - **Colunas:** Empresa (link para `/acao/[code]` quando é da B3), Bolsa (etiqueta "Fora da B3"), Vínculo, Projeto / estágio, Como se relaciona, Agora, Nota e Fonte.
 - **Detalhe da ação:** ações da B3 com vínculo ganham o cartão "Terras raras", com os vínculos, o link da fonte e o atalho "Ver o ecossistema".
 - **Atualizar a base:** editar `vinculos.json`, rodar `npm run build` em `web/` (valida) e fazer o commit. A Vercel publica e o app recebe pela API, sem APK novo.
+- **Busca semanal** (`b3/rare_earths_watch.py`, workflow `.github/workflows/rare-earths-watch.yml`, segunda 08:00 de Brasília ou à mão):
+  1. busca notícias dos últimos 8 dias (Tavily se houver o segredo `TAVILY_API_KEY`; senão o RSS público do Google News), com termos gerais e o nome de cada empresa da base. Links que já estão na base são ignorados;
+  2. a IA da Groq (`GROQ_API_KEY`) só extrai sugestões das notícias: vínculo novo, mudança de estágio ou revogação, cada uma apontando a notícia que a sustenta;
+  3. o script descarta sugestão sem notícia válida, com tipo ou elemento inexistente ou que repete um vínculo; grava as demais no `vinculos.json` sempre com `"conferido": false`;
+  4. o workflow sobe o branch `terras-raras/sugestoes` e abre (ou comenta) o Pull Request. Se o repositório não permitir que o Actions abra PR, o resumo da execução traz o link pronto para abrir.
+  - **Aprovação:** uma pessoa abre cada fonte, troca `conferido` para `true` quando confirmar, apaga o que não confirmar e faz o merge. Sem merge, nada muda.
+  - **Governança:** automação com IA que lê apenas notícias públicas; não acessa o banco, dado pessoal ou de cliente; só escreve no branch de sugestões. Quem aprova é quem faz o merge.
 
 ### 6.5 Balões explicativos (`InfoTip`)
 

@@ -8,7 +8,11 @@
       "ticker": "USAR",
       "bolsa": "Nasdaq",
       "naB3": false,
-      "projeto": { "nome": "Mina Pela Ema", "local": "Minaçu (GO)", "estagio": "Em produção, em otimização e comissionamento" },
+      "projeto": {
+        "nome": "Mina Pela Ema",
+        "local": "Minaçu (GO)",
+        "estagio": "Em produção, em otimização e comissionamento"
+      },
       "resumo": "Mineradora de argila iônica em Goiás, comprada pela norte-americana USA Rare Earth em setembro de 2026.",
       "fonte": {
         "url": "https://www.financialcontent.com/article/gnwcq-2026-9-4-usa-rare-earth-completes-combination-with-serra-verde-group",
@@ -23,7 +27,11 @@
       "ticker": "MEI",
       "bolsa": "ASX",
       "naB3": false,
-      "projeto": { "nome": "Projeto Caldeira", "local": "Poços de Caldas (MG)", "estagio": "Em desenvolvimento" },
+      "projeto": {
+        "nome": "Projeto Caldeira",
+        "local": "Poços de Caldas (MG)",
+        "estagio": "Em desenvolvimento"
+      },
       "resumo": "Projeto de argila iônica em Minas Gerais, apontado pela empresa como o maior recurso desse tipo fora da China.",
       "fonte": {
         "url": "https://www.mining-technology.com/news/lynas-to-buy-meteoric-resources-674m/",
@@ -37,7 +45,11 @@
       "ticker": null,
       "bolsa": "Exterior",
       "naB3": false,
-      "projeto": { "nome": "Projeto Carina", "local": "Nova Roma (GO)", "estagio": "Em desenvolvimento, com planta-piloto" },
+      "projeto": {
+        "nome": "Projeto Carina",
+        "local": "Nova Roma (GO)",
+        "estagio": "Em desenvolvimento, com planta-piloto"
+      },
       "resumo": "Projeto de argila iônica focado nas terras raras pesadas usadas em ímãs."
     },
     {
@@ -46,7 +58,11 @@
       "ticker": null,
       "bolsa": "Exterior",
       "naB3": false,
-      "projeto": { "nome": "Projeto Colossus", "local": "Poços de Caldas (MG)", "estagio": "Em desenvolvimento" },
+      "projeto": {
+        "nome": "Projeto Colossus",
+        "local": "Poços de Caldas (MG)",
+        "estagio": "Em desenvolvimento"
+      },
       "resumo": "Projeto de argila iônica vizinho ao Caldeira, em Poços de Caldas."
     },
     {
@@ -55,7 +71,11 @@
       "ticker": "BRE",
       "bolsa": "ASX",
       "naB3": false,
-      "projeto": { "nome": "Projeto Rocha da Rocha", "local": "Sudoeste da Bahia", "estagio": "Estudo preliminar (scoping study)" },
+      "projeto": {
+        "nome": "Projeto Rocha da Rocha",
+        "local": "Sudoeste da Bahia",
+        "estagio": "Estudo preliminar (scoping study)"
+      },
       "resumo": "Projeto na Bahia com teores altos de terras raras, ainda sem financiamento nem licença ambiental segundo a imprensa."
     },
     {
@@ -64,7 +84,11 @@
       "ticker": null,
       "bolsa": "ASX",
       "naB3": false,
-      "projeto": { "nome": "Projeto Araxá", "local": "Araxá (MG)", "estagio": "Em desenvolvimento, com testes em escala piloto" },
+      "projeto": {
+        "nome": "Projeto Araxá",
+        "local": "Araxá (MG)",
+        "estagio": "Em desenvolvimento, com testes em escala piloto"
+      },
       "resumo": "Projeto de nióbio e terras raras em Araxá, vizinho à CBMM."
     },
     {
