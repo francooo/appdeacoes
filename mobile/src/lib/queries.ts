@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./api";
 
 /** Dados mudam uma vez por dia (18:30); 5 minutos de cache evitam recargas à toa. */
@@ -24,3 +24,13 @@ export const useCompany = (code: string, enabled: boolean) =>
     staleTime: 12 * 60 * 60 * 1000,
     retry: (count, e) => !(e instanceof ApiError && e.status === 404) && count < 2,
   });
+
+/** Carteira: cotação muda durante o pregão; com a tela aberta, atualiza a cada 5 minutos. */
+export const usePortfolio = () =>
+  useQuery({ queryKey: ["portfolio"], queryFn: api.portfolio, staleTime: STALE, refetchInterval: STALE });
+
+/** Gravações da carteira: ao terminar, recarrega a carteira. */
+export function usePortfolioMutation<T>(fn: (arg: T) => Promise<unknown>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: ["portfolio"] }) });
+}

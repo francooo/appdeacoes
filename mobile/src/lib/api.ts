@@ -1,4 +1,4 @@
-import type { Analysis, CompanyProfile, DailyBar, LiveQuote, MarketQuote, RareEarthData, SwingPick, SwingRun, TradingStatus } from "./shared";
+import type { Analysis, CompanyProfile, DailyBar, PositionView, Trade, LiveQuote, MarketQuote, RareEarthData, SwingPick, SwingRun, TradingStatus } from "./shared";
 
 /** URL do deploy da Vercel (mobile/.env). O app nunca fala direto com o banco. */
 const BASE = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
@@ -72,6 +72,24 @@ export type Swing = {
 export type ChatTurn = { role: "user" | "assistant"; content: string };
 export type AssistantReply = { reply: string; tools: { name: string; args: Record<string, unknown>; result: unknown }[] };
 
+export type Portfolio = {
+  open: PositionView[];
+  closed: { code: string; realized: number; lastTradeAt: string | null }[];
+  trades: Trade[];
+  totals: { invested: number; marketValue: number | null; openResult: number | null; realized: number };
+  marketOpen: boolean;
+};
+export type TradeInput = { code: string; side: "compra" | "venda"; qty: number; price: number; traded_at: string; note?: string };
+export type PlanInput = { stop: number | null; alvo1: number | null; alvo2: number | null; prazo_pregoes: number };
+
+/** Chamada com um token explícito (tarefa em segundo plano, fora da sessão em memória). */
+export async function fetchPortfolioWithToken(token: string): Promise<Portfolio> {
+  if (!BASE) throw new ApiError(0, "Configure EXPO_PUBLIC_API_URL.");
+  const res = await fetch(`${BASE}/api/v1/portfolio`, { headers: { Accept: "application/json", Authorization: `Bearer ${token}` } });
+  if (!res.ok) throw new ApiError(res.status, `Erro ${res.status}`);
+  return (await res.json()) as Portfolio;
+}
+
 export const api = {
   login: (email: string, password: string) =>
     request<{ token: string; user: User }>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }, false),
@@ -83,5 +101,11 @@ export const api = {
   company: (code: string) => request<{ profile: CompanyProfile }>(`/companies/${encodeURIComponent(code)}`),
   assistant: (messages: ChatTurn[]) =>
     request<AssistantReply>("/assistant", { method: "POST", body: JSON.stringify({ messages }) }),
+  portfolio: () => request<Portfolio>("/portfolio"),
+  addTrade: (t: TradeInput) => request<{ ok: true }>("/portfolio/trades", { method: "POST", body: JSON.stringify(t) }),
+  revokeTrade: (id: number) => request<{ ok: true }>(`/portfolio/trades/${id}/revoke`, { method: "POST" }),
+  updatePlan: (code: string, p: PlanInput) =>
+    request<{ ok: true }>(`/portfolio/plans/${encodeURIComponent(code)}`, { method: "PUT", body: JSON.stringify(p) }),
+  refreshPlan: (code: string) => request<{ ok: true }>(`/portfolio/plans/${encodeURIComponent(code)}/refresh`, { method: "POST" }),
   rareEarths: () => request<RareEarthData>("/terras-raras"),
 };

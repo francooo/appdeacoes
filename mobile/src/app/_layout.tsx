@@ -22,6 +22,8 @@ import { CACHE_BUSTER, CACHE_MAX_AGE, persister } from "@/lib/offline";
 import { SessionProvider, useSession } from "@/lib/session";
 import { usePalette } from "@/theme";
 import { KeyboardProvider } from "react-native-keyboard-controller";
+// Define a tarefa de segundo plano da carteira no carregamento do app.
+import "@/lib/portfolio-alerts";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -105,6 +107,7 @@ function OpenFromReminder({ active }: { active: boolean }) {
   const target = response?.notification.request.content.data?.url;
   useEffect(() => {
     if (active && target === "/") router.navigate("/");
+    if (active && target === "/carteira") router.navigate("/carteira");
   }, [active, target, response]);
   return null;
 }

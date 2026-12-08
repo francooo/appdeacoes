@@ -65,6 +65,12 @@ export const LogOut = (p: IconProps) => (
 export const TrendUp = (p: IconProps) => (
   <Icon {...p}><Polyline points="3 17 9 11 13 15 21 7" /><Polyline points="15 7 21 7 21 13" /></Icon>
 );
+/** Carteira: aba Carteira. */
+export const Wallet = (p: IconProps) => (
+  <Icon {...p}>
+    <Rect x="3" y="6" width="18" height="14" rx="2.5" /><Path d="M3 10h18" /><Path d="M16 15h2" /><Path d="M6 6V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v1" />
+  </Icon>
+);
 /** Balão de conversa: aba Assistente. */
 export const Chat = (p: IconProps) => (
   <Icon {...p}>

@@ -4,10 +4,11 @@ import { Alert } from "react-native";
 import { api, configureApi, type User } from "./api";
 import { authenticate, biometricAvailable, biometricLabel } from "./biometric";
 import { disableReminder } from "./daily-reminder";
+import { disablePortfolioAlerts } from "./portfolio-alerts";
 import { persister } from "./offline";
-import { storage } from "./storage";
+import { storage, TOKEN_KEY } from "./storage";
 
-const TOKEN_KEY = "session-token";
+
 const USER_KEY = "session-user";
 /** "on" | "off"; ausente = ainda não perguntamos. */
 const BIO_KEY = "biometric-unlock";
@@ -51,6 +52,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // Cache offline, biometria e aviso diário são escolhas do usuário que saiu.
     await Promise.all([
       disableReminder(),
+      disablePortfolioAlerts(),
       storage.remove(TOKEN_KEY),
       storage.remove(USER_KEY),
       storage.remove(BIO_KEY),

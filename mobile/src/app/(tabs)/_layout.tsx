@@ -1,11 +1,11 @@
 import { Tabs } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Chat, Gem, Grid, Search, TrendUp } from "@/components/icons";
+import { Chat, Gem, Grid, TrendUp, Wallet } from "@/components/icons";
 import { AppHeader } from "@/components/layout";
 import { TAB_BAR_BASE } from "@/components/tab-bar";
 import { fonts, usePalette } from "@/theme";
 
-/** Abas das telas logadas: Painel, Swing, Terras (raras), Assistente e Buscar (equivale à navegação da web). */
+/** Abas das telas logadas: Painel, Swing, Carteira, Terras (raras) e Assistente; Buscar abre pela lupa do cabeçalho (equivale à navegação da web). */
 export default function TabsLayout() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
@@ -34,6 +34,10 @@ export default function TabsLayout() {
         options={{ title: "Swing", tabBarIcon: ({ color, size }) => <TrendUp color={color as string} size={size - 2} /> }}
       />
       <Tabs.Screen
+        name="carteira"
+        options={{ title: "Carteira", tabBarIcon: ({ color, size }) => <Wallet color={color as string} size={size - 2} /> }}
+      />
+      <Tabs.Screen
         name="terras-raras"
         options={{ title: "Terras", tabBarIcon: ({ color, size }) => <Gem color={color as string} size={size - 2} /> }}
       />
@@ -41,10 +45,8 @@ export default function TabsLayout() {
         name="assistente"
         options={{ title: "Assistente", tabBarIcon: ({ color, size }) => <Chat color={color as string} size={size - 2} /> }}
       />
-      <Tabs.Screen
-        name="buscar"
-        options={{ title: "Buscar", tabBarIcon: ({ color, size }) => <Search color={color as string} size={size - 2} /> }}
-      />
+      {/* Buscar sai da barra (lupa no cabeçalho), mas continua como rota. */}
+      <Tabs.Screen name="buscar" options={{ title: "Buscar", href: null }} />
     </Tabs>
   );
 }

@@ -51,7 +51,8 @@
         {
           "faceIDPermission": "Use o Face ID para desbloquear o Análise de Ações sem digitar a senha."
         }
-      ]
+      ],
+      "expo-background-task"
     ],
     "experiments": {
       "typedRoutes": true,

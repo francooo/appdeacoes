@@ -741,6 +741,9 @@ Registro das suas compras e vendas e acompanhamento de cada ação pelas faixas 
 - **Orientação**, por prioridade: Stop atingido: vender → Alvo 2 atingido: vender o restante → Alvo 1 atingido: realizar parcial (e subir o stop para o preço médio) → Momento de reforço (ação no swing de hoje com gatilho "Momento de entrada" e abaixo da entrada máxima) → Prazo vencido: reavaliar → Manter (com quanto falta para a próxima faixa e para o stop). Regras fixas, sem IA.
 - **Tela:** resumo (investido, valor agora, resultado em aberto e realizado), tabela de posições com barra do stop ao alvo 2, pregões e semanas na operação, orientação com balão explicativo e os botões Vender, Comprar mais e Editar plano; histórico com Anular; encerradas. Formulários em `components/portfolio-forms.tsx`, gravando por Server Actions (`app/carteira/actions.ts`) com `refresh()`.
 
+- **App:** aba "Carteira" (`mobile/src/app/(tabs)/carteira.tsx`) com o resumo, um cartão por posição (orientação em destaque, barra stop → alvo 2, pregões e semanas) e os links Vender, Comprar mais e Editar plano. Os formulários abrem no alto da tela (o teclado, que sobe de baixo, não os cobre). "Buscar" saiu da barra de abas e abre pela lupa do cabeçalho.
+- **Avisos no celular** (`mobile/src/lib/portfolio-alerts.ts`): interruptor "Avisos da carteira" no menu da conta. Registra uma tarefa de segundo plano (`expo-background-task`, intervalo mínimo de 15 min; o Android decide quando roda) que, em dia útil das 10h às 17h30, busca `/api/v1/portfolio` com o token salvo e dispara notificação local quando a orientação de uma posição muda para stop, alvo 1, alvo 2 ou reforço. O último estado avisado fica no aparelho. Canal "Avisos da carteira" com conteúdo oculto na tela bloqueada. Tocar abre a Carteira. Sair da conta desliga a tarefa. Não substitui a ordem de stop na corretora.
+
 ### 6.5 Balões explicativos (`InfoTip`)
 
 Na tela de swing trade, os termos técnicos têm um **balão com uma explicação curta**. Esses termos aparecem com sublinhado pontilhado e cursor de ajuda.
@@ -1140,7 +1143,7 @@ App em `mobile/` (Expo SDK 58, React Native, Expo Router, TypeScript) com as mes
 | Buscar | `src/app/(tabs)/buscar.tsx` | Busca do cabeçalho (lista completa, filtro sem acento) |
 | Detalhe da ação | `src/app/acao/[code].tsx` | `/acao/[code]` (todas as seções, na mesma ordem) |
 
-- **Navegação:** abas inferiores Painel · Swing · Terras · Assistente · Buscar; o detalhe abre por cima com "Voltar". O cabeçalho mostra o logo, a bolinha do pregão e o avatar com o menu **Sair**.
+- **Navegação:** abas inferiores Painel · Swing · Carteira · Terras · Assistente (Buscar pela lupa do cabeçalho); o detalhe abre por cima com "Voltar". O cabeçalho mostra o logo, a bolinha do pregão e o avatar com o menu **Sair**.
 - **Sessão:** o token fica no armazenamento seguro do aparelho (`expo-secure-store`). Rotas protegidas com `Stack.Protected`; qualquer 401 da API apaga o token e volta ao login.
 - **Atualização:** todas as telas têm "puxar para atualizar"; os dados ficam 5 minutos em cache antes de uma nova busca.
 - **Cache offline** (`src/lib/offline.ts`): as respostas da API ficam salvas no `AsyncStorage` por até 7 dias e voltam ao reabrir o app. Sem internet, a tela mostra os dados salvos com a faixa "Sem conexão · dados de dd/mm hh:mm"; se a internet estiver ok mas a atualização falhar, a faixa diz "Não foi possível atualizar". Tela que nunca foi aberta mostra "Sem conexão" e carrega sozinha quando a rede volta. O cache guarda só dados de ações e mercado (o token continua no armazenamento seguro) e é apagado ao **Sair**. Mudou o formato de uma resposta da API, troque `CACHE_BUSTER` para descartar caches antigos.
