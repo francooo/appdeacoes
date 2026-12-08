@@ -1,0 +1,58 @@
+name: APK · teste de abertura
+
+# Instala um APK publicado num emulador Android e confere se o app abre sem
+# fechar sozinho. Guarda o logcat (erros nativos e do JavaScript) como artefato.
+# Uso: Actions → "APK · teste de abertura" → Run workflow → tag da Release (ex.: app-v107).
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag da Release com o APK (ex.: app-v107)'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Baixar o APK da Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "${{ inputs.tag }}" --repo "${{ github.repository }}" --pattern 'analise-de-acoes.apk' --dir apk
+
+      - name: Habilitar KVM (aceleração do emulador)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Abrir o app no emulador e coletar o log
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            adb install -r apk/analise-de-acoes.apk
+            adb logcat -c
+            adb shell monkey -p com.analisedeacoes.app -c android.intent.category.LAUNCHER 1
+            sleep 25
+            adb logcat -d > logcat.txt || true
+            (adb shell pidof com.analisedeacoes.app && echo "APP_RODANDO") > status.txt || echo "APP_FECHOU" > status.txt
+            cat status.txt
+            grep -E "FATAL EXCEPTION|AndroidRuntime|ReactNativeJS|E/ReactNative|Exception|Error:" logcat.txt | head -80 || true
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: logcat-${{ inputs.tag }}
+          path: |
+            logcat.txt
+            status.txt
+          retention-days: 14
