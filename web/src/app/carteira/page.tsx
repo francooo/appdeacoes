@@ -1,0 +1,228 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { Header } from "@/components/header";
+import { InfoTip } from "@/components/info-tip";
+import { PageSkeleton } from "@/components/page-skeleton";
+import { PlanButton, RevokeButton, TradeButton } from "@/components/portfolio-forms";
+import { Disclaimer, EmptyState, Kpi, PageHeading, Pill, SectionTable } from "@/components/ui";
+import { requireUser } from "@/lib/auth";
+import { getLatestAnalyses } from "@/lib/db";
+import { fmtIsoDay, fmtPct, fmtPrice, posNegClass } from "@/lib/format";
+import { tradingStatus } from "@/lib/market";
+import { PLAN_ORIGIN_LABELS, type PositionView } from "@/lib/portfolio";
+import { getPortfolio } from "@/lib/portfolio-db";
+
+export const metadata: Metadata = { title: "Carteira · Análise de Ações" };
+
+export default function PortfolioPage() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <Portfolio />
+    </Suspense>
+  );
+}
+
+const brl = (v: number | null | undefined) => {
+  const s = fmtPrice(v);
+  return s === "—" ? s : `R$ ${s}`;
+};
+const brlSigned = (v: number | null | undefined) => (v == null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}R$ ${fmtPrice(Math.abs(v))}`);
+
+async function Portfolio() {
+  const user = await requireUser();
+  const [data, analyses] = await Promise.all([getPortfolio(user.userId), getLatestAnalyses()]);
+  const status = tradingStatus();
+  const t = data.totals;
+  const tradesByCode = new Map<string, typeof data.trades>();
+  for (const tr of data.trades) tradesByCode.set(tr.code, [...(tradesByCode.get(tr.code) ?? []), tr]);
+
+  return (
+    <>
+      <Header userName={user.name ?? user.email} active="/carteira" stocks={analyses} status={status} />
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-8">
+        <PageHeading title="Carteira">
+          Suas operações, as faixas de cada ação e o que o plano manda fazer agora. Cotação com cerca de 15 minutos de atraso.
+        </PageHeading>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="grid flex-1 grid-cols-2 gap-3 md:grid-cols-4">
+            <Kpi label="Investido">
+              <span className="mono text-xl font-semibold">{brl(t.invested)}</span>
+            </Kpi>
+            <Kpi label="Valor agora">
+              <span className="mono text-xl font-semibold">{brl(t.marketValue)}</span>
+            </Kpi>
+            <Kpi label="Resultado em aberto">
+              <span className={`mono text-xl font-semibold ${posNegClass(t.openResult)}`}>{brlSigned(t.openResult)}</span>
+            </Kpi>
+            <Kpi label="Resultado realizado">
+              <span className={`mono text-xl font-semibold ${posNegClass(t.realized)}`}>{brlSigned(t.realized)}</span>
+            </Kpi>
+          </div>
+          <TradeButton label="Nova operação" />
+        </div>
+
+        {data.open.length === 0 ? (
+          <EmptyState title="Nenhuma ação em carteira">
+            Lance a sua primeira compra em &quot;Nova operação&quot;. O sistema cria o stop e os alvos e passa a dizer quando
+            realizar, vender ou reforçar.
+          </EmptyState>
+        ) : (
+          <SectionTable title="Posições" legend="Orientação calculada pelo plano de cada ação" minWidth={1280}>
+            <thead>
+              <tr>
+                <th>Ação</th>
+                <th className="num">Qtd.</th>
+                <th className="num">Preço médio</th>
+                <th className="num">Agora</th>
+                <th className="num">Resultado</th>
+                <th className="num">Stop</th>
+                <th className="num">Alvo 1</th>
+                <th className="num">Alvo 2</th>
+                <th>Faixas</th>
+                <th className="num">Na operação</th>
+                <th>Orientação</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {data.open.map((p) => (
+                <PositionRow key={p.code} p={p} />
+              ))}
+            </tbody>
+          </SectionTable>
+        )}
+
+        {data.trades.length > 0 && (
+          <SectionTable title="Histórico de lançamentos" minWidth={760}>
+            <thead>
+              <tr>
+                <th>Data</th>
+                <th>Ação</th>
+                <th>Tipo</th>
+                <th className="num">Qtd.</th>
+                <th className="num">Preço</th>
+                <th className="num">Total</th>
+                <th>Observação</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {[...data.trades].reverse().map((tr) => (
+                <tr key={tr.id} className={tr.revoked_at ? "opacity-50" : ""}>
+                  <td className="mono">{fmtIsoDay(tr.traded_at)}</td>
+                  <td className="mono font-semibold">{tr.code}</td>
+                  <td>
+                    {tr.side === "compra" ? "Compra" : "Venda"}
+                    {tr.revoked_at && <span className="ml-2 text-xs text-muted">(anulado)</span>}
+                  </td>
+                  <td className="num">{tr.qty.toLocaleString("pt-BR")}</td>
+                  <td className="num">{fmtPrice(tr.price)}</td>
+                  <td className="num">{fmtPrice(tr.qty * tr.price)}</td>
+                  <td className="max-w-[240px] truncate text-muted">{tr.note ?? ""}</td>
+                  <td className="text-right">
+                    {!tr.revoked_at && (
+                      <RevokeButton id={tr.id} label={`a ${tr.side} de ${tr.qty} ${tr.code} em ${fmtIsoDay(tr.traded_at)}`} />
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </SectionTable>
+        )}
+
+        {data.closed.length > 0 && (
+          <SectionTable title="Encerradas" minWidth={420}>
+            <thead>
+              <tr>
+                <th>Ação</th>
+                <th>Última operação</th>
+                <th className="num">Resultado realizado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.closed.map((c) => (
+                <tr key={c.code}>
+                  <td className="mono font-semibold">{c.code}</td>
+                  <td className="mono">{c.lastTradeAt ? fmtIsoDay(c.lastTradeAt) : "—"}</td>
+                  <td className={`num ${posNegClass(c.realized)}`}>{brlSigned(c.realized)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </SectionTable>
+        )}
+
+        <Disclaimer>
+          Orientações calculadas por regras fixas sobre o plano de cada ação, com cotação de cerca de 15 minutos de atraso.
+          Não substituem a ordem de stop na corretora. Não é recomendação de investimento.
+        </Disclaimer>
+        <p className="text-center text-xs text-muted">
+          Quer conversar sobre uma posição? Use o <Link href="/assistente" className="underline">Assistente</Link>.
+        </p>
+      </main>
+    </>
+  );
+}
+
+function PositionRow({ p }: { p: PositionView }) {
+  const s = p.status;
+  return (
+    <tr>
+      <td className="whitespace-nowrap">
+        <span className="mono font-semibold">{p.code}</span>
+        {p.plan && <p className="text-[11px] text-muted">{PLAN_ORIGIN_LABELS[p.plan.origem]}</p>}
+      </td>
+      <td className="num">{p.qty.toLocaleString("pt-BR")}</td>
+      <td className="num">{fmtPrice(p.avgPrice)}</td>
+      <td className="num">{fmtPrice(p.price)}</td>
+      <td className={`num ${posNegClass(p.openResult)}`}>
+        {brlSigned(p.openResult)}
+        <p className="text-xs">{fmtPct(p.openResultPct)}</p>
+      </td>
+      <td className="num neg">{fmtPrice(p.plan?.stop)}</td>
+      <td className="num pos">{fmtPrice(p.plan?.alvo1)}</td>
+      <td className="num pos">{fmtPrice(p.plan?.alvo2)}</td>
+      <td className="min-w-[150px]">
+        <LevelBar progress={s.progress} />
+        {s.next ? (
+          <p className="mt-1 text-[11px] text-muted">
+            {s.next.label}: falta {fmtPct(s.next.distPct, 1)}
+          </p>
+        ) : (
+          <p className="mt-1 text-[11px] text-muted">{p.plan ? "Alvos atingidos" : "Sem plano"}</p>
+        )}
+      </td>
+      <td className="num whitespace-nowrap">
+        {p.tradingDays != null ? `${p.tradingDays} preg.` : "—"}
+        {p.weeks != null && <p className="text-xs text-muted">{p.weeks.toLocaleString("pt-BR")} sem.{p.plan ? ` / ${p.plan.prazo_pregoes} preg.` : ""}</p>}
+      </td>
+      <td className="min-w-[200px]">
+        <InfoTip text={s.detail} className="info-tip--plain">
+          <Pill tone={s.tone} size="sm" className="whitespace-normal text-left">{s.label}</Pill>
+        </InfoTip>
+      </td>
+      <td className="whitespace-nowrap">
+        <div className="flex flex-col items-end gap-1.5">
+          <TradeButton code={p.code} side="venda" label="Vender" className="text-xs underline" maxQty={p.qty} />
+          <TradeButton code={p.code} side="compra" label="Comprar mais" className="text-xs underline" />
+          <PlanButton code={p.code} plan={p.plan} />
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+/** Barra do stop (esquerda, vermelho) ao alvo 2 (direita, verde) com o preço de agora. */
+function LevelBar({ progress }: { progress: number | null }) {
+  if (progress == null) return <div className="h-1.5 rounded-full bg-[var(--line)]" />;
+  return (
+    <div className="relative h-1.5 rounded-full" style={{ background: "linear-gradient(90deg, var(--neg), var(--line) 40%, var(--pos))" }}>
+      <span
+        className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--surface)] bg-foreground"
+        style={{ left: `${progress * 100}%` }}
+        aria-label={`Posição entre o stop e o alvo 2: ${Math.round(progress * 100)}%`}
+      />
+    </div>
+  );
+}

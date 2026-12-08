@@ -1,0 +1,192 @@
+"use client";
+
+import { useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { addTradeAction, refreshPlanAction, revokeTradeAction, updatePlanAction, type ActionState } from "@/app/carteira/actions";
+
+const initial: ActionState = { error: null, ok: false };
+const todayBRT = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+
+/** Diálogo nativo com cabeçalho e botão Fechar. */
+function Dialog({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      onClick={(e) => e.target === ref.current && onClose()}
+      className="m-auto w-[min(460px,94vw)] rounded-[14px] border border-line bg-surface p-0 text-foreground backdrop:bg-black/55"
+    >
+      <div className="flex flex-col gap-4 p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-semibold">{title}</h2>
+          <button type="button" onClick={onClose} className="btn-ghost">Fechar</button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+  return (
+    <label className="flex flex-col gap-1.5 text-[13px]">
+      <span className="font-medium">{label}</span>
+      {children}
+      {hint && <span className="text-xs text-muted">{hint}</span>}
+    </label>
+  );
+}
+
+/** Botão que abre o formulário de compra ou venda. */
+export function TradeButton({
+  code,
+  side = "compra",
+  label,
+  className = "btn-primary",
+  maxQty,
+}: {
+  code?: string;
+  side?: "compra" | "venda";
+  label: string;
+  className?: string;
+  maxQty?: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const [state, action, pending] = useActionState(addTradeAction, initial);
+  const [lastOk, setLastOk] = useState(state);
+  // Fecha o diálogo quando a operação é salva (ajuste de estado na renderização).
+  if (state !== lastOk) {
+    setLastOk(state);
+    if (state.ok) setOpen(false);
+  }
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={className}>
+        {label}
+      </button>
+      <Dialog open={open} onClose={() => setOpen(false)} title={side === "venda" ? `Vender ${code ?? ""}` : "Nova operação"}>
+        <form action={action} className="flex flex-col gap-3.5" key={open ? "aberto" : "fechado"}>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Ação">
+              <input name="code" defaultValue={code} required readOnly={Boolean(code)} placeholder="PETR4" maxLength={7} className="input uppercase" />
+            </Field>
+            <Field label="Tipo">
+              <select name="side" defaultValue={side} className="input">
+                <option value="compra">Compra</option>
+                <option value="venda">Venda</option>
+              </select>
+            </Field>
+            <Field label="Quantidade" hint={maxQty ? `Você tem ${maxQty.toLocaleString("pt-BR")}` : undefined}>
+              <input name="qty" type="number" min={1} step={1} required inputMode="numeric" className="input" />
+            </Field>
+            <Field label="Preço (R$)">
+              <input name="price" type="text" required inputMode="decimal" placeholder="21,50" className="input" />
+            </Field>
+            <Field label="Data">
+              <input name="traded_at" type="date" defaultValue={todayBRT()} max={todayBRT()} required className="input" />
+            </Field>
+          </div>
+          <Field label="Observação (opcional)">
+            <input name="note" maxLength={300} className="input" />
+          </Field>
+          <p className="text-xs text-muted">
+            Na primeira compra o sistema cria as faixas: o plano do swing, se a ação estiver nele hoje, ou pela volatilidade. Você pode editar depois.
+          </p>
+          {state.error && <p role="alert" className="alert-error">{state.error}</p>}
+          <button type="submit" disabled={pending} className="btn-primary">
+            {pending ? "Salvando…" : "Salvar operação"}
+          </button>
+        </form>
+      </Dialog>
+    </>
+  );
+}
+
+/** Editar stop, alvos e prazo; ou recalcular o plano sugerido. */
+export function PlanButton({
+  code,
+  plan,
+}: {
+  code: string;
+  plan: { stop: number | null; alvo1: number | null; alvo2: number | null; prazo_pregoes: number } | null;
+}) {
+  const [open, setOpen] = useState(false);
+  const [state, action, pending] = useActionState(updatePlanAction, initial);
+  const [lastOk, setLastOk] = useState(state);
+  const [refreshing, startRefresh] = useTransition();
+  const [refreshError, setRefreshError] = useState<string | null>(null);
+  if (state !== lastOk) {
+    setLastOk(state);
+    if (state.ok) setOpen(false);
+  }
+  const v = (n: number | null | undefined) => (n == null ? "" : String(n).replace(".", ","));
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="text-xs underline">
+        Editar plano
+      </button>
+      <Dialog open={open} onClose={() => setOpen(false)} title={`Plano de ${code}`}>
+        <form action={action} className="flex flex-col gap-3.5" key={open ? "aberto" : "fechado"}>
+          <input type="hidden" name="code" value={code} />
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Stop (R$)"><input name="stop" defaultValue={v(plan?.stop)} inputMode="decimal" className="input" /></Field>
+            <Field label="Alvo 1 (R$)"><input name="alvo1" defaultValue={v(plan?.alvo1)} inputMode="decimal" className="input" /></Field>
+            <Field label="Alvo 2 (R$)"><input name="alvo2" defaultValue={v(plan?.alvo2)} inputMode="decimal" className="input" /></Field>
+            <Field label="Prazo (pregões)" hint="15 pregões = 3 semanas">
+              <input name="prazo_pregoes" type="number" min={1} max={250} defaultValue={plan?.prazo_pregoes ?? 15} className="input" />
+            </Field>
+          </div>
+          {(state.error || refreshError) && <p role="alert" className="alert-error">{state.error ?? refreshError}</p>}
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={pending} className="btn-primary">{pending ? "Salvando…" : "Salvar plano"}</button>
+            <button
+              type="button"
+              disabled={refreshing}
+              className="btn-ghost"
+              onClick={() =>
+                startRefresh(async () => {
+                  const r = await refreshPlanAction(code);
+                  setRefreshError(r.error);
+                  if (r.ok) setOpen(false);
+                })
+              }
+            >
+              {refreshing ? "Recalculando…" : "Recalcular sugerido"}
+            </button>
+          </div>
+        </form>
+      </Dialog>
+    </>
+  );
+}
+
+/** Anula um lançamento (fica no histórico). */
+export function RevokeButton({ id, label }: { id: number; label: string }) {
+  const [pending, start] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <span className="inline-flex flex-col items-end gap-1">
+      <button
+        type="button"
+        disabled={pending}
+        className="text-xs underline disabled:opacity-50"
+        onClick={() => {
+          if (!confirm(`Anular ${label}? O lançamento fica no histórico como anulado.`)) return;
+          start(async () => {
+            const r = await revokeTradeAction(id);
+            setError(r.error);
+          });
+        }}
+      >
+        {pending ? "Anulando…" : "Anular"}
+      </button>
+      {error && <span className="text-xs neg">{error}</span>}
+    </span>
+  );
+}

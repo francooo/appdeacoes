@@ -1,0 +1,52 @@
+"use server";
+
+import { cookies } from "next/headers";
+import { refresh } from "next/cache";
+import {
+  addTrade,
+  parsePlanInput,
+  parseTradeInput,
+  PortfolioError,
+  refreshPlan,
+  revokeTrade,
+  updatePlan,
+} from "@/lib/portfolio-db";
+import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
+
+export type ActionState = { error: string | null; ok: boolean };
+
+/** Usuário da sessão: o user_id nunca vem do formulário. */
+async function userId() {
+  const s = await verifySessionToken((await cookies()).get(SESSION_COOKIE)?.value);
+  if (!s) throw new PortfolioError(401, "Sessão expirada. Entre novamente.");
+  return s.userId;
+}
+
+async function run(fn: () => Promise<void>): Promise<ActionState> {
+  try {
+    await fn();
+    refresh();
+    return { error: null, ok: true };
+  } catch (e) {
+    return { error: e instanceof PortfolioError ? e.message : "Não foi possível salvar. Tente de novo.", ok: false };
+  }
+}
+
+const form = (fd: FormData) => Object.fromEntries([...fd.entries()].map(([k, v]) => [k, typeof v === "string" ? v : ""]));
+
+export async function addTradeAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => addTrade(await userId(), parseTradeInput(form(fd))));
+}
+
+export async function updatePlanAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  const data = form(fd);
+  return run(async () => updatePlan(await userId(), String(data.code ?? "").toUpperCase(), parsePlanInput(data)));
+}
+
+export async function refreshPlanAction(code: string): Promise<ActionState> {
+  return run(async () => refreshPlan(await userId(), code.toUpperCase()));
+}
+
+export async function revokeTradeAction(id: number): Promise<ActionState> {
+  return run(async () => revokeTrade(await userId(), id));
+}

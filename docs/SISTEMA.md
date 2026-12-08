@@ -395,6 +395,7 @@ erDiagram
 | `/swing` | Sim | Swing Trade |
 | `/terras-raras` | Sim | Terras raras × empresas (seção 6.6) |
 | `/assistente` | Sim | Assistente de IA (seção 6.7) |
+| `/carteira` | Sim | Carteira / playbook (seção 6.8) |
 
 As páginas protegidas usam **prerender parcial**: o esqueleto é estático e os dados chegam por streaming dentro de `<Suspense>`, com `PageSkeleton` enquanto carregam (modo `cacheComponents` do Next.js 16).
 
@@ -730,6 +731,15 @@ Conversa para tirar dúvidas sobre as ações, principalmente "com este preço, 
 - **Web:** página `/assistente` (item "Assistente" no menu; `?codigo=XXXX3` já preenche a pergunta) com o componente `components/assistant-chat.tsx`: sugestões prontas, Enter envia, a conversa fica só na tela. Quando a resposta usa `verificar_entrada`, aparece acima dela um cartão com gatilho, zona, entrada máxima, stop, alvo e G/R ao preço informado. O modal "Sobre a empresa" tem o atalho "Perguntar ao assistente".
 - **App:** aba "Assistente" (`mobile/src/app/(tabs)/assistente.tsx`) com o mesmo chat e o mesmo cartão de números; a folha "Sobre a empresa" abre a aba já com o código. Sem internet, mostra "O assistente precisa de conexão com a internet." (sem cache).
 - **Teclado:** no Android (edge-to-edge, padrão do Expo SDK 58) o sistema não empurra a tela quando o teclado abre. O app usa `react-native-keyboard-controller` (`KeyboardProvider` na raiz, com `statusBarTranslucent` e `navigationBarTranslucent`). No Assistente, o espaço aberto embaixo é **altura do teclado − altura da barra de abas** (`components/tab-bar.ts`), os dois vindos dos insets do sistema, sem medir posição de tela; assim o campo fica colado no topo do teclado. No login, o `KeyboardAvoidingView` da biblioteca usa `automaticOffset` (posição real na tela).
+
+### 6.8 Carteira (`/carteira`)
+
+Registro das suas compras e vendas e acompanhamento de cada ação pelas faixas do plano. Dado financeiro pessoal: fica só no Neon, por usuário (`portfolio_trades`, `portfolio_plans`), e toda consulta filtra pelo `user_id` da sessão.
+
+- **Posição** (`web/src/lib/portfolio.ts`, compartilhado com o app): preço médio ponderado das compras (a venda não muda o médio), lucro realizado nas vendas e ciclos (ao zerar, a próxima compra abre um preço médio novo). Lançamento errado é **anulado** (`revoked_at`) e fica no histórico; não dá para anular se uma venda posterior ficar maior que a posição.
+- **Plano** (stop, alvo 1, alvo 2, prazo, padrão 15 pregões = 3 semanas): criado na primeira compra do ciclo. Copia o plano do swing do dia se a ação estiver nele; senão usa a regra do screener sobre o preço da compra (stop = maior entre a mínima de 10 dias e preço − 2×ATR, mínimo 1,5% de distância; alvos 2R e 3R) com velas do Yahoo (`getDailyCandles`). Editável ("Definido por você") ou recalculável.
+- **Orientação**, por prioridade: Stop atingido: vender → Alvo 2 atingido: vender o restante → Alvo 1 atingido: realizar parcial (e subir o stop para o preço médio) → Momento de reforço (ação no swing de hoje com gatilho "Momento de entrada" e abaixo da entrada máxima) → Prazo vencido: reavaliar → Manter (com quanto falta para a próxima faixa e para o stop). Regras fixas, sem IA.
+- **Tela:** resumo (investido, valor agora, resultado em aberto e realizado), tabela de posições com barra do stop ao alvo 2, pregões e semanas na operação, orientação com balão explicativo e os botões Vender, Comprar mais e Editar plano; histórico com Anular; encerradas. Formulários em `components/portfolio-forms.tsx`, gravando por Server Actions (`app/carteira/actions.ts`) com `refresh()`.
 
 ### 6.5 Balões explicativos (`InfoTip`)
 
