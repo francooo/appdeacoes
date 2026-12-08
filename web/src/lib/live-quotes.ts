@@ -73,3 +73,32 @@ export async function getLiveQuotes(codes: string[]): Promise<Record<string, Liv
   });
   return out;
 }
+
+/**
+ * Velas diárias dos últimos 3 meses (Yahoo), para sugerir faixas pela volatilidade
+ * (ATR) de ações fora do swing. 1 hora de cache por ação. Falha vira lista vazia.
+ */
+export async function getDailyCandles(code: string): Promise<{ high: number; low: number; close: number }[]> {
+  "use cache";
+  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 });
+  try {
+    const res = await fetch(
+      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(code)}.SA?interval=1d&range=3mo`,
+      { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(5000) },
+    );
+    if (!res.ok) return [];
+    const body = (await res.json()) as { chart?: { result?: ChartResult[] } };
+    const q = body.chart?.result?.[0]?.indicators?.quote?.[0] as
+      | { high?: (number | null)[]; low?: (number | null)[]; close?: (number | null)[] }
+      | undefined;
+    const out: { high: number; low: number; close: number }[] = [];
+    (q?.close ?? []).forEach((c, i) => {
+      const h = q?.high?.[i];
+      const l = q?.low?.[i];
+      if (typeof c === "number" && typeof h === "number" && typeof l === "number") out.push({ high: h, low: l, close: c });
+    });
+    return out;
+  } catch {
+    return [];
+  }
+}

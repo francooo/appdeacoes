@@ -109,3 +109,34 @@ CREATE TABLE IF NOT EXISTS company_profiles (
     info        JSONB NOT NULL,
     summary     JSONB
 );
+
+-- Carteira (playbook) de cada usuário: lançamentos de compra e venda e o plano
+-- de faixas (stop, alvos, prazo) de cada ação em carteira. Dado pessoal: toda
+-- consulta filtra por user_id. Nada é apagado: lançamento errado ganha revoked_at.
+CREATE TABLE IF NOT EXISTS portfolio_trades (
+    id          BIGSERIAL PRIMARY KEY,
+    user_id     INTEGER NOT NULL REFERENCES users(id),
+    code        TEXT NOT NULL,
+    side        TEXT NOT NULL CHECK (side IN ('compra', 'venda')),
+    qty         INTEGER NOT NULL CHECK (qty > 0),
+    price       DOUBLE PRECISION NOT NULL CHECK (price > 0),
+    traded_at   DATE NOT NULL,
+    note        TEXT,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    revoked_at  TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS ix_portfolio_trades_user ON portfolio_trades (user_id, code, traded_at);
+
+CREATE TABLE IF NOT EXISTS portfolio_plans (
+    user_id          INTEGER NOT NULL REFERENCES users(id),
+    code             TEXT NOT NULL,
+    stop             DOUBLE PRECISION,
+    alvo1            DOUBLE PRECISION,
+    alvo2            DOUBLE PRECISION,
+    gatilho_reforco  DOUBLE PRECISION,
+    prazo_pregoes    INTEGER NOT NULL DEFAULT 15,
+    origem           TEXT NOT NULL CHECK (origem IN ('swing', 'volatilidade', 'manual')),
+    plano_de         DATE,
+    updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, code)
+);

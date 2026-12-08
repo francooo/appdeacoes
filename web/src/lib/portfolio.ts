@@ -1,0 +1,318 @@
+/**
+ * Carteira (playbook): posição, plano de faixas e orientação de cada ação.
+ * Regras fixas, sem IA. Código puro: a web e o app usam o mesmo arquivo via @shared.
+ */
+import { fmtPrice, type Tone } from "./format";
+
+export type TradeSide = "compra" | "venda";
+
+export type Trade = {
+  id: number;
+  code: string;
+  side: TradeSide;
+  qty: number;
+  price: number;
+  /** Dia do pregão da operação ("2026-12-08"). */
+  traded_at: string;
+  note: string | null;
+  revoked_at: string | null;
+};
+
+export type PlanOrigin = "swing" | "volatilidade" | "manual";
+
+export type PortfolioPlan = {
+  code: string;
+  stop: number | null;
+  alvo1: number | null;
+  alvo2: number | null;
+  /** Preço do gatilho de reforço (do swing), quando houver. */
+  gatilho_reforco: number | null;
+  prazo_pregoes: number;
+  origem: PlanOrigin;
+  plano_de: string | null;
+  updated_at?: string;
+};
+
+export const DEFAULT_PRAZO = 15;
+export const PLAN_ORIGIN_LABELS: Record<PlanOrigin, string> = {
+  swing: "Plano do swing",
+  volatilidade: "Sugerido pela volatilidade",
+  manual: "Definido por você",
+};
+
+const ok = (v: number | null | undefined): v is number => typeof v === "number" && Number.isFinite(v);
+const round2 = (v: number) => Math.round(v * 100) / 100;
+
+// ----------------------------------------------------------------------------- posição
+
+export type Position = {
+  code: string;
+  /** Quantidade em carteira agora. */
+  qty: number;
+  /** Preço médio das compras do ciclo atual (vendas não mudam o médio). */
+  avgPrice: number | null;
+  /** qty × preço médio. */
+  invested: number;
+  /** Lucro (ou prejuízo) já realizado nas vendas, em R$. */
+  realized: number;
+  /** Primeira compra do ciclo atual (para contar os dias na operação). */
+  openedAt: string | null;
+  /** Data da última operação. */
+  lastTradeAt: string | null;
+};
+
+/**
+ * Consolida os lançamentos válidos (sem revoked_at), em ordem de data.
+ * Quando a quantidade volta a zero o ciclo fecha: a próxima compra começa um
+ * preço médio novo. Lança erro se uma venda passar da quantidade em carteira.
+ */
+export function position(code: string, trades: Trade[]): Position {
+  const valid = trades
+    .filter((t) => !t.revoked_at && t.code === code)
+    .sort((a, b) => a.traded_at.localeCompare(b.traded_at) || a.id - b.id);
+  let qty = 0;
+  let avg = 0;
+  let realized = 0;
+  let openedAt: string | null = null;
+  for (const t of valid) {
+    if (t.side === "compra") {
+      if (qty === 0) openedAt = t.traded_at;
+      avg = (avg * qty + t.price * t.qty) / (qty + t.qty);
+      qty += t.qty;
+    } else {
+      if (t.qty > qty) throw new Error(`Venda de ${t.qty} ${code} em ${t.traded_at} maior que a posição (${qty}).`);
+      realized += (t.price - avg) * t.qty;
+      qty -= t.qty;
+      if (qty === 0) {
+        avg = 0;
+        openedAt = null;
+      }
+    }
+  }
+  return {
+    code,
+    qty,
+    avgPrice: qty > 0 ? avg : null,
+    invested: qty * avg,
+    realized: round2(realized),
+    openedAt,
+    lastTradeAt: valid.at(-1)?.traded_at ?? null,
+  };
+}
+
+/** Pregões (dias úteis, sem contar feriados) entre duas datas "AAAA-MM-DD", sem o primeiro dia. */
+export function tradingDaysBetween(from: string, to: string): number {
+  const d = new Date(`${from}T12:00:00Z`);
+  const end = new Date(`${to}T12:00:00Z`);
+  let n = 0;
+  while (d < end) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    const wd = d.getUTCDay();
+    if (wd !== 0 && wd !== 6) n++;
+  }
+  return n;
+}
+
+// ----------------------------------------------------------------------------- plano sugerido
+
+export type Candle = { high: number; low: number; close: number };
+
+/** ATR de 14 dias no mesmo cálculo do screener (média de Wilder, alpha 1/14). */
+export function atr14(candles: Candle[]): number | null {
+  if (candles.length < 15) return null;
+  let atr: number | null = null;
+  candles.forEach((c, i) => {
+    const prev = i > 0 ? candles[i - 1].close : null;
+    const tr = prev == null ? c.high - c.low : Math.max(c.high - c.low, Math.abs(c.high - prev), Math.abs(c.low - prev));
+    atr = atr == null ? tr : atr + (tr - atr) / 14;
+  });
+  return atr;
+}
+
+/**
+ * Faixas pela volatilidade, com a regra do screener (b3/swing_screener.py):
+ * stop = maior entre a mínima de 10 dias e preço − 2×ATR (mínimo de 1,5% de
+ * distância; senão preço − 1,5×ATR); alvos de 2R e 3R.
+ */
+export function volatilityPlan(code: string, price: number, candles: Candle[], today: string): PortfolioPlan | null {
+  const atr = atr14(candles);
+  if (atr == null || !(price > 0)) return null;
+  const low10 = Math.min(...candles.slice(-10).map((c) => c.low));
+  let stop = Math.max(low10, price - 2 * atr);
+  if ((price - stop) / price < 0.015) stop = price - 1.5 * atr;
+  const risk = price - stop;
+  if (!(risk > 0)) return null;
+  return {
+    code,
+    stop: round2(stop),
+    alvo1: round2(price + 2 * risk),
+    alvo2: round2(price + 3 * risk),
+    gatilho_reforco: null,
+    prazo_pregoes: DEFAULT_PRAZO,
+    origem: "volatilidade",
+    plano_de: today,
+  };
+}
+
+/** Plano copiado do swing do dia (stop, alvos e gatilho). */
+export function swingPlan(
+  code: string,
+  pick: { stop: number | null; target: number | null; target2: number | null; metrics?: unknown },
+  trigger: number | null,
+): PortfolioPlan | null {
+  if (!ok(pick.stop) || !ok(pick.target)) return null;
+  return {
+    code,
+    stop: round2(pick.stop),
+    alvo1: round2(pick.target),
+    alvo2: ok(pick.target2) ? round2(pick.target2) : null,
+    gatilho_reforco: ok(trigger) ? round2(trigger) : null,
+    prazo_pregoes: DEFAULT_PRAZO,
+    origem: "swing",
+    plano_de: (pick.metrics as { date?: string } | null)?.date ?? null,
+  };
+}
+
+// ----------------------------------------------------------------------------- orientação
+
+export type StatusKey = "stop" | "alvo2" | "alvo1" | "reforco" | "prazo" | "manter" | "sem_preco";
+
+export type PositionStatus = {
+  key: StatusKey;
+  label: string;
+  tone: Tone;
+  detail: string;
+  /** Próxima faixa acima do preço (alvo 1 ou alvo 2) e quanto falta. */
+  next: { label: string; price: number; distPct: number } | null;
+  /** Distância até o stop, em % (negativo = abaixo). */
+  stopDistPct: number | null;
+  /** Posição do preço entre o stop (0) e o alvo 2 (1), para a barra. */
+  progress: number | null;
+};
+
+/** Estados que geram aviso no celular quando a orientação muda para eles. */
+export const ALERT_KEYS: StatusKey[] = ["stop", "alvo1", "alvo2", "reforco"];
+
+const brl = (v: number) => `R$ ${fmtPrice(v)}`;
+const pct = (v: number) => `${v > 0 ? "+" : ""}${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+
+/**
+ * Orientação da posição ao preço de agora, na ordem de prioridade:
+ * stop → alvo 2 → alvo 1 → momento de reforço → prazo vencido → manter.
+ * `reinforce` = a ação está no swing de hoje com gatilho "Momento de entrada"
+ * e abaixo da entrada máxima (calculado com triggerState/maxEntry de swing.ts).
+ */
+export function positionStatus(
+  pos: Position,
+  plan: PortfolioPlan | null,
+  price: number | null | undefined,
+  opts: { today: string; reinforce?: boolean } ,
+): PositionStatus {
+  const base = { next: null, stopDistPct: null, progress: null } as const;
+  if (!ok(price) || pos.qty <= 0) {
+    return { ...base, key: "sem_preco", label: "Sem cotação", tone: "ne", detail: "Cotação indisponível agora: não dá para conferir as faixas." };
+  }
+  const stop = plan?.stop ?? null;
+  const a1 = plan?.alvo1 ?? null;
+  const a2 = plan?.alvo2 ?? null;
+  const stopDistPct = ok(stop) ? ((price - stop) / price) * 100 : null;
+  const nextLevel = ok(a1) && price < a1 ? { label: "Alvo 1", price: a1 } : ok(a2) && price < a2 ? { label: "Alvo 2", price: a2 } : null;
+  const next = nextLevel ? { ...nextLevel, distPct: ((nextLevel.price - price) / price) * 100 } : null;
+  const top = ok(a2) ? a2 : a1;
+  const progress = ok(stop) && ok(top) && top > stop ? Math.min(1, Math.max(0, (price - stop) / (top - stop))) : null;
+  const common = { next, stopDistPct, progress };
+  const avg = pos.avgPrice ?? price;
+  const result = ((price - avg) / avg) * 100;
+
+  if (ok(stop) && price <= stop) {
+    return {
+      ...common,
+      key: "stop",
+      label: "Stop atingido: vender",
+      tone: "dn",
+      detail: `O preço (${brl(price)}) chegou ao stop de ${brl(stop)}. O plano manda encerrar para limitar a perda (${pct(result)} sobre o preço médio).`,
+    };
+  }
+  if (ok(a2) && price >= a2) {
+    return {
+      ...common,
+      key: "alvo2",
+      label: "Alvo 2 atingido: vender o restante",
+      tone: "su",
+      detail: `O preço (${brl(price)}) passou do alvo 2 de ${brl(a2)}: o plano completo foi cumprido (${pct(result)} sobre o preço médio).`,
+    };
+  }
+  if (ok(a1) && price >= a1) {
+    return {
+      ...common,
+      key: "alvo1",
+      label: "Alvo 1 atingido: realizar parcial",
+      tone: "su",
+      detail: `O preço (${brl(price)}) passou do alvo 1 de ${brl(a1)}. Venda parte (ex.: metade) e suba o stop para o preço médio (${brl(avg)}) para não devolver o ganho.${ok(a2) ? ` Próxima faixa: alvo 2 em ${brl(a2)}.` : ""}`,
+    };
+  }
+  if (opts.reinforce) {
+    return {
+      ...common,
+      key: "reforco",
+      label: "Momento de reforço",
+      tone: "up",
+      detail: "A ação está no swing de hoje com o gatilho de entrada atingido e ainda abaixo da entrada máxima. Se quiser aumentar a posição, este é o ponto do plano; o gatilho é de fechamento, confirme perto das 17h.",
+    };
+  }
+  if (pos.openedAt && plan && tradingDaysBetween(pos.openedAt, opts.today) > plan.prazo_pregoes) {
+    return {
+      ...common,
+      key: "prazo",
+      label: "Prazo vencido: reavaliar",
+      tone: "ne",
+      detail: `A operação passou do prazo de ${plan.prazo_pregoes} pregões sem atingir stop nem alvo. No swing, isso costuma significar encerrar ou definir um plano novo.`,
+    };
+  }
+  const parts = [
+    next ? `faltam ${brl(next.price - price)} (${pct(next.distPct)}) para o ${next.label.toLowerCase()} em ${brl(next.price)}` : null,
+    ok(stop) ? `o stop está ${Math.abs(stopDistPct ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% abaixo, em ${brl(stop)}` : "sem stop definido",
+  ].filter(Boolean);
+  return { ...common, key: "manter", label: "Manter", tone: "ne", detail: `Dentro do plano: ${parts.join("; ")}.` };
+}
+
+// ----------------------------------------------------------------------------- resumo
+
+export type PositionView = Position & {
+  plan: PortfolioPlan | null;
+  price: number | null;
+  /** Momento da cotação (ISO). */
+  quoteTime: string | null;
+  marketValue: number | null;
+  /** Resultado em aberto, em R$ e %. */
+  openResult: number | null;
+  openResultPct: number | null;
+  /** Pregões e semanas desde a primeira compra do ciclo. */
+  tradingDays: number | null;
+  weeks: number | null;
+  status: PositionStatus;
+};
+
+export function viewPosition(
+  pos: Position,
+  plan: PortfolioPlan | null,
+  quote: { price: number; time: string } | null,
+  opts: { today: string; reinforce?: boolean },
+): PositionView {
+  const price = quote?.price ?? null;
+  const days = pos.openedAt ? tradingDaysBetween(pos.openedAt, opts.today) : null;
+  const marketValue = ok(price) ? price * pos.qty : null;
+  const openResult = marketValue != null ? marketValue - pos.invested : null;
+  return {
+    ...pos,
+    plan,
+    price,
+    quoteTime: quote?.time ?? null,
+    marketValue,
+    openResult,
+    openResultPct: openResult != null && pos.invested > 0 ? (openResult / pos.invested) * 100 : null,
+    tradingDays: days,
+    weeks: days != null ? Math.round((days / 5) * 10) / 10 : null,
+    status: positionStatus(pos, plan, price, opts),
+  };
+}
