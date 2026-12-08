@@ -52,7 +52,15 @@
           "faceIDPermission": "Use o Face ID para desbloquear o Análise de Ações sem digitar a senha."
         }
       ],
-      "expo-background-task"
+      "expo-background-task",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "# WorkManager (usado por expo-background-task) cria o banco Room e os workers por reflexão:\n# sem estas regras o R8 remove os construtores e o app fecha ao abrir (APK 107).\n-keep class * extends androidx.room.RoomDatabase { <init>(...); }\n-keep class androidx.work.** { *; }\n-keep class * extends androidx.work.ListenableWorker { <init>(...); }\n-keep class expo.modules.backgroundtask.** { *; }\n-keep class expo.modules.taskManager.** { *; }"
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
