@@ -18,7 +18,7 @@ export default function LoginScreen() {
   const market = useMarketToday();
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: p.background }} behavior="padding">
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: p.background }} behavior="padding" automaticOffset>
       <ScrollView
         contentContainerStyle={{ paddingTop: insets.top + 32, paddingBottom: insets.bottom + 32, paddingHorizontal: 20, gap: 28 }}
         keyboardShouldPersistTaps="handled"

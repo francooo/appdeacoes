@@ -2,6 +2,7 @@ import { Tabs } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Chat, Gem, Grid, Search, TrendUp } from "@/components/icons";
 import { AppHeader } from "@/components/layout";
+import { TAB_BAR_BASE } from "@/components/tab-bar";
 import { fonts, usePalette } from "@/theme";
 
 /** Abas das telas logadas: Painel, Swing, Terras (raras), Assistente e Buscar (equivale à navegação da web). */
@@ -19,7 +20,7 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: p.surface,
           borderTopColor: p.line,
-          height: 58 + insets.bottom,
+          height: TAB_BAR_BASE + insets.bottom,
           paddingTop: 6,
         },
       }}

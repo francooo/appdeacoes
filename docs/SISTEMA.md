@@ -724,7 +724,7 @@ Conversa para tirar dúvidas sobre as ações, principalmente "com este preço, 
 - **Configuração:** `GROQ_API_KEY` nas variáveis da Vercel.
 - **Web:** página `/assistente` (item "Assistente" no menu; `?codigo=XXXX3` já preenche a pergunta) com o componente `components/assistant-chat.tsx`: sugestões prontas, Enter envia, a conversa fica só na tela. Quando a resposta usa `verificar_entrada`, aparece acima dela um cartão com gatilho, zona, entrada máxima, stop, alvo e G/R ao preço informado. O modal "Sobre a empresa" tem o atalho "Perguntar ao assistente".
 - **App:** aba "Assistente" (`mobile/src/app/(tabs)/assistente.tsx`) com o mesmo chat e o mesmo cartão de números; a folha "Sobre a empresa" abre a aba já com o código. Sem internet, mostra "O assistente precisa de conexão com a internet." (sem cache).
-- **Teclado:** no Android (edge-to-edge, padrão do Expo SDK 58) o sistema não empurra mais a tela quando o teclado abre. O app usa `react-native-keyboard-controller` (`KeyboardProvider` na raiz e o `KeyboardAvoidingView` da biblioteca no Assistente e no login), que mede o teclado e sobe o campo de texto logo acima dele.
+- **Teclado:** no Android (edge-to-edge, padrão do Expo SDK 58) o sistema não empurra a tela quando o teclado abre. O app usa `react-native-keyboard-controller` (`KeyboardProvider` na raiz, com `statusBarTranslucent` e `navigationBarTranslucent`). No Assistente, o espaço aberto embaixo é **altura do teclado − altura da barra de abas** (`components/tab-bar.ts`), os dois vindos dos insets do sistema, sem medir posição de tela; assim o campo fica colado no topo do teclado. No login, o `KeyboardAvoidingView` da biblioteca usa `automaticOffset` (posição real na tela).
 
 ### 6.5 Balões explicativos (`InfoTip`)
 

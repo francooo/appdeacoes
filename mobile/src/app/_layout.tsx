@@ -51,7 +51,7 @@ export default function RootLayout() {
       persistOptions={{ persister, maxAge: CACHE_MAX_AGE, buster: CACHE_BUSTER }}
     >
       {/* Mede o teclado de verdade: no Android edge-to-edge o sistema não empurra mais a tela. */}
-      <KeyboardProvider>
+      <KeyboardProvider statusBarTranslucent navigationBarTranslucent>
         <SessionProvider>
           <RootStack />
         </SessionProvider>

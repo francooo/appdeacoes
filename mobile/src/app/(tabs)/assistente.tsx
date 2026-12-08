@@ -1,7 +1,9 @@
 import { useLocalSearchParams } from "expo-router";
 import { useRef, useState, type ComponentRef } from "react";
 import { Pressable, ScrollView, TextInput, View } from "react-native";
-import { KeyboardAvoidingView } from "react-native-keyboard-controller";
+import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
+import Reanimated, { useAnimatedStyle } from "react-native-reanimated";
+import { useTabBarHeight } from "@/components/tab-bar";
 import { T } from "@/components/text";
 import { Pill } from "@/components/ui";
 import { api, type ChatTurn } from "@/lib/api";
@@ -75,9 +77,16 @@ export default function AssistantScreen() {
     }
   }
 
-  // O campo de texto sobe junto com o teclado (Android e iOS); a área da conversa encolhe.
+  // Teclado: a tela fica entre o cabeçalho e a barra de abas, e o teclado sobe do
+  // fundo da tela cobrindo a barra de abas. Então o espaço a abrir embaixo é
+  // altura do teclado − altura da barra de abas. Os dois valores vêm do sistema
+  // (insets), sem medir posição de tela: o campo fica sempre colado no teclado.
+  const tabBar = useTabBarHeight();
+  const keyboard = useReanimatedKeyboardAnimation();
+  const avoidKeyboard = useAnimatedStyle(() => ({ paddingBottom: Math.max(0, -keyboard.height.value - tabBar) }));
+
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: pal.background }} behavior="padding">
+    <Reanimated.View style={[{ flex: 1, backgroundColor: pal.background }, avoidKeyboard]}>
       <ScrollView
         ref={scrollRef}
         onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
@@ -150,7 +159,7 @@ export default function AssistantScreen() {
       <T size={10} color="muted" style={{ textAlign: "center", paddingVertical: 4, backgroundColor: pal.surface }}>
         Conversa não é salva. Gerado por IA. Não é recomendação de investimento.
       </T>
-    </KeyboardAvoidingView>
+    </Reanimated.View>
   );
 }
 
