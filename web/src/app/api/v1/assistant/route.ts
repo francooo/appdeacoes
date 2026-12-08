@@ -45,7 +45,7 @@ export async function POST(req: Request) {
   if (!allow(String(user.userId))) return apiError(429, `Limite de ${LIMIT_PER_HOUR} perguntas por hora atingido. Tente mais tarde.`);
 
   try {
-    return apiJson(await askAssistant(messages));
+    return apiJson(await askAssistant(messages, { userId: user.userId }));
   } catch (e) {
     if (e instanceof AssistantError) return apiError(e.status, e.message);
     return apiError(500, "Erro no assistente. Tente de novo.");

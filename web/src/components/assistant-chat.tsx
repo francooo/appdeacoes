@@ -136,7 +136,7 @@ export function AssistantChat({ initialCode }: { initialCode?: string }) {
         </button>
       </form>
       <p className="px-4 pb-3 text-center text-[11px] text-muted">
-        Conversa não é salva. Respostas geradas por IA a partir dos dados do sistema. Não é recomendação de investimento.
+        Conversa não é salva. Perguntas sobre a sua carteira enviam posições e preço médio à IA (Groq) durante a resposta. Não é recomendação de investimento.
       </p>
     </section>
   );

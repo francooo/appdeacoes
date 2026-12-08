@@ -157,7 +157,7 @@ export default function AssistantScreen() {
         </Pressable>
       </View>
       <T size={10} color="muted" style={{ textAlign: "center", paddingVertical: 4, backgroundColor: pal.surface }}>
-        Conversa não é salva. Gerado por IA. Não é recomendação de investimento.
+        Conversa não é salva. Perguntas sobre a sua carteira enviam posições e preço médio à IA (Groq). Não é recomendação de investimento.
       </T>
     </Reanimated.View>
   );

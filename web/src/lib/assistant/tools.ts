@@ -2,6 +2,7 @@ import "server-only";
 import { keyNumbers, sectorLabel } from "@/lib/company";
 import { getAnalysesForCode, getCompanyProfile, getLatestSwing, type SwingPick } from "@/lib/db";
 import { getLiveQuotes } from "@/lib/live-quotes";
+import { getPortfolio } from "@/lib/portfolio-db";
 import { tradingStatus } from "@/lib/market";
 import {
   DEFAULT_HORIZON,
@@ -185,6 +186,34 @@ async function analiseDiaria(args: Record<string, unknown>) {
   };
 }
 
+/** Carteira do usuário logado (posição, preço médio, plano e orientação calculados pelo sistema). */
+async function minhaCarteira(args: Record<string, unknown>, ctx: ToolContext) {
+  const code = args.codigo ? cleanCode(args.codigo) : null;
+  const data = await getPortfolio(ctx.userId);
+  const open = data.open.filter((p) => !code || p.code === code);
+  if (code && open.length === 0) return { codigo: code, erro: "Você não tem essa ação em carteira." };
+  return {
+    posicoes: open.map((p) => ({
+      codigo: p.code,
+      quantidade: p.qty,
+      preco_medio: r2(p.avgPrice),
+      preco_agora: r2(p.price),
+      origem_do_preco: "Yahoo Finance, ~15 min de atraso",
+      resultado_aberto: r2(p.openResult),
+      resultado_aberto_pct: r2(p.openResultPct),
+      stop: r2(p.plan?.stop),
+      alvo_1: r2(p.plan?.alvo1),
+      alvo_2: r2(p.plan?.alvo2),
+      origem_do_plano: p.plan?.origem ?? null,
+      pregoes_na_operacao: p.tradingDays,
+      prazo_pregoes: p.plan?.prazo_pregoes ?? null,
+      orientacao: p.status.label,
+      explicacao: p.status.detail,
+    })),
+    resultado_realizado_total: r2(data.totals.realized),
+  };
+}
+
 // ----------------------------------------------------------------------------- catálogo
 
 const codigo = { type: "string", description: "Código da ação na B3, ex.: EMBJ3" } as const;
@@ -235,6 +264,15 @@ export const TOOL_DEFS = [
   {
     type: "function",
     function: {
+      name: "minha_carteira",
+      description:
+        "Carteira do usuário: posições, preço médio, resultado, stop/alvos e a orientação do plano (manter, realizar parcial, vender, reforço). Use quando ele perguntar sobre as ações que TEM (ex.: devo vender?, como está minha carteira?).",
+      parameters: { type: "object", properties: { codigo: { type: "string", description: "Opcional: só esta ação" } } },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "analise_diaria",
       description: "Última análise diária da ação (nota, recomendação, compra ideal, stop, alvo), quando ela faz parte da análise diária.",
       parameters: { type: "object", properties: { codigo }, required: ["codigo"] },
@@ -242,7 +280,10 @@ export const TOOL_DEFS = [
   },
 ] as const;
 
-const HANDLERS: Record<string, (args: Record<string, unknown>) => Promise<unknown>> = {
+export type ToolContext = { userId: number };
+
+const HANDLERS: Record<string, (args: Record<string, unknown>, ctx: ToolContext) => Promise<unknown>> = {
+  minha_carteira: minhaCarteira,
   verificar_entrada: verificarEntrada,
   plano_swing: planoSwing,
   cotacao_atual: cotacaoAtual,
@@ -250,7 +291,7 @@ const HANDLERS: Record<string, (args: Record<string, unknown>) => Promise<unknow
   analise_diaria: analiseDiaria,
 };
 
-export async function runTool(name: string, rawArgs: string) {
+export async function runTool(name: string, rawArgs: string, ctx: ToolContext) {
   const handler = HANDLERS[name];
   if (!handler) return { erro: `Ferramenta desconhecida: ${name}` };
   let args: Record<string, unknown>;
@@ -260,7 +301,7 @@ export async function runTool(name: string, rawArgs: string) {
     return { erro: "Argumentos inválidos." };
   }
   try {
-    return await handler(args);
+    return await handler(args, ctx);
   } catch {
     return { erro: "Falha ao consultar os dados. Tente de novo." };
   }

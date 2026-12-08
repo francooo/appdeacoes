@@ -1,5 +1,5 @@
 import "server-only";
-import { runTool, TOOL_DEFS } from "./tools";
+import { runTool, TOOL_DEFS, type ToolContext } from "./tools";
 
 /**
  * Laço do assistente: manda a conversa à Groq com as ferramentas, executa as
@@ -35,6 +35,8 @@ Regras:
   Deixe claro que o preço foi informado por ele. Sem preço informado, você pode usar "cotacao_atual" e dizer que ela tem ~15 min de atraso.
 - Se faltar o código da ação ou o preço necessário, pergunte antes de chamar ferramentas.
 - Se a ferramenta disser que não há plano de swing, explique isso e não invente gatilho, stop ou alvo.
+- Para perguntas sobre as ações que o usuário JÁ TEM (vender, realizar, como está a carteira), use "minha_carteira" e siga a
+  orientação calculada pelo sistema; explique com preço médio, resultado e faixas.
 - Formato: comece pela resposta direta (ex.: "Ainda não: falta R$ 0,40 para o gatilho."), depois 2 a 4 linhas com o porquê
   (gatilho, zona/entrada máxima, ganho/risco, stop e alvo). Seja curto. Use R$ e vírgula decimal.
 - O gatilho é de FECHAMENTO: durante o pregão o resultado é provisório; diga para confirmar perto das 17h.
@@ -79,7 +81,7 @@ async function complete(messages: GroqMessage[]) {
   throw new AssistantError(busy ? 429 : 502, busy ? "Assistente ocupado, tente em um minuto." : "O assistente não respondeu. Tente de novo.");
 }
 
-export async function askAssistant(history: ChatMessage[]): Promise<AssistantReply> {
+export async function askAssistant(history: ChatMessage[], ctx: ToolContext): Promise<AssistantReply> {
   const messages: GroqMessage[] = [
     { role: "system", content: systemPrompt() },
     ...history.slice(-MAX_HISTORY).map((m) => ({ role: m.role, content: m.content }) as GroqMessage),
@@ -95,7 +97,7 @@ export async function askAssistant(history: ChatMessage[]): Promise<AssistantRep
     }
     messages.push({ role: "assistant", content: msg.content ?? null, tool_calls: calls });
     for (const call of calls) {
-      const result = await runTool(call.function.name, call.function.arguments);
+      const result = await runTool(call.function.name, call.function.arguments, ctx);
       let args: Record<string, unknown> = {};
       try {
         args = JSON.parse(call.function.arguments || "{}");

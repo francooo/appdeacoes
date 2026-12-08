@@ -725,6 +725,7 @@ Conversa para tirar dúvidas sobre as ações, principalmente "com este preço, 
   - `cotacao_atual(codigo)`: Yahoo, com cerca de 15 minutos de atraso;
   - `perfil_empresa(codigo)`: `company_profiles`;
   - `analise_diaria(codigo)`: última análise diária da ação.
+  - `minha_carteira(codigo?)`: posições do usuário logado (quantidade, preço médio, resultado, faixas e a orientação calculada pela Carteira). **Dado pessoal:** essas informações vão para a Groq durante a resposta; a tela do assistente avisa isso.
 - **Laço** (`lib/assistant/agent.ts`): até 4 rodadas de ferramenta por pergunta e as últimas 12 mensagens de histórico. A resposta começa pela conclusão, explica em 2 a 4 linhas e termina com "Não é recomendação de investimento.".
 - **Proteções:** só usuário logado; 20 perguntas por hora por usuário (em memória); até 2.000 caracteres por mensagem; a IA não recebe nome, e-mail, banco nem chaves.
 - **Configuração:** `GROQ_API_KEY` nas variáveis da Vercel.
