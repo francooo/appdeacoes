@@ -471,6 +471,11 @@ Rotas JSON em `web/src/app/api/v1/`, publicadas junto com a web na Vercel. O `pr
 | `GET /api/v1/dashboard` | Token | Status, mercado, última análise de cada ação e minigráficos de 30 dias |
 | `GET /api/v1/stocks/[code]` | Token | Status, mercado, histórico de análises (até 30) e últimos 60 pregões. 404 "Ação não encontrada." |
 | `GET /api/v1/swing` | Token | Status, mercado, última varredura com as escolhas, minigráficos de 60 dias e `live` (cotação de agora por código) |
+| `GET /api/v1/portfolio` | Token ou cookie | Carteira do usuário logado: `open` (posições com cotação, plano, `status`, dias e semanas), `closed`, `trades` e `totals` |
+| `POST /api/v1/portfolio/trades` | Token ou cookie | Lança compra ou venda `{ code, side, qty, price, traded_at, note? }`. 400 para dados inválidos, data futura ou venda maior que a posição. A primeira compra do ciclo cria o plano sugerido |
+| `POST /api/v1/portfolio/trades/[id]/revoke` | Token ou cookie | Anula um lançamento (grava `revoked_at`; nada é apagado). 400 se uma venda posterior ficar maior que a posição |
+| `PUT /api/v1/portfolio/plans/[code]` | Token ou cookie | Edita `stop`, `alvo1`, `alvo2`, `prazo_pregoes`; o plano vira "manual" |
+| `POST /api/v1/portfolio/plans/[code]/refresh` | Token ou cookie | Recalcula o plano (swing do dia ou volatilidade) |
 | `POST /api/v1/assistant` | Token ou cookie | Assistente de IA. Corpo `{ messages: [{ role, content }] }` (só a conversa desta sessão; nada é salvo). Devolve `{ reply, tools }` com os resultados das ferramentas usadas. 400 conversa inválida ou mensagem acima de 2.000 caracteres; 429 limite de 20 perguntas por hora ou Groq ocupada; 503 sem `GROQ_API_KEY` |
 | `GET /api/v1/companies/[code]` | Token | `{ profile }` com `info` (dados do Yahoo) e `summary` (resumo da IA). 404 "Perfil ainda não gerado." |
 | `GET /api/v1/terras-raras` | Token | Base de terras raras: `elements` (com os vínculos de cada um), `companies`, `unspecified` (vínculos sem elemento detalhado), `notes` e `verificadoEm`. Ações da B3 trazem `quote` (preço de agora e nota da análise diária) |

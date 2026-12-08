@@ -20,3 +20,12 @@ export async function getApiUser(req: Request): Promise<SessionPayload | null> {
   const match = /^Bearer\s+(.+)$/i.exec(header);
   return verifySessionToken(match?.[1].trim());
 }
+
+/** Usuário da requisição: token Bearer (app) ou cookie de sessão (web, mesma origem). */
+export async function getRequestUser(req: Request): Promise<SessionPayload | null> {
+  const fromBearer = await getApiUser(req);
+  if (fromBearer) return fromBearer;
+  const { cookies } = await import("next/headers");
+  const { SESSION_COOKIE } = await import("./session");
+  return verifySessionToken((await cookies()).get(SESSION_COOKIE)?.value);
+}
