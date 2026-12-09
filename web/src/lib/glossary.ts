@@ -41,6 +41,16 @@ export const GLOSSARY = {
   ia: "Veredito da IA para o setup, dado com o fechamento do pregão anterior: não muda durante o dia. Confira a coluna Situação antes de comprar. Passe o mouse sobre cada veredito para ver o que fazer.",
   gatilho: "Condição objetiva que precisa acontecer antes de comprar. Sem o gatilho, não entre.",
   gestao: "Como conduzir a operação depois de entrar: onde subir o stop, quando realizar parcial etc.",
+  // Carteira
+  cartPrecoMedio: "Média das suas compras, ponderada pela quantidade. Vender não muda o preço médio; quando a posição zera, a próxima compra começa um médio novo.",
+  cartAgora: "Cotação do pregão com cerca de 15 minutos de atraso (Yahoo Finance). Atualiza a cada 5 minutos.",
+  cartResultado: "Valor da posição agora menos o que você pagou (quantidade × preço médio). Em aberto até vender; não inclui corretagem nem impostos.",
+  cartStop: "Preço em que o plano manda encerrar para limitar a perda. Vem do plano do swing ou da volatilidade (mínima de 10 dias ou 2× a oscilação média abaixo do preço). Vale colocar a ordem de stop na corretora.",
+  cartAlvo1: "Primeira faixa de lucro: ganho de 2× o risco (preço − stop). Ao chegar aqui, o plano manda vender parte e subir o stop para o preço médio.",
+  cartAlvo2: "Segunda faixa de lucro: ganho de 3× o risco. Ao chegar aqui, o plano está cumprido e manda vender o restante.",
+  cartFaixas: "A barra vai do stop (esquerda, vermelho) ao alvo 2 (direita, verde). A bolinha é o preço de agora: quanto mais à direita, mais perto dos alvos; quanto mais à esquerda, mais perto do stop. Passe o mouse na barra de cada ação para ver os valores.",
+  cartNaOperacao: "Pregões (dias úteis) e semanas desde a primeira compra, comparados com o prazo do plano (padrão de 15 pregões = 3 semanas).",
+  cartOrientacao: "O que o plano manda agora, nesta ordem de prioridade: stop atingido (vender) → alvo 2 (vender o restante) → alvo 1 (realizar parte) → momento de reforço (pode comprar mais) → prazo vencido (reavaliar) → manter.",
   // Terras raras
   reLeve: "Terras raras leves: do lantânio ao európio. Mais abundantes; incluem o neodímio e o praseodímio dos ímãs.",
   rePesada:

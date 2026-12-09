@@ -316,3 +316,67 @@ export function viewPosition(
     status: positionStatus(pos, plan, price, opts),
   };
 }
+
+// ----------------------------------------------------------------------------- explicações
+
+const money = (v: number) => `R$ ${fmtPrice(v)}`;
+const pct1 = (v: number) => `${Math.abs(v).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+
+/**
+ * Explica a barra de faixas com os números da própria posição: onde o preço está
+ * entre o stop e o alvo 2, quanto falta para a próxima faixa e o que o plano manda.
+ */
+export function rangeExplanation(v: Pick<PositionView, "price" | "plan" | "status">): string {
+  const { price, plan } = v;
+  if (!ok(price)) return "Sem cotação agora: não dá para mostrar onde o preço está entre as faixas.";
+  if (!plan || !ok(plan.stop) || !ok(plan.alvo1)) {
+    return "Esta posição não tem plano completo (stop e alvo 1). Use \"Editar plano\" ou \"Recalcular sugerido\" para criar as faixas.";
+  }
+  const { stop, alvo1, alvo2 } = plan;
+  const top = ok(alvo2) ? alvo2 : alvo1;
+  const how =
+    "A barra vai do stop (esquerda, vermelho) ao " +
+    (ok(alvo2) ? "alvo 2" : "alvo 1") +
+    " (direita, verde); a bolinha é o preço de agora (~15 min de atraso).";
+  const where = v.status.progress != null ? ` Ela está a ${Math.round(v.status.progress * 100)}% do caminho.` : "";
+
+  if (price <= stop) {
+    return `Agora: ${money(price)}, abaixo do stop de ${money(stop)} (${pct1(((stop - price) / price) * 100)} abaixo). O plano manda encerrar a posição para limitar a perda. ${how}`;
+  }
+  if (ok(alvo2) && price >= alvo2) {
+    return `Agora: ${money(price)}, acima do alvo 2 de ${money(alvo2)}: o plano inteiro foi cumprido e manda vender o restante. ${how}`;
+  }
+  const aboveStop = `Está ${money(price - stop)} (${pct1(((price - stop) / price) * 100)}) acima do stop de ${money(stop)}`;
+  if (price >= alvo1) {
+    const rest = ok(alvo2) ? ` Faltam ${money(alvo2 - price)} (${pct1(((alvo2 - price) / price) * 100)}) para o alvo 2 de ${money(alvo2)}.` : "";
+    return `Agora: ${money(price)}, já acima do alvo 1 de ${money(alvo1)}. ${aboveStop}.${rest} O plano manda realizar parte e subir o stop para o preço médio. ${how}${where}`;
+  }
+  const next = ` e faltam ${money(alvo1 - price)} (${pct1(((alvo1 - price) / price) * 100)}) para o alvo 1 de ${money(alvo1)}.`;
+  const then = ok(alvo2) && top !== alvo1 ? ` Depois vem o alvo 2, em ${money(alvo2)}.` : "";
+  return `Agora: ${money(price)}. ${aboveStop}${next}${then} ${how}${where} Perto da esquerda o risco de bater o stop é maior; ao passar o alvo 1, o plano manda realizar parte.`;
+}
+
+/** "1 de 15 pregões do prazo; vence por volta de 29/12" (dias úteis, sem feriados). */
+export function holdingExplanation(v: Pick<PositionView, "tradingDays" | "weeks" | "plan" | "openedAt">): string {
+  if (v.tradingDays == null || !v.openedAt) return "Sem data de entrada.";
+  const prazo = v.plan?.prazo_pregoes;
+  const base = `Desde a primeira compra (${v.openedAt.split("-").reverse().join("/")}): ${v.tradingDays} ${v.tradingDays === 1 ? "pregão" : "pregões"}, cerca de ${(v.weeks ?? 0).toLocaleString("pt-BR")} semanas.`;
+  if (!prazo) return base;
+  const d = new Date(`${v.openedAt}T12:00:00Z`);
+  let n = 0;
+  while (n < prazo) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    const wd = d.getUTCDay();
+    if (wd !== 0 && wd !== 6) n++;
+  }
+  const due = `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  const left = prazo - v.tradingDays;
+  return `${base} O prazo do plano é de ${prazo} pregões e vence por volta de ${due} (dias úteis, sem contar feriados)${left > 0 ? `: faltam ${left}` : ": já venceu"}. Se nem o stop nem o alvo vierem até lá, o plano manda reavaliar.`;
+}
+
+/** A conta do resultado: "1 × (17,23 − 17,55) = −R$ 0,32". */
+export function resultExplanation(v: Pick<PositionView, "qty" | "price" | "avgPrice" | "openResult">): string {
+  if (!ok(v.price) || !ok(v.avgPrice) || v.openResult == null) return "Sem cotação agora.";
+  const sign = v.openResult < 0 ? "−" : v.openResult > 0 ? "+" : "";
+  return `Quantidade × (preço de agora − preço médio): ${v.qty.toLocaleString("pt-BR")} × (${fmtPrice(v.price)} − ${fmtPrice(v.avgPrice)}) = ${sign}R$ ${fmtPrice(Math.abs(v.openResult))}. É resultado em aberto: só vira lucro ou prejuízo quando você vende. Não inclui corretagem nem impostos.`;
+}

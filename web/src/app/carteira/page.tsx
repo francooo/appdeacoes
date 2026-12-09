@@ -10,7 +10,8 @@ import { requireUser } from "@/lib/auth";
 import { getLatestAnalyses } from "@/lib/db";
 import { fmtIsoDay, fmtPct, fmtPrice, posNegClass } from "@/lib/format";
 import { tradingStatus } from "@/lib/market";
-import { PLAN_ORIGIN_LABELS, type PositionView } from "@/lib/portfolio";
+import { holdingExplanation, PLAN_ORIGIN_LABELS, rangeExplanation, resultExplanation, type PositionView } from "@/lib/portfolio";
+import { GLOSSARY as G } from "@/lib/glossary";
 import { getPortfolio } from "@/lib/portfolio-db";
 
 export const metadata: Metadata = { title: "Carteira · Análise de Ações" };
@@ -74,15 +75,15 @@ async function Portfolio() {
               <tr>
                 <th>Ação</th>
                 <th className="num">Qtd.</th>
-                <th className="num">Preço médio</th>
-                <th className="num">Agora</th>
-                <th className="num">Resultado</th>
-                <th className="num">Stop</th>
-                <th className="num">Alvo 1</th>
-                <th className="num">Alvo 2</th>
-                <th>Faixas</th>
-                <th className="num">Na operação</th>
-                <th>Orientação</th>
+                <th className="num"><InfoTip text={G.cartPrecoMedio}>Preço médio</InfoTip></th>
+                <th className="num"><InfoTip text={G.cartAgora}>Agora</InfoTip></th>
+                <th className="num"><InfoTip text={G.cartResultado}>Resultado</InfoTip></th>
+                <th className="num"><InfoTip text={G.cartStop}>Stop</InfoTip></th>
+                <th className="num"><InfoTip text={G.cartAlvo1}>Alvo 1</InfoTip></th>
+                <th className="num"><InfoTip text={G.cartAlvo2}>Alvo 2</InfoTip></th>
+                <th><InfoTip text={G.cartFaixas}>Faixas</InfoTip></th>
+                <th className="num"><InfoTip text={G.cartNaOperacao}>Na operação</InfoTip></th>
+                <th><InfoTip text={G.cartOrientacao}>Orientação</InfoTip></th>
                 <th />
               </tr>
             </thead>
@@ -177,25 +178,37 @@ function PositionRow({ p }: { p: PositionView }) {
       <td className="num">{fmtPrice(p.avgPrice)}</td>
       <td className="num">{fmtPrice(p.price)}</td>
       <td className={`num ${posNegClass(p.openResult)}`}>
-        {brlSigned(p.openResult)}
-        <p className="text-xs">{fmtPct(p.openResultPct)}</p>
+        <InfoTip text={resultExplanation(p)} className="info-tip--plain">
+          <span>
+            {brlSigned(p.openResult)}
+            <span className="block text-xs">{fmtPct(p.openResultPct)}</span>
+          </span>
+        </InfoTip>
       </td>
       <td className="num neg">{fmtPrice(p.plan?.stop)}</td>
       <td className="num pos">{fmtPrice(p.plan?.alvo1)}</td>
       <td className="num pos">{fmtPrice(p.plan?.alvo2)}</td>
       <td className="min-w-[150px]">
-        <LevelBar progress={s.progress} />
-        {s.next ? (
-          <p className="mt-1 text-[11px] text-muted">
-            {s.next.label}: falta {fmtPct(s.next.distPct, 1)}
-          </p>
-        ) : (
-          <p className="mt-1 text-[11px] text-muted">{p.plan ? "Alvos atingidos" : "Sem plano"}</p>
-        )}
+        <InfoTip text={rangeExplanation(p)} className="info-tip--plain block w-full">
+          <span className="block w-full py-1">
+            <LevelBar progress={s.progress} />
+            <span className="mt-1 block text-[11px] text-muted">
+              {s.next ? `${s.next.label}: falta ${fmtPct(s.next.distPct, 1)}` : p.plan ? "Alvos atingidos" : "Sem plano"}
+            </span>
+          </span>
+        </InfoTip>
       </td>
       <td className="num whitespace-nowrap">
-        {p.tradingDays != null ? `${p.tradingDays} preg.` : "—"}
-        {p.weeks != null && <p className="text-xs text-muted">{p.weeks.toLocaleString("pt-BR")} sem.{p.plan ? ` / ${p.plan.prazo_pregoes} preg.` : ""}</p>}
+        <InfoTip text={holdingExplanation(p)} className="info-tip--plain">
+          <span>
+            {p.tradingDays != null ? `${p.tradingDays} preg.` : "—"}
+            {p.weeks != null && (
+              <span className="block text-xs text-muted">
+                {p.weeks.toLocaleString("pt-BR")} sem.{p.plan ? ` / ${p.plan.prazo_pregoes} preg.` : ""}
+              </span>
+            )}
+          </span>
+        </InfoTip>
       </td>
       <td className="min-w-[200px]">
         <InfoTip text={s.detail} className="info-tip--plain">
@@ -215,14 +228,14 @@ function PositionRow({ p }: { p: PositionView }) {
 
 /** Barra do stop (esquerda, vermelho) ao alvo 2 (direita, verde) com o preço de agora. */
 function LevelBar({ progress }: { progress: number | null }) {
-  if (progress == null) return <div className="h-1.5 rounded-full bg-[var(--line)]" />;
+  if (progress == null) return <span className="block h-1.5 rounded-full bg-[var(--line)]" />;
   return (
-    <div className="relative h-1.5 rounded-full" style={{ background: "linear-gradient(90deg, var(--neg), var(--line) 40%, var(--pos))" }}>
+    <span className="relative block h-1.5 rounded-full" style={{ background: "linear-gradient(90deg, var(--neg), var(--line) 40%, var(--pos))" }}>
       <span
         className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[var(--surface)] bg-foreground"
         style={{ left: `${progress * 100}%` }}
         aria-label={`Posição entre o stop e o alvo 2: ${Math.round(progress * 100)}%`}
       />
-    </div>
+    </span>
   );
 }

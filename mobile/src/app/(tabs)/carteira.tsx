@@ -7,7 +7,18 @@ import { T } from "@/components/text";
 import { Card, Disclaimer, EmptyState, ErrorState, PageTitle, Pill } from "@/components/ui";
 import { api, type PlanInput, type Portfolio, type TradeInput } from "@/lib/api";
 import { usePortfolio, usePortfolioMutation } from "@/lib/queries";
-import { fmtIsoDay, fmtPct, fmtPrice, PLAN_ORIGIN_LABELS, posNegClass, type PositionView } from "@/lib/shared";
+import {
+  fmtIsoDay,
+  fmtPct,
+  fmtPrice,
+  GLOSSARY as G,
+  holdingExplanation,
+  PLAN_ORIGIN_LABELS,
+  posNegClass,
+  rangeExplanation,
+  resultExplanation,
+  type PositionView,
+} from "@/lib/shared";
 import { radius, usePalette } from "@/theme";
 
 const brl = (v: number | null | undefined) => {
@@ -148,16 +159,25 @@ function PositionCard({ p, onSell, onBuy, onPlan }: { p: PositionView; onSell: (
         </View>
         <View style={{ alignItems: "flex-end" }}>
           <T mono size={15} w={600}>{brl(p.price)}</T>
-          <T mono size={12} color={posNegClass(p.openResult) || undefined}>{`${brlSigned(p.openResult)} (${fmtPct(p.openResultPct)})`}</T>
+          <InfoTip text={resultExplanation(p)} plain>
+            <T mono size={12} color={posNegClass(p.openResult) || undefined}>{`${brlSigned(p.openResult)} (${fmtPct(p.openResultPct)})`}</T>
+          </InfoTip>
         </View>
       </View>
 
-      <InfoTip text={s.detail} plain>
-        <Pill tone={s.tone} size="md">{s.label}</Pill>
-      </InfoTip>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <InfoTip text={s.detail} plain>
+          <Pill tone={s.tone} size="md">{s.label}</Pill>
+        </InfoTip>
+        <InfoTip text={G.cartOrientacao} size={11}>Como funciona</InfoTip>
+      </View>
       <T size={12} color="muted" lh={1.5}>{s.detail}</T>
 
       <View style={{ gap: 6 }}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+          <InfoTip text={G.cartFaixas} size={11}>Faixas</InfoTip>
+          <InfoTip text={rangeExplanation(p)} size={11}>Onde o preço está</InfoTip>
+        </View>
         <View style={{ height: 6, borderRadius: 3, backgroundColor: pal.line, overflow: "visible" }}>
           {s.progress != null && (
             <View
@@ -177,17 +197,19 @@ function PositionCard({ p, onSell, onBuy, onPlan }: { p: PositionView; onSell: (
           )}
         </View>
         <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          <Level label="Stop" value={brl(p.plan?.stop)} color="neg" />
-          <Level label="Alvo 1" value={brl(p.plan?.alvo1)} color="pos" center />
-          <Level label="Alvo 2" value={brl(p.plan?.alvo2)} color="pos" right />
+          <Level label="Stop" hint={G.cartStop} value={brl(p.plan?.stop)} color="neg" />
+          <Level label="Alvo 1" hint={G.cartAlvo1} value={brl(p.plan?.alvo1)} color="pos" center />
+          <Level label="Alvo 2" hint={G.cartAlvo2} value={brl(p.plan?.alvo2)} color="pos" right />
         </View>
       </View>
 
+      <InfoTip text={holdingExplanation(p)} plain>
       <T size={12} color="muted">
         {p.tradingDays != null ? `${p.tradingDays} pregões (${(p.weeks ?? 0).toLocaleString("pt-BR")} semanas)` : "—"}
         {p.plan ? ` de ${p.plan.prazo_pregoes} no plano` : ""}
         {s.next ? ` · ${s.next.label}: falta ${fmtPct(s.next.distPct, 1)}` : ""}
       </T>
+      </InfoTip>
 
       <View style={{ flexDirection: "row", gap: 18, flexWrap: "wrap" }}>
         <Link label="Vender" onPress={onSell} />
@@ -198,10 +220,10 @@ function PositionCard({ p, onSell, onBuy, onPlan }: { p: PositionView; onSell: (
   );
 }
 
-function Level({ label, value, color, center, right }: { label: string; value: string; color: string; center?: boolean; right?: boolean }) {
+function Level({ label, hint, value, color, center, right }: { label: string; hint: string; value: string; color: string; center?: boolean; right?: boolean }) {
   return (
     <View style={{ alignItems: right ? "flex-end" : center ? "center" : "flex-start" }}>
-      <T size={10} color="muted">{label}</T>
+      <InfoTip text={hint} size={10}>{label}</InfoTip>
       <T mono size={12} color={color}>{value}</T>
     </View>
   );
