@@ -61,7 +61,11 @@ export function AssistantChat({
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
-  useEffect(() => endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }), [msgs, busy]);
+  // Chaves obrigatórias: no Chrome atual scrollIntoView devolve uma Promise, e o React
+  // trataria esse retorno como função de limpeza (derrubava a página no envio seguinte).
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [msgs, busy]);
 
   const code = initialCode ?? context?.codigo;
   const suggestions = (SUGGESTIONS[context?.tela ?? ""] ?? (() => [
@@ -173,7 +177,8 @@ export function AssistantChat({
 function CheckCard({ c }: { c: EntryCheck }) {
   const tg = c.gatilho;
   const z = c.zona;
-  const rr = c.ganho_risco_a_este_preco;
+  const rr = typeof c.ganho_risco_a_este_preco === "number" ? c.ganho_risco_a_este_preco : null;
+  const closeDate = typeof c.plano.plano_do_fechamento_de === "string" ? c.plano.plano_do_fechamento_de : null;
   return (
     <div className="rounded-[14px] border border-line bg-surface p-3.5 text-[13px]">
       <div className="flex flex-wrap items-center gap-2">
@@ -195,8 +200,8 @@ function CheckCard({ c }: { c: EntryCheck }) {
           cls={rr == null ? "" : rr >= c.ganho_risco_minimo ? "pos" : "neg"}
         />
       </div>
-      {c.plano.plano_do_fechamento_de && (
-        <p className="mt-2 text-[11px] text-muted">Plano calculado com o fechamento de {c.plano.plano_do_fechamento_de.split("-").reverse().slice(0, 2).join("/")}.</p>
+      {closeDate && (
+        <p className="mt-2 text-[11px] text-muted">Plano calculado com o fechamento de {closeDate.split("-").reverse().slice(0, 2).join("/")}.</p>
       )}
     </div>
   );
