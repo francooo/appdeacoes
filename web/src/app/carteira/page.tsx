@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { Header } from "@/components/header";
 import { InfoTip } from "@/components/info-tip";
@@ -159,7 +158,7 @@ async function Portfolio() {
           Não substituem a ordem de stop na corretora. Não é recomendação de investimento.
         </Disclaimer>
         <p className="text-center text-xs text-muted">
-          Quer conversar sobre uma posição? Use o <Link href="/assistente" className="underline">Assistente</Link>.
+          Quer conversar sobre uma posição? Use o botão <span className="font-semibold">Assistente</span> no canto inferior direito.
         </p>
       </main>
     </>

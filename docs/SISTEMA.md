@@ -394,7 +394,7 @@ erDiagram
 | `/acao/[code]` | Sim | Detalhe da ação (código inexistente → 404) |
 | `/swing` | Sim | Swing Trade |
 | `/terras-raras` | Sim | Terras raras × empresas (seção 6.6) |
-| `/assistente` | Sim | Assistente de IA (seção 6.7) |
+| `/assistente` | Sim | Redireciona para `/` (o assistente abre pelo botão flutuante) |
 | `/carteira` | Sim | Carteira / playbook (seção 6.8) |
 
 As páginas protegidas usam **prerender parcial**: o esqueleto é estático e os dados chegam por streaming dentro de `<Suspense>`, com `PageSkeleton` enquanto carregam (modo `cacheComponents` do Next.js 16).
@@ -735,7 +735,7 @@ Conversa para tirar dúvidas sobre as ações, principalmente "com este preço, 
 - **Laço** (`lib/assistant/agent.ts`): até 5 rodadas de ferramenta por pergunta e as últimas 12 mensagens de histórico. A resposta começa pela conclusão, explica em 2 a 4 linhas e termina com "Não é recomendação de investimento.".
 - **Proteções:** só usuário logado; 20 perguntas por hora por usuário (em memória); até 2.000 caracteres por mensagem; a IA não recebe nome, e-mail, banco nem chaves.
 - **Configuração:** `GROQ_API_KEY` nas variáveis da Vercel.
-- **Web:** página `/assistente` (item "Assistente" no menu; `?codigo=XXXX3` já preenche a pergunta) com o componente `components/assistant-chat.tsx`: sugestões prontas, Enter envia, a conversa fica só na tela. Quando a resposta usa `verificar_entrada`, aparece acima dela um cartão com gatilho, zona, entrada máxima, stop, alvo e G/R ao preço informado. O modal "Sobre a empresa" tem o atalho "Perguntar ao assistente".
+- **Web:** botão flutuante "Assistente" no canto inferior direito de todas as páginas logadas (`components/assistant-launcher.tsx`, montado no layout raiz, some em `/login`). Abre um painel lateral com o `AssistantChat`; a conversa continua ao trocar de página. O contexto da tela vem da URL (`/`, `/swing`, `/carteira`, `/terras-raras`, `/acao/[code]`) e muda as sugestões. Fecha com Esc, "Fechar" ou clique fora. Qualquer componente abre o painel com `openAssistant(codigo)`; o modal "Sobre a empresa" usa isso. `/assistente` redireciona para o painel.
 - **App:** aba "Assistente" (`mobile/src/app/(tabs)/assistente.tsx`) com o mesmo chat e o mesmo cartão de números; a folha "Sobre a empresa" abre a aba já com o código. Sem internet, mostra "O assistente precisa de conexão com a internet." (sem cache).
 - **Teclado:** no Android (edge-to-edge, padrão do Expo SDK 58) o sistema não empurra a tela quando o teclado abre. O app usa `react-native-keyboard-controller` (`KeyboardProvider` na raiz, com `statusBarTranslucent` e `navigationBarTranslucent`). No Assistente, o espaço aberto embaixo é **altura do teclado − altura da barra de abas** (`components/tab-bar.ts`), os dois vindos dos insets do sistema, sem medir posição de tela; assim o campo fica colado no topo do teclado. No login, o `KeyboardAvoidingView` da biblioteca usa `automaticOffset` (posição real na tela).
 

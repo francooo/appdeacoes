@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
 import { loadCompanyProfile } from "@/app/swing/actions";
+import { openAssistant } from "@/components/assistant-launcher";
 import { InfoTip } from "@/components/info-tip";
 import { Pill, ScoreChip } from "@/components/ui";
 import { companyFacts, keyNumbers, sectorLabel } from "@/lib/company";
@@ -234,9 +235,16 @@ function Body({
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-xs text-muted">
         <span>Fonte: Yahoo Finance. Resumo e tese gerados por IA. Não é recomendação de investimento.</span>
         <span className="flex gap-4">
-          <Link href={`/assistente?codigo=${code}`} className="font-semibold text-foreground underline">
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              openAssistant(code);
+            }}
+            className="font-semibold text-foreground underline"
+          >
             Perguntar ao assistente
-          </Link>
+          </button>
           {hasAnalysis && (
             <Link href={`/acao/${code}`} className="font-semibold text-foreground underline">
               Ver análise completa

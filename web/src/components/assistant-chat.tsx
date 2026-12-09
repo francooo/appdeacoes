@@ -23,13 +23,39 @@ const ZONE_TONE: Record<string, Tone> = { zona: "su", esticada: "ne", alvo: "ne"
 
 const brl = (v: number | null | undefined) => (v == null ? "—" : `R$ ${fmtPrice(v)}`);
 
+/** Tela em que o usuário está (vai junto com a pergunta). */
+export type ScreenContext = { tela: string; codigo?: string };
+
+const SUGGESTIONS: Record<string, (code?: string) => string[]> = {
+  carteira: (c) => ["Como está minha carteira?", c ? `O que significa a faixa da ${c}?` : "O que significa a coluna Faixas?", "Alguma ação minha chegou no alvo ou no stop?"],
+  swing: () => ["Quais ações estão no momento de entrada?", "Quais a IA manda operar hoje?", "O que é G/R?"],
+  "terras-raras": () => ["Quais empresas da B3 têm ligação com terras raras?", "Para que serve o disprósio?", "Quem produz terras raras no Brasil?"],
+  acao: (c) => [`${c ?? "Essa ação"} está a R$ . Já posso entrar?`, `O que faz a empresa ${c ?? ""}?`.trim(), `Qual a entrada máxima de ${c ?? "essa ação"}?`],
+  painel: () => ["Como está o Ibovespa hoje?", "Quais ações do painel têm a maior nota?", "O que significa a nota?"],
+};
+
 /**
- * Chat do assistente. A conversa fica só nesta tela (nada é salvo); cada envio
- * manda o histórico para POST /api/v1/assistant.
+ * Chat do assistente. A conversa fica só na memória da página (nada é salvo); cada
+ * envio manda o histórico e a tela atual para POST /api/v1/assistant.
  */
-export function AssistantChat({ initialCode }: { initialCode?: string }) {
+export function AssistantChat({
+  initialCode,
+  context,
+  compact = false,
+}: {
+  initialCode?: string;
+  context?: ScreenContext;
+  /** Dentro do painel flutuante: sem cartão externo e ocupando a altura toda. */
+  compact?: boolean;
+}) {
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState(initialCode ? `${initialCode} está a R$ ` : "");
+  const [seenCode, setSeenCode] = useState(initialCode);
+  // Aberto de novo com outra ação (ex.: modal da empresa): começa a pergunta com ela.
+  if (initialCode !== seenCode) {
+    setSeenCode(initialCode);
+    if (initialCode) setText(`${initialCode} está a R$ `);
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -37,11 +63,12 @@ export function AssistantChat({ initialCode }: { initialCode?: string }) {
 
   useEffect(() => endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }), [msgs, busy]);
 
-  const suggestions = [
-    `${initialCode ?? "EMBJ3"} está a R$ 111,20. Já posso entrar?`,
-    `Qual a entrada máxima de ${initialCode ?? "SLCE3"}?`,
-    `O que faz a empresa ${initialCode ?? "VIVT3"}?`,
-  ];
+  const code = initialCode ?? context?.codigo;
+  const suggestions = (SUGGESTIONS[context?.tela ?? ""] ?? (() => [
+    `${code ?? "EMBJ3"} está a R$ 111,20. Já posso entrar?`,
+    `Qual a entrada máxima de ${code ?? "SLCE3"}?`,
+    "Como está minha carteira?",
+  ]))(code);
 
   async function send(content: string) {
     const clean = content.trim();
@@ -55,7 +82,7 @@ export function AssistantChat({ initialCode }: { initialCode?: string }) {
       const res = await fetch("/api/v1/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: next.map(({ role, content: c }) => ({ role, content: c })) }),
+        body: JSON.stringify({ messages: next.map(({ role, content: c }) => ({ role, content: c })), contexto: context }),
       });
       const body = (await res.json().catch(() => null)) as { reply?: string; tools?: { name: string; result: unknown }[]; error?: string } | null;
       if (!res.ok || !body?.reply) throw new Error(body?.error ?? "O assistente não respondeu. Tente de novo.");
@@ -78,13 +105,14 @@ export function AssistantChat({ initialCode }: { initialCode?: string }) {
   };
 
   return (
-    <section className="card flex min-h-[60vh] flex-col overflow-hidden">
+    <section className={compact ? "flex min-h-0 flex-1 flex-col overflow-hidden" : "card flex min-h-[60vh] flex-col overflow-hidden"}>
       <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
         {msgs.length === 0 && (
           <div className="flex flex-col gap-3 text-[13px] text-muted">
             <p>
-              Informe o preço que você está vendo na corretora e pergunte se já dá para entrar. O assistente confere o
-              gatilho, a zona de entrada e o ganho/risco com o plano do swing. As contas são do sistema; a IA só explica.
+              Pergunte sobre qualquer parte do sistema: swing, carteira, painel, terras raras, empresas ou o significado de
+              uma coluna. Para saber se pode entrar, informe o preço que está vendo na corretora. As contas são do sistema;
+              a IA só explica.
             </p>
             <div className="flex flex-wrap gap-2">
               {suggestions.map((s) => (

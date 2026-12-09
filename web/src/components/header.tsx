@@ -10,7 +10,6 @@ const NAV = [
   { href: "/swing", label: "Swing Trade" },
   { href: "/carteira", label: "Carteira" },
   { href: "/terras-raras", label: "Terras Raras" },
-  { href: "/assistente", label: "Assistente" },
 ] as const;
 
 /** Iniciais para o avatar: "Maria Souza" → MS; "usuario@exemplo.com" → US. */
