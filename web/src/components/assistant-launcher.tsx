@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AssistantChat, type ScreenContext } from "@/components/assistant-chat";
+import { ErrorBoundary } from "@/components/error-boundary";
 
 /** Abre o assistente de qualquer lugar: window.dispatchEvent(new CustomEvent(OPEN_ASSISTANT, { detail: { codigo } })). */
 export const OPEN_ASSISTANT = "abrir-assistente";
@@ -28,6 +29,8 @@ export function AssistantLauncher() {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState<string | undefined>(undefined);
+  // Trocar a chave remonta o chat do zero (usado pelo "Recomeçar conversa").
+  const [chatKey, setChatKey] = useState(0);
 
   useEffect(() => {
     const onOpen = (e: Event) => {
@@ -92,7 +95,22 @@ export function AssistantLauncher() {
               Fechar
             </button>
           </div>
-          <AssistantChat compact initialCode={code} context={context} />
+          {/* Um erro no chat fica só no painel: a página continua de pé. */}
+          <ErrorBoundary
+            key={chatKey}
+            where="assistente"
+            fallback={() => (
+              <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+                <p className="text-sm font-semibold">O assistente teve um problema.</p>
+                <p className="text-xs text-muted">A página continua funcionando. O erro foi registrado para correção.</p>
+                <button type="button" className="btn-primary px-4 py-2" onClick={() => setChatKey((k) => k + 1)}>
+                  Recomeçar conversa
+                </button>
+              </div>
+            )}
+          >
+            <AssistantChat compact initialCode={code} context={context} />
+          </ErrorBoundary>
         </aside>
       </div>
     </>
