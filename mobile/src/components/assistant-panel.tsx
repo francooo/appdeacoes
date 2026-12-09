@@ -183,7 +183,8 @@ export function AssistantPanel({ initialCode, context, onClose }: { initialCode?
 
 function CheckCard({ c }: { c: EntryCheck }) {
   const pal = usePalette();
-  const rr = c.ganho_risco_a_este_preco;
+  const rr = typeof c.ganho_risco_a_este_preco === "number" ? c.ganho_risco_a_este_preco : null;
+  const closeDate = typeof c.plano.plano_do_fechamento_de === "string" ? c.plano.plano_do_fechamento_de : null;
   const cells: [string, string, string?][] = [
     ["Gatilho", brl(c.plano.gatilho_preco)],
     ["Entrada até", brl(c.plano.entrada_maxima)],
@@ -209,8 +210,8 @@ function CheckCard({ c }: { c: EntryCheck }) {
           </View>
         ))}
       </View>
-      {c.plano.plano_do_fechamento_de ? (
-        <T size={11} color="muted">{`Plano com o fechamento de ${c.plano.plano_do_fechamento_de.split("-").reverse().slice(0, 2).join("/")}.`}</T>
+      {closeDate ? (
+        <T size={11} color="muted">{`Plano com o fechamento de ${closeDate.split("-").reverse().slice(0, 2).join("/")}.`}</T>
       ) : null}
     </View>
   );

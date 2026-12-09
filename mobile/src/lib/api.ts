@@ -92,6 +92,24 @@ export async function fetchPortfolioWithToken(token: string): Promise<Portfolio>
   return (await res.json()) as Portfolio;
 }
 
+/**
+ * Manda um erro de tela para o log do servidor (POST /api/v1/client-error).
+ * Só mensagem, pilha e onde aconteceu; nunca conversa ou carteira. Falha em silêncio.
+ */
+export function reportClientError(error: unknown, where: string) {
+  try {
+    if (!BASE || !currentToken) return;
+    const e = error instanceof Error ? error : new Error(String(error));
+    void fetch(`${BASE}/api/v1/client-error`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${currentToken}` },
+      body: JSON.stringify({ message: e.message.slice(0, 500), stack: (e.stack ?? "").slice(0, 2000), where, platform: "app" }),
+    }).catch(() => {});
+  } catch {
+    /* nada */
+  }
+}
+
 export const api = {
   login: (email: string, password: string) =>
     request<{ token: string; user: User }>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }, false),

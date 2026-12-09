@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { BackHandler, Keyboard, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AssistantPanel } from "@/components/assistant-panel";
+import { ErrorBoundary, ErrorNotice } from "@/components/error-boundary";
 import { Chat } from "@/components/icons";
 import { useTabBarHeight } from "@/components/tab-bar";
 import { T } from "@/components/text";
@@ -37,6 +38,8 @@ export function AssistantFab() {
   const { visible, code, open, close } = useAssistant();
   const context = useScreenContext();
   const [mounted, setMounted] = useState(false);
+  // Trocar a chave remonta o chat do zero (usado pelo "Recomeçar conversa").
+  const [chatKey, setChatKey] = useState(0);
   if (visible && !mounted) setMounted(true);
 
   useEffect(() => {
@@ -82,14 +85,28 @@ export function AssistantFab() {
       )}
       {mounted && (
         <View style={[StyleSheet.absoluteFill, { display: visible ? "flex" : "none" }]} pointerEvents={visible ? "auto" : "none"}>
-          <AssistantPanel
-            initialCode={code}
-            context={context}
-            onClose={() => {
-              Keyboard.dismiss();
-              close();
-            }}
-          />
+          {/* Um erro no chat fica só no painel: o app continua aberto. */}
+          <ErrorBoundary
+            key={chatKey}
+            where="assistente"
+            fallback={() => (
+              <ErrorNotice
+                title="O assistente teve um problema."
+                text="O app continua funcionando. O erro foi registrado para correção."
+                action="Recomeçar conversa"
+                onPress={() => setChatKey((k) => k + 1)}
+              />
+            )}
+          >
+            <AssistantPanel
+              initialCode={code}
+              context={context}
+              onClose={() => {
+                Keyboard.dismiss();
+                close();
+              }}
+            />
+          </ErrorBoundary>
         </View>
       )}
     </>

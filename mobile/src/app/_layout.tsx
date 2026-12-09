@@ -11,7 +11,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { useFonts } from "expo-font";
 import * as Notifications from "expo-notifications";
-import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from "expo-router";
+import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider, type ErrorBoundaryProps } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
@@ -26,8 +26,28 @@ import { KeyboardProvider } from "react-native-keyboard-controller";
 import "@/lib/portfolio-alerts";
 import { AssistantFab } from "@/components/assistant-fab";
 import { AssistantProvider } from "@/lib/assistant-context";
+import { ErrorNotice } from "@/components/error-boundary";
+import { reportClientError } from "@/lib/api";
 
 SplashScreen.preventAutoHideAsync();
+
+/**
+ * Último recurso (Expo Router): um erro de exibição em qualquer tela mostra este aviso
+ * em vez de fechar o app, e é registrado no servidor.
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => {
+    reportClientError(error, "app");
+  }, [error]);
+  return (
+    <ErrorNotice
+      title="Algo deu errado"
+      text="O erro foi registrado para correção. Toque para tentar de novo."
+      action="Tentar de novo"
+      onPress={() => void retry()}
+    />
+  );
+}
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({

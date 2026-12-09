@@ -1027,6 +1027,20 @@ Fontes **Geist** (texto) e **Geist Mono** (números e códigos), via `next/font/
 | Envio de formulário | Botão desabilitado com opacidade 60% e texto "Entrando…" |
 | Erro de login | Caixa vermelha translúcida com ícone e `role="alert"` |
 | Ação ou rota inexistente | 404 padrão do Next.js |
+| Erro de exibição no assistente | Só o painel mostra "O assistente teve um problema" e o botão **Recomeçar conversa**. A página continua de pé (web e app) |
+| Erro de exibição numa página | `app/error.tsx`: "Algo deu errado nesta tela", com **Tentar de novo** e **Voltar ao painel** |
+| Erro no layout raiz | `app/global-error.tsx`: tela própria em pt-BR. No app, o `ErrorBoundary` exportado por `app/_layout.tsx` mostra "Algo deu errado" em vez de fechar |
+
+**Tratamento de erros**
+
+- **Registro:** todo erro pego por esses pontos vai para `POST /api/v1/client-error`.
+  - O endpoint grava uma linha `[client-error]` no log da Vercel, com usuário (id), tela, plataforma, mensagem e pilha.
+  - Não guarda no banco e nunca leva conversa nem carteira.
+  - Exige sessão; limite de 10 por hora por usuário.
+- **Consulta:** `vercel logs --project appdeacoes --query "client-error"`.
+- **Regra de lint** (web e app): proibido `useEffect(() => expressão)`. O valor devolvido vira a "limpeza" do efeito.
+  - Esse foi o erro de dez/2026: `scrollIntoView` devolve uma Promise no Chrome atual, e o React tentava executá-la como função.
+  - Resultado: a página caía ao receber a resposta do assistente.
 
 ### 7.9 Acessibilidade
 
