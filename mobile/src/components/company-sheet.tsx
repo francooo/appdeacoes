@@ -6,6 +6,7 @@ import { InfoTip } from "@/components/market";
 import { T } from "@/components/text";
 import { Pill, ScoreChip, Tag } from "@/components/ui";
 import { ApiError } from "@/lib/api";
+import { useAssistant } from "@/lib/assistant-context";
 import { useCompany, useDashboard, useRareEarths } from "@/lib/queries";
 import {
   companyFacts,
@@ -46,6 +47,7 @@ function Sheet({ p, quote, day, marketOpen, onClose }: { p: SwingPick; onClose: 
   const pal = usePalette();
   const insets = useSafeAreaInsets();
   const q = useCompany(p.code, true);
+  const assistant = useAssistant();
   const dashboard = useDashboard();
   const rare = useRareEarths();
   const profile = q.data?.profile ?? null;
@@ -196,7 +198,7 @@ function Sheet({ p, quote, day, marketOpen, onClose }: { p: SwingPick; onClose: 
             <Pressable
               onPress={() => {
                 onClose();
-                router.navigate({ pathname: "/assistente", params: { codigo: p.code } });
+                assistant.open(p.code);
               }}
               accessibilityRole="link"
             >

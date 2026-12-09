@@ -70,6 +70,8 @@ export type Swing = {
 };
 
 export type ChatTurn = { role: "user" | "assistant"; content: string };
+/** Tela em que o usuário está (enviada junto com a pergunta ao assistente). */
+export type ScreenContext = { tela: string; codigo?: string };
 export type AssistantReply = { reply: string; tools: { name: string; args: Record<string, unknown>; result: unknown }[] };
 
 export type Portfolio = {
@@ -99,8 +101,8 @@ export const api = {
   stock: (code: string) => request<StockDetail>(`/stocks/${encodeURIComponent(code)}`),
   swing: () => request<Swing>("/swing"),
   company: (code: string) => request<{ profile: CompanyProfile }>(`/companies/${encodeURIComponent(code)}`),
-  assistant: (messages: ChatTurn[]) =>
-    request<AssistantReply>("/assistant", { method: "POST", body: JSON.stringify({ messages }) }),
+  assistant: (messages: ChatTurn[], contexto?: ScreenContext) =>
+    request<AssistantReply>("/assistant", { method: "POST", body: JSON.stringify({ messages, contexto }) }),
   portfolio: () => request<Portfolio>("/portfolio"),
   addTrade: (t: TradeInput) => request<{ ok: true }>("/portfolio/trades", { method: "POST", body: JSON.stringify(t) }),
   revokeTrade: (id: number) => request<{ ok: true }>(`/portfolio/trades/${id}/revoke`, { method: "POST" }),

@@ -24,6 +24,8 @@ import { usePalette } from "@/theme";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 // Define a tarefa de segundo plano da carteira no carregamento do app.
 import "@/lib/portfolio-alerts";
+import { AssistantFab } from "@/components/assistant-fab";
+import { AssistantProvider } from "@/lib/assistant-context";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -55,7 +57,9 @@ export default function RootLayout() {
       {/* Mede o teclado de verdade: no Android edge-to-edge o sistema não empurra mais a tela. */}
       <KeyboardProvider statusBarTranslucent navigationBarTranslucent>
         <SessionProvider>
-          <RootStack />
+          <AssistantProvider>
+            <RootStack />
+          </AssistantProvider>
         </SessionProvider>
       </KeyboardProvider>
     </PersistQueryClientProvider>
@@ -97,6 +101,8 @@ function RootStack() {
           </Stack.Protected>
         </Stack>
       )}
+      {/* Botão flutuante do assistente em todas as telas logadas (some no login e no bloqueio). */}
+      {!!token && !locked && <AssistantFab />}
     </ThemeProvider>
   );
 }

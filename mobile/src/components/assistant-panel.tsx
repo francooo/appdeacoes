@@ -1,12 +1,11 @@
-import { useLocalSearchParams } from "expo-router";
 import { useRef, useState, type ComponentRef } from "react";
 import { Pressable, ScrollView, TextInput, View } from "react-native";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import Reanimated, { useAnimatedStyle } from "react-native-reanimated";
-import { useTabBarHeight } from "@/components/tab-bar";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { T } from "@/components/text";
 import { Pill } from "@/components/ui";
-import { api, type ChatTurn } from "@/lib/api";
+import { api, type ChatTurn, type ScreenContext } from "@/lib/api";
 import { useIsOnline } from "@/lib/offline";
 import { fmtPrice, type Tone } from "@/lib/shared";
 import { radius, usePalette } from "@/theme";
@@ -28,14 +27,25 @@ const TRIGGER_TONE: Record<string, Tone> = { momento: "su", abaixo: "ne", estica
 const ZONE_TONE: Record<string, Tone> = { zona: "su", esticada: "ne", alvo: "ne", stop: "dn" };
 const brl = (v: number | null | undefined) => (v == null ? "—" : `R$ ${fmtPrice(v)}`);
 
+const SCREEN_LABEL: Record<string, string> = { painel: "Painel", swing: "Swing", carteira: "Carteira", "terras-raras": "Terras Raras", acao: "Ação", buscar: "Buscar" };
+
+const SUGGESTIONS: Record<string, (code?: string) => string[]> = {
+  carteira: (c) => ["Como está minha carteira?", c ? `O que significa a faixa da ${c}?` : "O que significa a barra de faixas?", "Alguma ação minha chegou no alvo ou no stop?"],
+  swing: () => ["Quais ações estão no momento de entrada?", "Quais a IA manda operar hoje?", "O que é G/R?"],
+  "terras-raras": () => ["Quais empresas da B3 têm ligação com terras raras?", "Para que serve o disprósio?"],
+  acao: (c) => [`${c ?? "Essa ação"} está a R$ . Já posso entrar?`, `O que faz a empresa ${c ?? ""}?`.trim()],
+  painel: () => ["Como está o Ibovespa hoje?", "Quais ações do painel têm a maior nota?"],
+};
+
 /**
- * Assistente de IA: a conversa fica só nesta tela (nada é salvo). As contas são
- * feitas no servidor com o mesmo código do Swing; a IA só explica.
+ * Painel do assistente (aberto pelo botão flutuante). A conversa fica só na
+ * memória do app (nada é salvo). As contas são feitas no servidor; a IA só explica.
  */
-export default function AssistantScreen() {
+export function AssistantPanel({ initialCode, context, onClose }: { initialCode?: string; context?: ScreenContext; onClose: () => void }) {
   const pal = usePalette();
   const online = useIsOnline();
-  const { codigo } = useLocalSearchParams<{ codigo?: string }>();
+  const insets = useSafeAreaInsets();
+  const codigo = initialCode;
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,10 +60,8 @@ export default function AssistantScreen() {
     if (codigo) setText(`${codigo} está a R$ `);
   }
 
-  const suggestions = [
-    `${codigo ?? "EMBJ3"} está a R$ 111,20. Já posso entrar?`,
-    `Qual a entrada máxima de ${codigo ?? "SLCE3"}?`,
-  ];
+  const code = codigo ?? context?.codigo;
+  const suggestions = (SUGGESTIONS[context?.tela ?? ""] ?? (() => [`${code ?? "EMBJ3"} está a R$ 111,20. Já posso entrar?`, "Como está minha carteira?"]))(code);
 
   async function send(content: string) {
     const clean = content.trim();
@@ -64,7 +72,7 @@ export default function AssistantScreen() {
     setError(null);
     setBusy(true);
     try {
-      const r = await api.assistant(next.map(({ role, content: c }) => ({ role, content: c })));
+      const r = await api.assistant(next.map(({ role, content: c }) => ({ role, content: c })), context);
       const checks = r.tools.filter((t) => t.name === "verificar_entrada").map((t) => t.result as EntryCheck);
       const check = [...checks].reverse().find((c) => c && typeof c.preco_informado === "number" && c.plano) ?? null;
       setMsgs([...next, { role: "assistant", content: r.reply, check }]);
@@ -77,16 +85,26 @@ export default function AssistantScreen() {
     }
   }
 
-  // Teclado: a tela fica entre o cabeçalho e a barra de abas, e o teclado sobe do
-  // fundo da tela cobrindo a barra de abas. Então o espaço a abrir embaixo é
-  // altura do teclado − altura da barra de abas. Os dois valores vêm do sistema
-  // (insets), sem medir posição de tela: o campo fica sempre colado no teclado.
-  const tabBar = useTabBarHeight();
+  // Teclado: o painel cobre a tela inteira (até a borda de baixo), então o espaço a
+  // abrir embaixo é a própria altura do teclado (vinda dos insets do sistema); sem
+  // teclado, respeita a área segura de baixo.
   const keyboard = useReanimatedKeyboardAnimation();
-  const avoidKeyboard = useAnimatedStyle(() => ({ paddingBottom: Math.max(0, -keyboard.height.value - tabBar) }));
+  const bottomInset = insets.bottom;
+  const avoidKeyboard = useAnimatedStyle(() => ({ paddingBottom: Math.max(bottomInset, -keyboard.height.value) }));
 
   return (
-    <Reanimated.View style={[{ flex: 1, backgroundColor: pal.background }, avoidKeyboard]}>
+    <Reanimated.View style={[{ flex: 1, backgroundColor: pal.background, paddingTop: insets.top }, avoidKeyboard]}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: pal.line }}>
+        <View style={{ flex: 1 }}>
+          <T size={17} w={600}>Assistente</T>
+          <T size={12} color="muted">
+            {context ? `Você está em: ${SCREEN_LABEL[context.tela] ?? context.tela}${context.codigo ? ` · ${context.codigo}` : ""}` : "Pergunte sobre qualquer parte do app"}
+          </T>
+        </View>
+        <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Fechar o assistente">
+          <T size={14} w={600}>Fechar</T>
+        </Pressable>
+      </View>
       <ScrollView
         ref={scrollRef}
         onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
@@ -95,12 +113,12 @@ export default function AssistantScreen() {
         contentContainerStyle={{ padding: 16, gap: 12, flexGrow: 1 }}
         keyboardShouldPersistTaps="handled"
       >
-        <T size={22} w={600}>Assistente</T>
         {msgs.length === 0 && (
           <View style={{ gap: 10 }}>
             <T size={13} color="muted" lh={1.5}>
-              Informe o preço que você está vendo na corretora e pergunte se já dá para entrar. O assistente confere o
-              gatilho, a zona de entrada e o ganho/risco com o plano do swing. As contas são do sistema; a IA só explica.
+              Pergunte sobre qualquer parte do app: swing, carteira, painel, terras raras, empresas ou o significado de uma
+              coluna. Para saber se pode entrar, informe o preço que está vendo na corretora. As contas são do sistema; a IA
+              só explica.
             </T>
             {suggestions.map((s) => (
               <Pressable
