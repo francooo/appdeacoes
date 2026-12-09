@@ -725,8 +725,14 @@ Conversa para tirar dúvidas sobre as ações, principalmente "com este preço, 
   - `cotacao_atual(codigo)`: Yahoo, com cerca de 15 minutos de atraso;
   - `perfil_empresa(codigo)`: `company_profiles`;
   - `analise_diaria(codigo)`: última análise diária da ação.
+  - `mercado_hoje()`: Ibovespa, dólar, Brent e status do pregão;
+  - `ranking_swing(filtro?, limite?)`: ranking do swing com `swingRows` (filtros todos, operar, momento), com preço de agora, entrada máxima, gatilho e situação;
+  - `painel_acoes()`: nota, recomendação e tendência da análise diária;
+  - `terras_raras(elemento?, codigo?)`: base de terras raras por elemento, por empresa ou geral;
+  - `explicar_termo(termo)`: busca no `GLOSSARY` (com apelidos como G/R e PM);
   - `minha_carteira(codigo?)`: posições do usuário logado (quantidade, preço médio, resultado, faixas e a orientação calculada pela Carteira). **Dado pessoal:** essas informações vão para a Groq durante a resposta; a tela do assistente avisa isso.
-- **Laço** (`lib/assistant/agent.ts`): até 4 rodadas de ferramenta por pergunta e as últimas 12 mensagens de histórico. A resposta começa pela conclusão, explica em 2 a 4 linhas e termina com "Não é recomendação de investimento.".
+- **Contexto da tela:** a rota aceita `contexto: { tela, codigo? }` (telas: painel, swing, carteira, terras-raras, acao, buscar; código no formato B3; qualquer outra coisa é ignorada). O texto de instruções diz onde o usuário está, para que perguntas como "essa ação" ou "essa faixa" se resolvam sem repetir o código.
+- **Laço** (`lib/assistant/agent.ts`): até 5 rodadas de ferramenta por pergunta e as últimas 12 mensagens de histórico. A resposta começa pela conclusão, explica em 2 a 4 linhas e termina com "Não é recomendação de investimento.".
 - **Proteções:** só usuário logado; 20 perguntas por hora por usuário (em memória); até 2.000 caracteres por mensagem; a IA não recebe nome, e-mail, banco nem chaves.
 - **Configuração:** `GROQ_API_KEY` nas variáveis da Vercel.
 - **Web:** página `/assistente` (item "Assistente" no menu; `?codigo=XXXX3` já preenche a pergunta) com o componente `components/assistant-chat.tsx`: sugestões prontas, Enter envia, a conversa fica só na tela. Quando a resposta usa `verificar_entrada`, aparece acima dela um cartão com gatilho, zona, entrada máxima, stop, alvo e G/R ao preço informado. O modal "Sobre a empresa" tem o atalho "Perguntar ao assistente".

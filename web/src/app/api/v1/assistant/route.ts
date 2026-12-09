@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { apiError, apiJson, getApiUser } from "@/lib/api-auth";
-import { askAssistant, AssistantError, type ChatMessage } from "@/lib/assistant/agent";
+import { askAssistant, AssistantError, parseScreenContext, type ChatMessage } from "@/lib/assistant/agent";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
 
 /**
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
     (await getApiUser(req)) ?? (await verifySessionToken((await cookies()).get(SESSION_COOKIE)?.value));
   if (!user) return apiError(401, "Sessão expirada. Entre novamente.");
 
-  const body = (await req.json().catch(() => null)) as { messages?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { messages?: unknown; contexto?: unknown } | null;
   const raw = Array.isArray(body?.messages) ? body.messages : null;
   if (!raw || raw.length === 0 || raw.length > MAX_MESSAGES) return apiError(400, "Conversa inválida.");
   const messages: ChatMessage[] = [];
@@ -45,7 +45,7 @@ export async function POST(req: Request) {
   if (!allow(String(user.userId))) return apiError(429, `Limite de ${LIMIT_PER_HOUR} perguntas por hora atingido. Tente mais tarde.`);
 
   try {
-    return apiJson(await askAssistant(messages, { userId: user.userId }));
+    return apiJson(await askAssistant(messages, { userId: user.userId }, parseScreenContext(body?.contexto)));
   } catch (e) {
     if (e instanceof AssistantError) return apiError(e.status, e.message);
     return apiError(500, "Erro no assistente. Tente de novo.");

@@ -1,10 +1,13 @@
 import "server-only";
 import { keyNumbers, sectorLabel } from "@/lib/company";
-import { getAnalysesForCode, getCompanyProfile, getLatestSwing, type SwingPick } from "@/lib/db";
+import { getAnalysesForCode, getCompanyProfile, getLatestAnalyses, getLatestSwing, getMarket, type SwingPick } from "@/lib/db";
+import { GLOSSARY } from "@/lib/glossary";
+import { getRareEarths } from "@/lib/terras-raras/load";
 import { getLiveQuotes } from "@/lib/live-quotes";
 import { getPortfolio } from "@/lib/portfolio-db";
 import { tradingStatus } from "@/lib/market";
 import {
+  DEFAULT_FILTERS,
   DEFAULT_HORIZON,
   entryState,
   hasPlan,
@@ -13,6 +16,7 @@ import {
   MIN_ENTRY_RR,
   parseTrigger,
   rewardRisk,
+  swingRows,
   triggerState,
   type LiveQuote,
 } from "@/lib/swing";
@@ -214,6 +218,115 @@ async function minhaCarteira(args: Record<string, unknown>, ctx: ToolContext) {
   };
 }
 
+async function mercadoHoje() {
+  const [market, status] = [await getMarket(5), tradingStatus()];
+  return {
+    pregao: status.open ? "aberto" : `encerrado${status.reopens ? ` (reabre ${status.reopens})` : ""}`,
+    indicadores: market.map((m) => ({ nome: m.label, fechamento: r2(m.close), variacao_pct: r2(m.changePct), data: m.date })),
+    origem: "fechamentos diários do Yahoo Finance",
+  };
+}
+
+async function rankingSwing(args: Record<string, unknown>) {
+  const swing = await getLatestSwing();
+  if (!swing) return { erro: "Nenhuma varredura do swing ainda." };
+  // Sem cotação (Yahoo fora do ar), o ranking segue com o plano da varredura.
+  const live = await getLiveQuotes(swing.picks.map((p) => p.code)).catch(() => ({}) as Awaited<ReturnType<typeof getLiveQuotes>>);
+  const status = tradingStatus();
+  const day = swing.picks[0] ? planDay(swing.picks[0]) : null;
+  const filtro = String(args.filtro ?? "todos");
+  const filters = { ...DEFAULT_FILTERS, ia: filtro === "operar" ? "operar" : "todas", momento: filtro === "momento" } as typeof DEFAULT_FILTERS;
+  const limite = Math.min(Math.max(Number(args.limite) || 10, 1), 30);
+  const rows = swingRows(swing.picks, live, filters, day, status.open).slice(0, limite);
+  return {
+    plano_do_fechamento_de: day,
+    filtro,
+    total: rows.length,
+    acoes: rows.map(({ p, quote, situation, trigger }) => ({
+      codigo: p.code,
+      nome: p.name,
+      posicao: p.rank,
+      nota: p.score,
+      setup: p.setup,
+      veredito_ia: p.ai?.veredito ?? null,
+      agora: r2(quote?.price),
+      entrada_maxima: r2(maxEntry(p.stop, p.target)),
+      stop: r2(p.stop),
+      alvo_1: r2(p.target),
+      gatilho: trigger?.label ?? null,
+      situacao: situation?.label ?? null,
+    })),
+    origem_do_preco: "Yahoo Finance, ~15 min de atraso",
+  };
+}
+
+async function painelAcoes() {
+  const analyses = await getLatestAnalyses();
+  return {
+    acoes: analyses.map((a) => ({
+      codigo: a.code,
+      nome: a.name,
+      nota: a.sentiment_score,
+      recomendacao: a.operation_advice,
+      tendencia: a.trend_prediction,
+      data: a.created_at,
+    })),
+    observacao: "Análise diária por IA das ações acompanhadas no painel (não é o ranking do swing).",
+  };
+}
+
+async function terrasRaras(args: Record<string, unknown>) {
+  const data = await getRareEarths();
+  const el = args.elemento ? String(args.elemento).trim().toLowerCase() : null;
+  const code = args.codigo ? cleanCode(args.codigo) : null;
+  const link = (l: (typeof data.companies)[number]["links"][number]) => ({
+    empresa: l.company.nome,
+    ticker: l.company.ticker,
+    bolsa: l.company.bolsa,
+    na_b3: l.company.naB3,
+    tipo: l.tipo,
+    elementos: l.elementos,
+    detalhe: l.detalhe,
+    fonte: l.fonte.url,
+    data_fonte: l.fonte.data,
+    a_conferir: !l.conferido,
+  });
+  if (code) {
+    const c = data.companies.find((x) => x.ticker === code || x.id === code.toLowerCase());
+    return c ? { empresa: c.nome, resumo: c.resumo, projeto: c.projeto, vinculos: c.links.map(link) } : { codigo: code, erro: "Sem vínculo com terras raras na base." };
+  }
+  if (el) {
+    const e = data.elements.find((x) => x.symbol.toLowerCase() === el || x.name.toLowerCase() === el);
+    if (!e) return { erro: `Elemento não encontrado: ${args.elemento}.` };
+    return { elemento: `${e.symbol} · ${e.name}`, para_que_serve: e.summary, usos: e.uses, por_que_importa: e.why, empresas: e.links.map(link) };
+  }
+  return {
+    base_verificada_em: data.verificadoEm,
+    empresas: data.companies.map((c) => ({ nome: c.nome, ticker: c.ticker, bolsa: c.bolsa, na_b3: c.naB3, elementos: c.elementos, tipos: [...new Set(c.links.map((l) => l.tipo))] })),
+    notas: data.notes,
+  };
+}
+
+const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+async function explicarTermo(args: Record<string, unknown>) {
+  const ALIASES: Record<string, string> = { "g/r": "ganho risco", gr: "ganho risco", rr: "ganho risco", "risco/retorno": "ganho risco", pm: "preco medio" };
+  const raw = norm(String(args.termo ?? "")).trim();
+  const q = (ALIASES[raw] ?? raw).replace(/[^a-z0-9/ ]/g, " ").trim();
+  if (!q) return { erro: "Informe o termo." };
+  const words = q.split(/\s+/).filter((w) => w.length >= 2);
+  const scored = Object.entries(GLOSSARY as Record<string, string>)
+    .map(([k, text]) => {
+      const hay = `${norm(k)} ${norm(text)}`;
+      const score = (norm(k).includes(q.replace(/\s+/g, "")) ? 5 : 0) + words.filter((w) => hay.includes(w)).length;
+      return { k, text, score };
+    })
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3);
+  return scored.length ? { termo: args.termo, explicacoes: scored.map((x) => x.text) } : { termo: args.termo, erro: "Termo não encontrado no glossário do sistema." };
+}
+
 // ----------------------------------------------------------------------------- catálogo
 
 const codigo = { type: "string", description: "Código da ação na B3, ex.: EMBJ3" } as const;
@@ -273,6 +386,59 @@ export const TOOL_DEFS = [
   {
     type: "function",
     function: {
+      name: "mercado_hoje",
+      description: "Ibovespa, dólar e Brent (fechamento e variação) e se o pregão está aberto.",
+      parameters: { type: "object", properties: {} },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "ranking_swing",
+      description:
+        "Ranking do swing trade (top 30) com nota, setup, veredito, preço de agora, entrada máxima, stop, alvo, gatilho e situação. Use para 'quais estão no momento de entrada?', 'quais a IA manda operar?', 'melhores do swing'.",
+      parameters: {
+        type: "object",
+        properties: {
+          filtro: { type: "string", enum: ["todos", "operar", "momento"], description: "momento = gatilho de entrada atingido agora" },
+          limite: { type: "integer", description: "Quantas ações (padrão 10, máximo 30)" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "painel_acoes",
+      description: "Ações do painel (análise diária por IA): nota, recomendação e tendência de cada uma.",
+      parameters: { type: "object", properties: {} },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "terras_raras",
+      description: "Base de terras raras: empresas (B3 e exterior) ligadas a cada elemento, tipo de vínculo, fontes e para que serve cada elemento.",
+      parameters: {
+        type: "object",
+        properties: {
+          elemento: { type: "string", description: "Símbolo ou nome, ex.: Dy, neodímio" },
+          codigo: { type: "string", description: "Ticker da empresa, ex.: WEGE3" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "explicar_termo",
+      description: "Definição de um termo do sistema (G/R, gatilho, entrada máxima, faixas, stop, ATR, RSI, preço médio...).",
+      parameters: { type: "object", properties: { termo: { type: "string" } }, required: ["termo"] },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "analise_diaria",
       description: "Última análise diária da ação (nota, recomendação, compra ideal, stop, alvo), quando ela faz parte da análise diária.",
       parameters: { type: "object", properties: { codigo }, required: ["codigo"] },
@@ -284,6 +450,11 @@ export type ToolContext = { userId: number };
 
 const HANDLERS: Record<string, (args: Record<string, unknown>, ctx: ToolContext) => Promise<unknown>> = {
   minha_carteira: minhaCarteira,
+  mercado_hoje: mercadoHoje,
+  ranking_swing: rankingSwing,
+  painel_acoes: painelAcoes,
+  terras_raras: terrasRaras,
+  explicar_termo: explicarTermo,
   verificar_entrada: verificarEntrada,
   plano_swing: planoSwing,
   cotacao_atual: cotacaoAtual,

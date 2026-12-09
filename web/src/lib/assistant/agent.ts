@@ -1,6 +1,28 @@
 import "server-only";
 import { runTool, TOOL_DEFS, type ToolContext } from "./tools";
 
+/** Tela em que o usuário está, enviada pelo botão flutuante (web e app). */
+export type ScreenContext = { tela: string; codigo?: string };
+
+const SCREENS: Record<string, string> = {
+  painel: "Painel do dia (análise diária das ações acompanhadas)",
+  swing: "Swing Trade (ranking das 30 ações, gatilhos e plano)",
+  carteira: "Carteira (as posições dele, faixas e orientação)",
+  "terras-raras": "Terras Raras (elementos e empresas ligadas)",
+  acao: "Detalhe de uma ação",
+  buscar: "Busca de ações",
+};
+
+/** Aceita só telas conhecidas e código no formato B3; o resto é ignorado. */
+export function parseScreenContext(raw: unknown): ScreenContext | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as { tela?: unknown; codigo?: unknown };
+  const tela = typeof r.tela === "string" && r.tela in SCREENS ? r.tela : null;
+  if (!tela) return null;
+  const codigo = typeof r.codigo === "string" && /^[A-Z0-9]{4,7}$/.test(r.codigo.toUpperCase()) ? r.codigo.toUpperCase() : undefined;
+  return { tela, codigo };
+}
+
 /**
  * Laço do assistente: manda a conversa à Groq com as ferramentas, executa as
  * ferramentas pedidas e devolve a resposta final mais os resultados usados
@@ -21,13 +43,14 @@ export class AssistantError extends Error {
 }
 
 const MODELS = (process.env.GROQ_MODELS ?? "openai/gpt-oss-120b,openai/gpt-oss-20b").split(",").map((m) => m.trim()).filter(Boolean);
-const MAX_ROUNDS = 4;
+const MAX_ROUNDS = 5;
 const MAX_HISTORY = 12;
 
-function systemPrompt() {
+function systemPrompt(screen: ScreenContext | null) {
   const now = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" });
   return `Você é o assistente do app "Análise de Ações" (B3). Agora são ${now} em Brasília.
-Ajuda o usuário a entender o plano de swing trade e os números das ações. Responda em português do Brasil.
+Ajuda o usuário a entender tudo o que o app mostra: painel, swing trade, carteira, terras raras, empresas e termos. Responda em português do Brasil.
+${screen ? `O usuário está agora na tela: ${SCREENS[screen.tela]}${screen.codigo ? `, ação ${screen.codigo}` : ""}. Se a pergunta for vaga ("essa ação", "essa faixa", "aqui"), entenda que é sobre esta tela${screen.codigo ? ` e a ação ${screen.codigo}` : ""}.` : ""}
 
 Regras:
 - NUNCA calcule nem invente números. Use somente valores devolvidos pelas ferramentas.
@@ -35,6 +58,8 @@ Regras:
   Deixe claro que o preço foi informado por ele. Sem preço informado, você pode usar "cotacao_atual" e dizer que ela tem ~15 min de atraso.
 - Se faltar o código da ação ou o preço necessário, pergunte antes de chamar ferramentas.
 - Se a ferramenta disser que não há plano de swing, explique isso e não invente gatilho, stop ou alvo.
+- Escolha a ferramenta pela pergunta: mercado → "mercado_hoje"; ranking/quais operar/momento de entrada → "ranking_swing";
+  painel/análise diária → "painel_acoes"; terras raras → "terras_raras"; significado de termo ou coluna → "explicar_termo".
 - Para perguntas sobre as ações que o usuário JÁ TEM (vender, realizar, como está a carteira), use "minha_carteira" e siga a
   orientação calculada pelo sistema; explique com preço médio, resultado e faixas.
 - Formato: comece pela resposta direta (ex.: "Ainda não: falta R$ 0,40 para o gatilho."), depois 2 a 4 linhas com o porquê
@@ -81,9 +106,9 @@ async function complete(messages: GroqMessage[]) {
   throw new AssistantError(busy ? 429 : 502, busy ? "Assistente ocupado, tente em um minuto." : "O assistente não respondeu. Tente de novo.");
 }
 
-export async function askAssistant(history: ChatMessage[], ctx: ToolContext): Promise<AssistantReply> {
+export async function askAssistant(history: ChatMessage[], ctx: ToolContext, screen: ScreenContext | null = null): Promise<AssistantReply> {
   const messages: GroqMessage[] = [
-    { role: "system", content: systemPrompt() },
+    { role: "system", content: systemPrompt(screen) },
     ...history.slice(-MAX_HISTORY).map((m) => ({ role: m.role, content: m.content }) as GroqMessage),
   ];
   const tools: ToolUse[] = [];

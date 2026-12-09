@@ -41,6 +41,8 @@ export const GLOSSARY = {
   ia: "Veredito da IA para o setup, dado com o fechamento do pregão anterior: não muda durante o dia. Confira a coluna Situação antes de comprar. Passe o mouse sobre cada veredito para ver o que fazer.",
   gatilho: "Condição objetiva que precisa acontecer antes de comprar. Sem o gatilho, não entre.",
   gestao: "Como conduzir a operação depois de entrar: onde subir o stop, quando realizar parcial etc.",
+  ganhoRisco:
+    "G/R (ganho/risco): quanto você pode ganhar até o alvo dividido por quanto pode perder até o stop, comprando ao preço considerado. Ex.: 2× = ganho possível de 2 reais para cada 1 real de risco. O sistema considera boa entrada a partir de 1,5×; abaixo de 1×, arrisca mais do que pode ganhar.",
   // Carteira
   cartPrecoMedio: "Média das suas compras, ponderada pela quantidade. Vender não muda o preço médio; quando a posição zera, a próxima compra começa um médio novo.",
   cartAgora: "Cotação do pregão com cerca de 15 minutos de atraso (Yahoo Finance). Atualiza a cada 5 minutos.",
