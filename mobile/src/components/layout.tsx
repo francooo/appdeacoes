@@ -1,6 +1,6 @@
 import { router } from "expo-router";
 import { useState, type ReactNode } from "react";
-import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, Switch, View } from "react-native";
+import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, Switch, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useDailyReminder } from "@/lib/daily-reminder";
 import { useIsOnline } from "@/lib/offline";
@@ -23,6 +23,7 @@ export function initials(nameOrEmail: string) {
 export function AppHeader() {
   const p = usePalette();
   const insets = useSafeAreaInsets();
+  const { width: screenW } = useWindowDimensions();
   const { user, signOut, biometric, setBiometric } = useSession();
   const reminder = useDailyReminder();
   const alerts = usePortfolioAlerts();
@@ -82,7 +83,9 @@ export function AppHeader() {
               position: "absolute",
               top: insets.top + 54,
               right: 16,
-              minWidth: 220,
+              // Largura fixa: sem ela, os textos que quebram linha eram medidos numa
+              // largura e desenhados em outra, e o "Sair" vazava para fora do cartão.
+              width: Math.min(300, screenW - 32),
               backgroundColor: p.surface,
               borderWidth: 1,
               borderColor: p.line,
