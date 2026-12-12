@@ -1,0 +1,40 @@
+name: FIIs · informe mensal da CVM
+
+# Carrega o informe mensal dos fundos imobiliários (CVM Dados Abertos, gratuito e
+# oficial) na tabela fii_monthly, usada pela ferramenta "fii" do assistente.
+# A CVM recebe os informes até o fim do mês seguinte; rodar a cada semana pega
+# as entregas novas e as reentregas (versões) sem esperar o mês fechar.
+#
+# Segredo: DATABASE_URL.
+
+on:
+  schedule:
+    # Domingo 12:00 UTC (09:00 em Brasília).
+    - cron: '0 12 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fii-monthly
+  cancel-in-progress: false
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependências
+        run: pip install "psycopg[binary]>=3.2"
+
+      - name: Carregar informes da CVM
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python b3/fii_monthly.py

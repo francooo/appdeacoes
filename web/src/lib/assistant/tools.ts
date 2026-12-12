@@ -4,7 +4,12 @@ import { getAnalysesForCode, getCompanyProfile, getLatestAnalyses, getLatestSwin
 import { GLOSSARY } from "@/lib/glossary";
 import { getRareEarths } from "@/lib/terras-raras/load";
 import { getLiveQuotes } from "@/lib/live-quotes";
+import { globalQuote, macroBrasil, macroEua } from "@/lib/market-data";
+import { searchNews } from "@/lib/news";
+import { searchKnowledge } from "@/lib/knowledge/base";
+import { fiiReport } from "@/lib/fii";
 import { getPortfolio } from "@/lib/portfolio-db";
+import { cleanFact, isMemoryType, MEMORY_TYPES } from "./memory-db";
 import { tradingStatus } from "@/lib/market";
 import {
   DEFAULT_FILTERS,
@@ -439,12 +444,105 @@ export const TOOL_DEFS = [
   {
     type: "function",
     function: {
+      name: "cotacao_global",
+      description:
+        "Cotação de QUALQUER ativo fora do swing/painel: ações dos EUA e do mundo (AAPL, MSFT), ETFs (VNQ, SPY, BOVA11), REITs (O, PLD), FIIs (XPML11), índices (S&P 500, Nasdaq, Ibovespa, IFIX), moedas (dólar, euro), commodities (ouro, petróleo) e cripto (bitcoin). Traz preço, variação no dia, em 1 mês e 12 meses, e máxima/mínima de 52 semanas.",
+      parameters: {
+        type: "object",
+        properties: { simbolo: { type: "string", description: "Ticker (AAPL, VNQ, XPML11, PETR4) ou nome comum (S&P 500, ouro, bitcoin, dólar)" } },
+        required: ["simbolo"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "fii",
+      description:
+        "Raio-x de um fundo imobiliário (FII) da B3: preço, valor patrimonial da cota, P/VP, proventos e DY dos últimos 12 meses, segmento, gestão, administrador, cotistas, patrimônio, taxa de administração e rentabilidade mensal (CVM + Yahoo).",
+      parameters: { type: "object", properties: { codigo: { type: "string", description: "Código do FII, ex.: XPML11, HGLG11" } }, required: ["codigo"] },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "macro_brasil",
+      description: "Juros e inflação oficiais do Brasil (Banco Central): Selic meta, CDI anualizado e IPCA de 12 meses. Use para comparar investimentos com a renda fixa (ex.: FII ou ação x CDI).",
+      parameters: { type: "object", properties: {} },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "macro_eua",
+      description: "Juros e economia dos EUA (FRED, oficial): Fed Funds, Treasury de 10 anos, desemprego e inflação CPI de 12 meses.",
+      parameters: { type: "object", properties: {} },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "estudar",
+      description:
+        "Base de estudo curada: como funcionam FIIs (tipos, P/VP, DY, riscos), REITs, ETFs, BDRs, Selic/CDI, Tesouro Direto, FGC, imposto de renda (ações, FIIs, dividendos, exterior, come-cotas), diversificação e indicadores de ações. Use para perguntas conceituais e explique a partir dos trechos devolvidos.",
+      parameters: { type: "object", properties: { tema: { type: "string", description: "Tema em poucas palavras, ex.: \"imposto FII\", \"P/VP\", \"Tesouro IPCA\"" } }, required: ["tema"] },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "noticias",
+      description:
+        "Busca notícias recentes (títulos, veículo, data e link) sobre uma empresa, ativo ou tema de mercado. Use quando o usuário perguntar o que aconteceu ou por que algo subiu/caiu. Cite sempre veículo e data.",
+      parameters: {
+        type: "object",
+        properties: {
+          consulta: { type: "string", description: "Assunto em poucas palavras, ex.: \"Vale minério de ferro\", \"Copom Selic\"" },
+          dias: { type: "integer", description: "Janela em dias (padrão 7, máximo 30)" },
+        },
+        required: ["consulta"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "analise_diaria",
       description: "Última análise diária da ação (nota, recomendação, compra ideal, stop, alvo), quando ela faz parte da análise diária.",
       parameters: { type: "object", properties: { codigo }, required: ["codigo"] },
     },
   },
 ] as const;
+
+/**
+ * Oferecida à IA só quando "Usar memória" está ligado. NÃO grava nada: devolve a
+ * proposta, e a tela mostra o cartão "Guardar isto?"; só o toque do usuário grava.
+ */
+export const MEMORY_TOOL_DEF = {
+  type: "function",
+  function: {
+    name: "propor_memoria",
+    description:
+      "Propõe guardar um fato DURÁVEL que o usuário disse sobre si (perfil de risco, prazo das operações, objetivo, setores que evita, ativos que acompanha). Não use para fatos passageiros nem para números de mercado. Não grava: o usuário confirma na tela.",
+    parameters: {
+      type: "object",
+      properties: {
+        tipo: { type: "string", enum: [...MEMORY_TYPES] },
+        texto: { type: "string", description: "O fato em uma frase curta, na 3ª pessoa. Ex.: \"Opera swing com prazo de 2 a 4 semanas.\"" },
+      },
+      required: ["tipo", "texto"],
+    },
+  },
+} as const;
+
+async function proporMemoria(args: Record<string, unknown>) {
+  const texto = cleanFact(args.texto);
+  if (!isMemoryType(args.tipo) || texto.length < 3) return { erro: "Proposta inválida: informe tipo e texto." };
+  return {
+    proposta: { tipo: args.tipo, texto },
+    aviso: "Ainda NÃO foi guardado. Diga ao usuário que ele pode tocar em \"Guardar\" no cartão abaixo da resposta.",
+  };
+}
 
 export type ToolContext = { userId: number };
 
@@ -460,6 +558,18 @@ const HANDLERS: Record<string, (args: Record<string, unknown>, ctx: ToolContext)
   cotacao_atual: cotacaoAtual,
   perfil_empresa: perfilEmpresa,
   analise_diaria: analiseDiaria,
+  propor_memoria: proporMemoria,
+  cotacao_global: (args) => globalQuote(args.simbolo),
+  macro_brasil: () => macroBrasil(),
+  fii: (args) => fiiReport(args.codigo),
+  macro_eua: () => macroEua(),
+  noticias: (args) => searchNews(args.consulta, args.dias),
+  estudar: async (args) => {
+    const trechos = searchKnowledge(String(args.tema ?? ""));
+    return trechos.length
+      ? { trechos, aviso: "Explique a partir destes trechos e cite a fonte. Em imposto, sugira confirmar na Receita ou com um contador." }
+      : { erro: "Nada na base de estudo sobre esse tema. Diga isso ao usuário em vez de responder de memória." };
+  },
 };
 
 export async function runTool(name: string, rawArgs: string, ctx: ToolContext) {

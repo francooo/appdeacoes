@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AssistantChat, type ScreenContext } from "@/components/assistant-chat";
@@ -91,9 +92,14 @@ export function AssistantLauncher() {
                 {context ? `Você está em: ${where[context.tela]}${context.codigo ? ` · ${context.codigo}` : ""}` : "Pergunte sobre qualquer parte do sistema"}
               </p>
             </div>
-            <button type="button" onClick={() => setOpen(false)} className="btn-ghost" aria-label="Fechar o assistente">
-              Fechar
-            </button>
+            <div className="flex items-center gap-1">
+              <Link href="/memoria" onClick={() => setOpen(false)} className="btn-ghost text-[13px]" title="O que o assistente sabe sobre você">
+                Memória
+              </Link>
+              <button type="button" onClick={() => setOpen(false)} className="btn-ghost" aria-label="Fechar o assistente">
+                Fechar
+              </button>
+            </div>
           </div>
           {/* Um erro no chat fica só no painel: a página continua de pé. */}
           <ErrorBoundary

@@ -140,3 +140,50 @@ CREATE TABLE IF NOT EXISTS portfolio_plans (
     updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (user_id, code)
 );
+
+-- Memória do assistente: só fatos que o usuário aprovou (as conversas não são
+-- guardadas). Dado pessoal: toda consulta filtra por user_id. Nada é apagado:
+-- fato revogado ganha revoked_at e o motivo.
+CREATE TABLE IF NOT EXISTS assistant_memories (
+    id             BIGSERIAL PRIMARY KEY,
+    user_id        INTEGER NOT NULL REFERENCES users(id),
+    tipo           TEXT NOT NULL CHECK (tipo IN ('perfil', 'objetivo', 'preferencia', 'interesse')),
+    texto          TEXT NOT NULL,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    revoked_at     TIMESTAMPTZ,
+    revoke_reason  TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_assistant_memories_user ON assistant_memories (user_id) WHERE revoked_at IS NULL;
+
+-- Interruptor "Usar memória" (desligado por padrão).
+CREATE TABLE IF NOT EXISTS assistant_settings (
+    user_id         INTEGER PRIMARY KEY REFERENCES users(id),
+    memory_enabled  BOOLEAN NOT NULL DEFAULT false,
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Informe mensal dos FIIs (CVM Dados Abertos), carregado por b3/fii_monthly.py
+-- (workflow fii-monthly.yml). Dado público; o ticker sai do ISIN.
+CREATE TABLE IF NOT EXISTS fii_monthly (
+    cnpj                  TEXT NOT NULL,
+    ref_date              DATE NOT NULL,
+    ticker                TEXT,
+    nome                  TEXT,
+    segmento              TEXT,
+    mandato               TEXT,
+    gestao                TEXT,
+    administrador         TEXT,
+    publico_alvo          TEXT,
+    cotistas              INTEGER,
+    patrimonio_liquido    DOUBLE PRECISION,
+    cotas                 DOUBLE PRECISION,
+    vp_cota               DOUBLE PRECISION,
+    dy_mes_pct            DOUBLE PRECISION,
+    rent_efetiva_mes_pct  DOUBLE PRECISION,
+    rent_patrim_mes_pct   DOUBLE PRECISION,
+    taxa_adm_pct          DOUBLE PRECISION,
+    versao                INTEGER,
+    loaded_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (cnpj, ref_date)
+);
+CREATE INDEX IF NOT EXISTS ix_fii_monthly_ticker ON fii_monthly (ticker, ref_date DESC);

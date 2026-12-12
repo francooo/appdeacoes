@@ -115,6 +115,7 @@ function RootStack() {
           <Stack.Protected guard={!!token}>
             <Stack.Screen name="(tabs)" />
             <Stack.Screen name="acao/[code]" />
+            <Stack.Screen name="memoria" />
           </Stack.Protected>
           <Stack.Protected guard={!token}>
             <Stack.Screen name="login" />

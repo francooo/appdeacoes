@@ -72,6 +72,12 @@ export type Swing = {
 export type ChatTurn = { role: "user" | "assistant"; content: string };
 /** Tela em que o usuário está (enviada junto com a pergunta ao assistente). */
 export type ScreenContext = { tela: string; codigo?: string };
+/** Memória do assistente: só fatos aprovados pelo usuário. */
+export type MemoryType = "perfil" | "objetivo" | "preferencia" | "interesse";
+export type MemoryProposal = { tipo: MemoryType; texto: string };
+export type Memory = MemoryProposal & { id: number; criado_em: string };
+export type MemoryState = { enabled: boolean; memories: Memory[]; limite: number };
+
 export type AssistantReply = { reply: string; tools: { name: string; args: Record<string, unknown>; result: unknown }[] };
 
 export type Portfolio = {
@@ -121,6 +127,12 @@ export const api = {
   company: (code: string) => request<{ profile: CompanyProfile }>(`/companies/${encodeURIComponent(code)}`),
   assistant: (messages: ChatTurn[], contexto?: ScreenContext) =>
     request<AssistantReply>("/assistant", { method: "POST", body: JSON.stringify({ messages, contexto }) }),
+  memories: () => request<MemoryState>("/assistant/memories"),
+  addMemory: (p: MemoryProposal) => request<{ memory: Memory }>("/assistant/memories", { method: "POST", body: JSON.stringify(p) }),
+  setMemoryEnabled: (enabled: boolean) =>
+    request<{ enabled: boolean }>("/assistant/memories", { method: "PATCH", body: JSON.stringify({ enabled }) }),
+  revokeMemory: (id: number) =>
+    request<{ ok: true }>(`/assistant/memories/${id}/revoke`, { method: "POST", body: JSON.stringify({ motivo: "revogado pelo usuário" }) }),
   portfolio: () => request<Portfolio>("/portfolio"),
   addTrade: (t: TradeInput) => request<{ ok: true }>("/portfolio/trades", { method: "POST", body: JSON.stringify(t) }),
   revokeTrade: (id: number) => request<{ ok: true }>(`/portfolio/trades/${id}/revoke`, { method: "POST" }),

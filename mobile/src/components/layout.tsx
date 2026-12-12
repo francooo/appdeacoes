@@ -156,6 +156,23 @@ export function AppHeader() {
             <Pressable
               onPress={() => {
                 setMenu(false);
+                router.push("/memoria");
+              }}
+              accessibilityRole="button"
+              style={({ pressed }) => ({
+                paddingHorizontal: 10,
+                paddingVertical: 8,
+                borderRadius: radius.nav,
+                backgroundColor: pressed ? p.surface2 : "transparent",
+              })}
+            >
+              <T size={14} w={500}>Memória do assistente</T>
+              <T size={12} color="muted">O que ele sabe sobre você</T>
+            </Pressable>
+            <Divider style={{ marginVertical: 4 }} />
+            <Pressable
+              onPress={() => {
+                setMenu(false);
                 void signOut();
               }}
               accessibilityRole="button"

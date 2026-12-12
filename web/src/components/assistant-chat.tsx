@@ -4,7 +4,10 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Pill } from "@/components/ui";
 import { fmtPrice, type Tone } from "@/lib/format";
 
-type Msg = { role: "user" | "assistant"; content: string; check?: EntryCheck | null };
+type Msg = { role: "user" | "assistant"; content: string; check?: EntryCheck | null; proposals?: MemoryProposal[] };
+
+/** Fato que a IA propôs guardar (propor_memoria). Só grava com o toque em "Guardar". */
+type MemoryProposal = { tipo: "perfil" | "objetivo" | "preferencia" | "interesse"; texto: string };
 
 /** Resultado de verificar_entrada (calculado pelo servidor), para o cartão de números. */
 type EntryCheck = {
@@ -31,7 +34,7 @@ const SUGGESTIONS: Record<string, (code?: string) => string[]> = {
   swing: () => ["Quais ações estão no momento de entrada?", "Quais a IA manda operar hoje?", "O que é G/R?"],
   "terras-raras": () => ["Quais empresas da B3 têm ligação com terras raras?", "Para que serve o disprósio?", "Quem produz terras raras no Brasil?"],
   acao: (c) => [`${c ?? "Essa ação"} está a R$ . Já posso entrar?`, `O que faz a empresa ${c ?? ""}?`.trim(), `Qual a entrada máxima de ${c ?? "essa ação"}?`],
-  painel: () => ["Como está o Ibovespa hoje?", "Quais ações do painel têm a maior nota?", "O que significa a nota?"],
+  painel: () => ["Como está o Ibovespa hoje?", "Quanto está a Selic e o CDI?", "Como fechou o S&P 500?", "XPML11 compensa contra o CDI?"],
 };
 
 /**
@@ -92,7 +95,11 @@ export function AssistantChat({
       if (!res.ok || !body?.reply) throw new Error(body?.error ?? "O assistente não respondeu. Tente de novo.");
       const checks = (body.tools ?? []).filter((t) => t.name === "verificar_entrada").map((t) => t.result as EntryCheck);
       const check = [...checks].reverse().find((c) => c && typeof c.preco_informado === "number" && c.plano) ?? null;
-      setMsgs([...next, { role: "assistant", content: body.reply, check }]);
+      const proposals = (body.tools ?? [])
+        .filter((t) => t.name === "propor_memoria")
+        .map((t) => (t.result as { proposta?: MemoryProposal } | null)?.proposta)
+        .filter((p): p is MemoryProposal => !!p && typeof p.texto === "string");
+      setMsgs([...next, { role: "assistant", content: body.reply, check, proposals }]);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erro no assistente.");
       setMsgs(msgs);
@@ -114,9 +121,9 @@ export function AssistantChat({
         {msgs.length === 0 && (
           <div className="flex flex-col gap-3 text-[13px] text-muted">
             <p>
-              Pergunte sobre qualquer parte do sistema: swing, carteira, painel, terras raras, empresas ou o significado de
-              uma coluna. Para saber se pode entrar, informe o preço que está vendo na corretora. As contas são do sistema;
-              a IA só explica.
+              Pergunte sobre o sistema (swing, carteira, painel, terras raras, empresas) e também sobre ações do mundo, ETFs,
+              REITs, FIIs, juros, inflação, notícias e conceitos como imposto e P/VP. Para saber se pode entrar, informe o preço
+              que está vendo na corretora. As contas são do sistema; a IA só explica.
             </p>
             <div className="flex flex-wrap gap-2">
               {suggestions.map((s) => (
@@ -138,6 +145,7 @@ export function AssistantChat({
               <div className="rounded-[14px] rounded-bl-[4px] border border-line px-3.5 py-2.5 text-[14px] leading-relaxed whitespace-pre-line">
                 {m.content}
               </div>
+              {m.proposals?.map((p) => <ProposalCard key={p.texto} p={p} />)}
             </div>
           ),
         )}
@@ -168,9 +176,57 @@ export function AssistantChat({
         </button>
       </form>
       <p className="px-4 pb-3 text-center text-[11px] text-muted">
-        Conversa não é salva. Perguntas sobre a sua carteira enviam posições e preço médio à IA (Groq) durante a resposta. Não é recomendação de investimento.
+        A conversa não é salva. Fatos que você aprovar na memória e, nas perguntas sobre a carteira, posições e preço médio vão à IA (Groq) durante a
+        resposta. Não é recomendação de investimento.
       </p>
     </section>
+  );
+}
+
+const MEMORY_LABEL: Record<MemoryProposal["tipo"], string> = { perfil: "Perfil", objetivo: "Objetivo", preferencia: "Preferência", interesse: "Interesse" };
+
+/** Cartão "Guardar isto?": grava o fato só com o toque do usuário. */
+function ProposalCard({ p }: { p: MemoryProposal }) {
+  const [state, setState] = useState<"idle" | "saving" | "saved" | "discarded">("idle");
+  const [error, setError] = useState<string | null>(null);
+
+  async function save() {
+    setState("saving");
+    setError(null);
+    try {
+      const res = await fetch("/api/v1/assistant/memories", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(p),
+      });
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      if (!res.ok) throw new Error(body?.error ?? "Não foi possível guardar.");
+      setState("saved");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Erro.");
+      setState("idle");
+    }
+  }
+
+  if (state === "discarded") return null;
+  return (
+    <div className="rounded-[14px] border border-dashed border-line bg-surface p-3 text-[13px]">
+      <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">Guardar isto? · {MEMORY_LABEL[p.tipo] ?? p.tipo}</p>
+      <p className="mt-1 text-[14px]">{p.texto}</p>
+      {state === "saved" ? (
+        <p className="mt-2 pos">Guardado. Veja ou revogue em Memória do assistente.</p>
+      ) : (
+        <div className="mt-2 flex gap-2">
+          <button type="button" disabled={state === "saving"} onClick={() => void save()} className="btn-primary px-3 py-1.5 text-[13px]">
+            {state === "saving" ? "Guardando…" : "Guardar"}
+          </button>
+          <button type="button" disabled={state === "saving"} onClick={() => setState("discarded")} className="btn-ghost px-3 py-1.5 text-[13px]">
+            Descartar
+          </button>
+        </div>
+      )}
+      {error && <p className="mt-2 neg">{error}</p>}
+    </div>
   );
 }
 

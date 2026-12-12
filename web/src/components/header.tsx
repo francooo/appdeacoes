@@ -50,9 +50,14 @@ export function Header({
             status={status}
             className="text-xs text-muted [&>span:last-child]:hidden sm:[&>span:last-child]:inline"
           />
-          <span className="avatar" title={userName} aria-label={`Usuário: ${userName}`}>
+          <Link
+            href="/memoria"
+            className="avatar"
+            title={`${userName} · Memória do assistente`}
+            aria-label={`Usuário: ${userName}. Abrir a memória do assistente`}
+          >
             {initials(userName)}
-          </span>
+          </Link>
           <form action={logout}>
             <button className="btn-ghost">Sair</button>
           </form>
