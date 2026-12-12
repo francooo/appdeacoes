@@ -9,7 +9,7 @@ import { requireUser } from "@/lib/auth";
 import { getLatestAnalyses } from "@/lib/db";
 import { fmtIsoDay, fmtPct, fmtPrice, posNegClass } from "@/lib/format";
 import { tradingStatus } from "@/lib/market";
-import { holdingExplanation, PLAN_ORIGIN_LABELS, rangeExplanation, resultExplanation, type PositionView } from "@/lib/portfolio";
+import { buysSummary, holdingExplanation, PLAN_ORIGIN_LABELS, rangeExplanation, resultExplanation, type PositionView } from "@/lib/portfolio";
 import { GLOSSARY as G } from "@/lib/glossary";
 import { getPortfolio } from "@/lib/portfolio-db";
 
@@ -172,6 +172,7 @@ function PositionRow({ p }: { p: PositionView }) {
       <td className="whitespace-nowrap">
         <span className="mono font-semibold">{p.code}</span>
         {p.plan && <p className="text-[11px] text-muted">{PLAN_ORIGIN_LABELS[p.plan.origem]}</p>}
+        {p.buys.length > 1 && <p className="text-[11px] text-muted">{`${p.buys.length} compras: ${buysSummary(p.buys)}`}</p>}
       </td>
       <td className="num">{p.qty.toLocaleString("pt-BR")}</td>
       <td className="num">{fmtPrice(p.avgPrice)}</td>

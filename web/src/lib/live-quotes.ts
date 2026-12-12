@@ -62,6 +62,28 @@ async function getLiveQuote(code: string): Promise<LiveQuote | null> {
   }
 }
 
+/**
+ * A ação existe na B3? true: o Yahoo tem cotação; false: o Yahoo responde 404
+ * (código inexistente, ex.: SLEC3 no lugar de SLCE3); null: não deu para
+ * conferir agora (rede ou Yahoo fora), e quem chama decide não barrar.
+ */
+export async function b3SymbolExists(code: string): Promise<boolean | null> {
+  "use cache";
+  cacheLife({ stale: 300, revalidate: 3600, expire: 86400 });
+  try {
+    const res = await fetch(
+      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(code)}.SA?interval=1d&range=5d`,
+      { headers: { "User-Agent": "Mozilla/5.0" }, signal: AbortSignal.timeout(5000) },
+    );
+    if (res.status === 404) return false;
+    if (!res.ok) return null;
+    const body = (await res.json()) as { chart?: { result?: ChartResult[] } };
+    return typeof body.chart?.result?.[0]?.meta?.regularMarketPrice === "number" ? true : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Cotações das ações pedidas, por código. Ações sem cotação ficam de fora. */
 export async function getLiveQuotes(codes: string[]): Promise<Record<string, LiveQuote>> {
   const unique = [...new Set(codes)];

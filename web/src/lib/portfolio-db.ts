@@ -1,6 +1,6 @@
 import "server-only";
 import { getLatestSwing, sql } from "@/lib/db";
-import { getDailyCandles, getLiveQuotes } from "@/lib/live-quotes";
+import { b3SymbolExists, getDailyCandles, getLiveQuotes } from "@/lib/live-quotes";
 import { tradingStatus } from "@/lib/market";
 import {
   DEFAULT_PRAZO,
@@ -153,6 +153,11 @@ export function parseTradeInput(raw: Record<string, unknown>): TradeInput {
 /** Lança uma compra ou venda. Na primeira compra do ciclo, cria o plano sugerido. */
 export async function addTrade(userId: number, input: TradeInput) {
   const existing = await listTrades(userId, input.code);
+  // Código novo na carteira: confere se existe na B3, para um erro de digitação
+  // (SLEC3 no lugar de SLCE3) não virar uma posição separada e sem cotação.
+  if (existing.length === 0 && (await b3SymbolExists(input.code)) === false) {
+    throw new PortfolioError(400, `Não encontrei a ação ${input.code} na B3. Confira o código (ex.: PETR4).`);
+  }
   const before = position(input.code, existing);
   const candidate: Trade = { id: Number.MAX_SAFE_INTEGER, ...input, note: input.note ?? null, revoked_at: null };
   try {

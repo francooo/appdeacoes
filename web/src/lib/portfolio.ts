@@ -59,6 +59,8 @@ export type Position = {
   openedAt: string | null;
   /** Data da última operação. */
   lastTradeAt: string | null;
+  /** Compras do ciclo atual, em ordem de data (cada lote com o seu preço). */
+  buys: { qty: number; price: number; traded_at: string }[];
 };
 
 /**
@@ -74,9 +76,14 @@ export function position(code: string, trades: Trade[]): Position {
   let avg = 0;
   let realized = 0;
   let openedAt: string | null = null;
+  let buys: Position["buys"] = [];
   for (const t of valid) {
     if (t.side === "compra") {
-      if (qty === 0) openedAt = t.traded_at;
+      if (qty === 0) {
+        openedAt = t.traded_at;
+        buys = [];
+      }
+      buys.push({ qty: t.qty, price: t.price, traded_at: t.traded_at });
       avg = (avg * qty + t.price * t.qty) / (qty + t.qty);
       qty += t.qty;
     } else {
@@ -97,7 +104,15 @@ export function position(code: string, trades: Trade[]): Position {
     realized: round2(realized),
     openedAt,
     lastTradeAt: valid.at(-1)?.traded_at ?? null,
+    buys: qty > 0 ? buys : [],
   };
+}
+
+/** "1 × R$ 17,55 em 08/12 · 1 × R$ 17,27 em 11/12": as compras que formam o preço médio. */
+export function buysSummary(buys: Position["buys"]): string {
+  return buys
+    .map((b) => `${b.qty.toLocaleString("pt-BR")} × R$ ${fmtPrice(b.price)} em ${b.traded_at.slice(8, 10)}/${b.traded_at.slice(5, 7)}`)
+    .join(" · ");
 }
 
 /** Pregões (dias úteis, sem contar feriados) entre duas datas "AAAA-MM-DD", sem o primeiro dia. */

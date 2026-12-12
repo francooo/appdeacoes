@@ -8,6 +8,7 @@ import { Card, Disclaimer, EmptyState, ErrorState, PageTitle, Pill } from "@/com
 import { api, type PlanInput, type Portfolio, type TradeInput } from "@/lib/api";
 import { usePortfolio, usePortfolioMutation } from "@/lib/queries";
 import {
+  buysSummary,
   fmtIsoDay,
   fmtPct,
   fmtPrice,
@@ -155,6 +156,7 @@ function PositionCard({ p, onSell, onBuy, onPlan }: { p: PositionView; onSell: (
         <View style={{ flex: 1 }}>
           <T mono size={18} w={600}>{p.code}</T>
           <T size={12} color="muted">{`${p.qty.toLocaleString("pt-BR")} ações · médio ${brl(p.avgPrice)}`}</T>
+          {(p.buys?.length ?? 0) > 1 ? <T size={11} color="muted">{`${p.buys.length} compras: ${buysSummary(p.buys)}`}</T> : null}
           {p.plan ? <T size={11} color="muted">{PLAN_ORIGIN_LABELS[p.plan.origem]}</T> : null}
         </View>
         <View style={{ alignItems: "flex-end" }}>
