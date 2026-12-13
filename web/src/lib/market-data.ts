@@ -1,4 +1,5 @@
 import "server-only";
+import type { MacroRates } from "./tesouro";
 
 /**
  * Dados de mercado para o assistente (fontes gratuitas):
@@ -57,45 +58,72 @@ const TYPE_LABEL: Record<string, string> = {
   EQUITY: "ação/fundo listado", ETF: "ETF", INDEX: "índice", CURRENCY: "moeda", FUTURE: "contrato futuro", CRYPTOCURRENCY: "cripto", MUTUALFUND: "fundo",
 };
 
+type Series = { meta: NonNullable<Chart["meta"]>; closes: number[] } | { erro: string };
+
+/** 1 ano de fechamentos diários (Yahoo), sem pontos absurdos. 5 min de cache. */
+async function yearSeries(symbol: string): Promise<Series> {
+  return cached(`q:${symbol}`, 5 * 60_000, async (): Promise<Series> => {
+    const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1y`, {
+      headers: { "User-Agent": "Mozilla/5.0" },
+      signal: AbortSignal.timeout(6000),
+    });
+    if (res.status === 404) return { erro: `Símbolo ${symbol} não encontrado no Yahoo.` };
+    if (!res.ok) throw new Error(`Yahoo ${res.status}`);
+    const r = ((await res.json()) as { chart?: { result?: Chart[] } }).chart?.result?.[0];
+    const m = r?.meta;
+    if (!m || typeof m.regularMarketPrice !== "number") return { erro: `Sem cotação para ${symbol}.` };
+    const all = (r?.indicators?.quote?.[0]?.close ?? []).filter((v): v is number => typeof v === "number" && v > 0);
+    // O Yahoo às vezes traz pontos absurdos (ex.: FII a R$ 1,06): descarta o que foge
+    // muito da mediana antes de calcular variações e máxima/mínima.
+    const median = [...all].sort((a, b) => a - b)[Math.floor(all.length / 2)] ?? 0;
+    return { meta: m, closes: all.filter((v) => v > median * 0.4 && v < median * 2.5) };
+  }, (v) => !("erro" in v));
+}
+
 export async function globalQuote(rawSymbol: unknown) {
   const symbol = normalizeSymbol(rawSymbol);
   if (!symbol) return { erro: "Símbolo inválido. Use o ticker (ex.: AAPL, VNQ, PETR4, XPML11) ou um nome como S&P 500, ouro, bitcoin." };
   try {
-    return await cached(`q:${symbol}`, 5 * 60_000, async () => {
-      const res = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1y`, {
-        headers: { "User-Agent": "Mozilla/5.0" },
-        signal: AbortSignal.timeout(6000),
-      });
-      if (res.status === 404) return { erro: `Símbolo ${symbol} não encontrado no Yahoo.` };
-      if (!res.ok) throw new Error(`Yahoo ${res.status}`);
-      const r = ((await res.json()) as { chart?: { result?: Chart[] } }).chart?.result?.[0];
-      const m = r?.meta;
-      if (typeof m?.regularMarketPrice !== "number") return { erro: `Sem cotação para ${symbol}.` };
-      const all = (r?.indicators?.quote?.[0]?.close ?? []).filter((v): v is number => typeof v === "number" && v > 0);
-      // O Yahoo às vezes traz pontos absurdos (ex.: FII a R$ 1,06): descarta o que foge
-      // muito da mediana antes de calcular variações e máxima/mínima.
-      const median = [...all].sort((a, b) => a - b)[Math.floor(all.length / 2)] ?? 0;
-      const closes = all.filter((v) => v > median * 0.4 && v < median * 2.5);
-      const price = m.regularMarketPrice;
-      const back = (n: number) => (closes.length > n ? closes[closes.length - 1 - n] : null);
-      return {
-        simbolo: m.symbol ?? symbol,
-        nome: m.longName ?? m.shortName ?? null,
-        tipo: TYPE_LABEL[m.instrumentType ?? ""] ?? m.instrumentType ?? null,
-        bolsa: m.fullExchangeName ?? m.exchangeName ?? null,
-        moeda: m.currency ?? null,
-        preco: r2(price),
-        variacao_dia_pct: pct(price, back(1)),
-        variacao_1_mes_pct: pct(price, back(21)),
-        variacao_12_meses_pct: pct(price, closes[0] ?? null),
-        maxima_52_semanas: closes.length ? r2(Math.max(...closes, price)) : null,
-        minima_52_semanas: closes.length ? r2(Math.min(...closes, price)) : null,
-        horario: m.regularMarketTime ? new Date(m.regularMarketTime * 1000).toISOString() : null,
-        fonte: "Yahoo Finance (cerca de 15 min de atraso; não é fonte oficial)",
-      };
-    }, (v) => !("erro" in v));
+    const s = await yearSeries(symbol);
+    if ("erro" in s) return s;
+    const { meta: m, closes } = s;
+    const price = m.regularMarketPrice as number;
+    const back = (n: number) => (closes.length > n ? closes[closes.length - 1 - n] : null);
+    return {
+      simbolo: m.symbol ?? symbol,
+      nome: m.longName ?? m.shortName ?? null,
+      tipo: TYPE_LABEL[m.instrumentType ?? ""] ?? m.instrumentType ?? null,
+      bolsa: m.fullExchangeName ?? m.exchangeName ?? null,
+      moeda: m.currency ?? null,
+      preco: r2(price),
+      variacao_dia_pct: pct(price, back(1)),
+      variacao_1_mes_pct: pct(price, back(21)),
+      variacao_12_meses_pct: pct(price, closes[0] ?? null),
+      maxima_52_semanas: closes.length ? r2(Math.max(...closes, price)) : null,
+      minima_52_semanas: closes.length ? r2(Math.min(...closes, price)) : null,
+      horario: m.regularMarketTime ? new Date(m.regularMarketTime * 1000).toISOString() : null,
+      fonte: "Yahoo Finance (cerca de 15 min de atraso; não é fonte oficial)",
+    };
   } catch {
     return { erro: "Fonte de cotações indisponível agora. Tente de novo em instantes." };
+  }
+}
+
+/**
+ * Máxima e mínima dos fechamentos dos 12 meses ANTERIORES ao pregão atual (sem o
+ * último ponto, que é o de hoje), para saber se o preço de agora renovou o ano.
+ * null quando a fonte falha ou há menos de 60 pregões.
+ */
+export async function previous52w(code: string): Promise<{ min: number; max: number } | null> {
+  const symbol = normalizeSymbol(code);
+  if (!symbol) return null;
+  try {
+    const s = await yearSeries(symbol);
+    if ("erro" in s || s.closes.length < 61) return null;
+    const prev = s.closes.slice(0, -1);
+    return { min: Math.min(...prev), max: Math.max(...prev) };
+  } catch {
+    return null;
   }
 }
 
@@ -216,4 +244,14 @@ export async function macroEua() {
   } catch {
     return { erro: "FRED indisponível agora. Tente de novo em alguns minutos." };
   }
+}
+
+/** Selic meta, CDI e IPCA 12 meses só com os números (null quando o BCB não respondeu). */
+export async function macroRates(): Promise<MacroRates> {
+  const m = (await macroBrasil()) as Record<string, { valor?: number } | string | undefined>;
+  const v = (k: string) => {
+    const x = m[k];
+    return typeof x === "object" && typeof x.valor === "number" ? x.valor : null;
+  };
+  return { selic: v("selic_meta_aa"), cdi: v("cdi_aa"), ipca12m: v("ipca_12_meses") };
 }

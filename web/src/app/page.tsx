@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Header } from "@/components/header";
+import { MarketCloseCard } from "@/components/market-close-card";
 import { MarketPanel } from "@/components/market-panel";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { ScoreBadge } from "@/components/score-badge";
 import { Sparkline } from "@/components/sparkline";
 import { Chip, Disclaimer, EmptyState, Kpi, PageHeading, Pill, ScoreChip, SectionTable } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
-import { getLatestAnalyses, getMarket, getSparklines, type Analysis } from "@/lib/db";
+import { getLatestAnalyses, getMarket, getMarketClose, getSparklines, type Analysis } from "@/lib/db";
 import {
   ACTION_ORDER,
   actionTone,
@@ -55,7 +56,7 @@ function rowData(a: Analysis) {
 
 async function Dashboard() {
   const user = await requireUser();
-  const [analyses, sparks, market] = await Promise.all([getLatestAnalyses(), getSparklines(30), getMarket()]);
+  const [analyses, sparks, market, close] = await Promise.all([getLatestAnalyses(), getSparklines(30), getMarket(), getMarketClose()]);
   const status = tradingStatus();
   const rows = analyses.map((a) => ({ a, d: rowData(a) }));
 
@@ -75,6 +76,8 @@ async function Dashboard() {
             </>
           )}
         </PageHeading>
+
+        <MarketCloseCard close={close} />
 
         {rows.length === 0 ? (
           <EmptyState title="Nenhuma análise ainda">

@@ -187,3 +187,28 @@ CREATE TABLE IF NOT EXISTS fii_monthly (
     PRIMARY KEY (cnpj, ref_date)
 );
 CREATE INDEX IF NOT EXISTS ix_fii_monthly_ticker ON fii_monthly (ticker, ref_date DESC);
+
+-- Fechamento diário do mercado (b3/market_close.py): números do pregão (índices,
+-- maiores altas e quedas das ações acompanhadas) e um parágrafo escrito pela IA só
+-- com esses números. Um registro por pregão; lido pelo card do painel.
+CREATE TABLE IF NOT EXISTS market_close (
+    date        DATE PRIMARY KEY,
+    data        JSONB NOT NULL,
+    texto       TEXT NOT NULL,
+    model       TEXT,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Tesouro Direto (b3/tesouro_direto.py): taxa e preço (PU) de compra e de venda de
+-- cada título por dia, do arquivo oficial do Tesouro Transparente. Guarda ~400 dias.
+CREATE TABLE IF NOT EXISTS tesouro_daily (
+    tipo         TEXT NOT NULL,
+    vencimento   DATE NOT NULL,
+    data         DATE NOT NULL,
+    taxa_compra  DOUBLE PRECISION,
+    taxa_venda   DOUBLE PRECISION,
+    pu_compra    DOUBLE PRECISION,
+    pu_venda     DOUBLE PRECISION,
+    PRIMARY KEY (tipo, vencimento, data)
+);
+CREATE INDEX IF NOT EXISTS ix_tesouro_daily_data ON tesouro_daily (data);

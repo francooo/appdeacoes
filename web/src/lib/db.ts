@@ -4,11 +4,14 @@ import type {
   Analysis,
   CompanyProfile,
   DailyBar,
+  MarketClose,
   MarketKey,
   MarketQuote,
   SwingPick,
   SwingRun,
 } from "./types";
+
+import type { TesouroTitle } from "./tesouro";
 
 export type * from "./types";
 
@@ -140,4 +143,44 @@ export async function getMarket(days = 30): Promise<MarketQuote[]> {
       series: s.map((r) => r.close),
     }];
   });
+}
+
+/** Último fechamento do mercado (b3/market_close.py). null sem tabela ou sem registro. */
+export async function getMarketClose(): Promise<MarketClose | null> {
+  try {
+    const rows = (await sql`SELECT date::text AS date, texto, model, data FROM market_close ORDER BY date DESC LIMIT 1`) as MarketClose[];
+    return rows[0] ?? null;
+  } catch {
+    return null; // tabela ainda não criada
+  }
+}
+
+/**
+ * Títulos do Tesouro Direto no último dia carregado (b3/tesouro_direto.py), com a
+ * média de 30 dias e a média, mínima e máxima de 12 meses da taxa de compra.
+ * Lista vazia sem tabela ou sem dados.
+ */
+export async function getTesouro(): Promise<TesouroTitle[]> {
+  try {
+    return (await sql`
+      WITH last AS (SELECT max(data) AS d FROM tesouro_daily),
+      stats AS (
+        SELECT tipo, vencimento,
+               avg(taxa_compra) FILTER (WHERE data > (SELECT d FROM last) - 30) AS media30,
+               avg(taxa_compra) AS media12m, min(taxa_compra) AS min12m, max(taxa_compra) AS max12m
+        FROM tesouro_daily
+        WHERE data > (SELECT d FROM last) - 365
+        GROUP BY tipo, vencimento
+      )
+      SELECT t.tipo, t.vencimento::text AS vencimento, t.data::text AS data,
+             t.taxa_compra, t.taxa_venda, t.pu_compra, t.pu_venda,
+             s.media30, s.media12m, s.min12m, s.max12m
+      FROM tesouro_daily t
+      JOIN stats s ON s.tipo = t.tipo AND s.vencimento = t.vencimento
+      WHERE t.data = (SELECT d FROM last)
+      ORDER BY t.tipo, t.vencimento
+    `) as TesouroTitle[];
+  } catch {
+    return []; // tabela ainda não criada
+  }
 }

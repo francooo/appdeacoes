@@ -5,7 +5,7 @@ import * as TaskManager from "expo-task-manager";
 import { useCallback, useEffect, useState } from "react";
 import { Platform } from "react-native";
 import { fetchPortfolioWithToken } from "./api";
-import { ALERT_KEYS, type StatusKey } from "./shared";
+import { ALERT_KEYS, fmtPrice, type StatusKey } from "./shared";
 import { storage, TOKEN_KEY } from "./storage";
 
 /**
@@ -20,6 +20,8 @@ import { storage, TOKEN_KEY } from "./storage";
 export const PORTFOLIO_TASK = "carteira-checagem";
 const ENABLED_KEY = "portfolio-alerts";
 const STATE_KEY = "portfolio-alerts-state";
+/** Último aviso de 52 semanas por ação: "2026-12-14:nova_maxima" (um por ação e por dia). */
+const RANGE52_KEY = "portfolio-alerts-52w";
 const CHANNEL = "carteira";
 
 export const portfolioAlertsSupported = Platform.OS !== "web";
@@ -68,6 +70,29 @@ export async function checkPortfolio() {
     }
   }
   await storage.set(STATE_KEY, JSON.stringify(next));
+
+  // Máxima ou mínima de 52 semanas renovada: um aviso por ação e por dia.
+  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+  const sent52 = JSON.parse((await storage.get(RANGE52_KEY)) ?? "{}") as Record<string, string>;
+  const kept52: Record<string, string> = {};
+  for (const p of data.open) {
+    const ev = p.range52?.evento;
+    if (sent52[p.code]?.startsWith(today)) kept52[p.code] = sent52[p.code];
+    if ((ev !== "nova_maxima" && ev !== "nova_minima") || p.price == null) continue;
+    const mark = `${today}:${ev}`;
+    if (sent52[p.code] === mark) continue;
+    const word = ev === "nova_maxima" ? "máxima" : "mínima";
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: "Carteira",
+        body: `${p.code} renovou a ${word} de 52 semanas (R$ ${fmtPrice(p.price)}). Preço ~15 min atrasado.`,
+        data: { url: "/carteira" },
+      },
+      trigger: Platform.OS === "android" ? { channelId: CHANNEL, seconds: 1, type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL } : null,
+    });
+    kept52[p.code] = mark;
+  }
+  await storage.set(RANGE52_KEY, JSON.stringify(kept52));
 }
 
 // A tarefa precisa ser definida no carregamento do módulo (importado na raiz do app).
@@ -101,6 +126,7 @@ export async function enablePortfolioAlerts() {
 export async function disablePortfolioAlerts() {
   await storage.remove(ENABLED_KEY);
   await storage.remove(STATE_KEY);
+  await storage.remove(RANGE52_KEY);
   if (portfolioAlertsSupported && (await TaskManager.isTaskRegisteredAsync(PORTFOLIO_TASK))) {
     await BackgroundTask.unregisterTaskAsync(PORTFOLIO_TASK);
   }

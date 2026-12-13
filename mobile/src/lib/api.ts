@@ -1,4 +1,4 @@
-import type { Analysis, CompanyProfile, DailyBar, PositionView, Trade, LiveQuote, MarketQuote, RareEarthData, SwingPick, SwingRun, TradingStatus } from "./shared";
+import type { Analysis, CompanyProfile, DailyBar, PositionView, Trade, LiveQuote, MacroRates, MarketClose, MarketQuote, TesouroTitle, RareEarthData, SwingPick, SwingRun, TradingStatus } from "./shared";
 
 /** URL do deploy da Vercel (mobile/.env). O app nunca fala direto com o banco. */
 const BASE = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
@@ -58,6 +58,8 @@ export type Dashboard = {
   market: MarketQuote[];
   analyses: Analysis[];
   sparks: Record<string, number[]>;
+  /** Fechamento do último pregão; null até o script rodar pela primeira vez. */
+  close?: MarketClose | null;
 };
 export type StockDetail = { status: TradingStatus; market: MarketQuote[]; history: Analysis[]; bars: DailyBar[] };
 export type Swing = {
@@ -76,6 +78,7 @@ export type ScreenContext = { tela: string; codigo?: string };
 export type MemoryType = "perfil" | "objetivo" | "preferencia" | "interesse";
 export type MemoryProposal = { tipo: MemoryType; texto: string };
 export type Memory = MemoryProposal & { id: number; criado_em: string };
+export type TesouroData = { titles: TesouroTitle[]; rates: MacroRates };
 export type MemoryState = { enabled: boolean; memories: Memory[]; limite: number };
 
 export type AssistantReply = { reply: string; tools: { name: string; args: Record<string, unknown>; result: unknown }[] };
@@ -127,6 +130,7 @@ export const api = {
   company: (code: string) => request<{ profile: CompanyProfile }>(`/companies/${encodeURIComponent(code)}`),
   assistant: (messages: ChatTurn[], contexto?: ScreenContext) =>
     request<AssistantReply>("/assistant", { method: "POST", body: JSON.stringify({ messages, contexto }) }),
+  tesouro: () => request<TesouroData>("/tesouro"),
   memories: () => request<MemoryState>("/assistant/memories"),
   addMemory: (p: MemoryProposal) => request<{ memory: Memory }>("/assistant/memories", { method: "POST", body: JSON.stringify(p) }),
   setMemoryEnabled: (enabled: boolean) =>

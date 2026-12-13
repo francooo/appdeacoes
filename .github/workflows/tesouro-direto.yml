@@ -1,0 +1,40 @@
+name: Tesouro Direto · taxas do dia
+
+# Carrega taxas e preços dos títulos do Tesouro Direto (Tesouro Transparente,
+# gratuito e oficial) na tabela tesouro_daily, usada pela página "Tesouro Direto"
+# e pela ferramenta "tesouro" do assistente. O arquivo é atualizado todo dia útil
+# com o dia anterior; sábado pega a sexta.
+#
+# Segredo: DATABASE_URL.
+
+on:
+  schedule:
+    # Segunda a sábado 14:00 UTC (11:00 em Brasília).
+    - cron: '0 14 * * 1-6'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tesouro-direto
+  cancel-in-progress: false
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependências
+        run: pip install "psycopg[binary]>=3.2"
+
+      - name: Carregar taxas do Tesouro
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python b3/tesouro_direto.py

@@ -1,7 +1,7 @@
 """Cotações diárias dos indicadores de mercado para o painel do app.
 
-Baixa no Yahoo Finance o Ibovespa (^BVSP), o dólar comercial (BRL=X) e o petróleo
-Brent (BZ=F) e grava os últimos pregões na tabela market_daily do Postgres.
+Baixa no Yahoo Finance o Ibovespa (^BVSP), o dólar comercial (BRL=X), o petróleo
+Brent (BZ=F), o IFIX (IFIX.SA) e o S&P 500 (^GSPC) e grava os últimos pregões na tabela market_daily do Postgres.
 
 Uso:
     DATABASE_URL=... python b3/market_snapshot.py
@@ -21,7 +21,7 @@ import yfinance as yf
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_FILE = ROOT / "db" / "schema.sql"
 
-SYMBOLS = {"^BVSP": "Ibovespa", "BRL=X": "Dólar", "BZ=F": "Brent"}
+SYMBOLS = {"^BVSP": "Ibovespa", "BRL=X": "Dólar", "BZ=F": "Brent", "IFIX.SA": "IFIX", "^GSPC": "S&P 500"}
 KEEP_DAYS = 60
 
 

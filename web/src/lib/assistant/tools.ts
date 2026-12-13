@@ -1,6 +1,6 @@
 import "server-only";
 import { keyNumbers, sectorLabel } from "@/lib/company";
-import { getAnalysesForCode, getCompanyProfile, getLatestAnalyses, getLatestSwing, getMarket, type SwingPick } from "@/lib/db";
+import { getAnalysesForCode, getCompanyProfile, getLatestAnalyses, getLatestSwing, getMarket, getTesouro, type SwingPick } from "@/lib/db";
 import { GLOSSARY } from "@/lib/glossary";
 import { getRareEarths } from "@/lib/terras-raras/load";
 import { getLiveQuotes } from "@/lib/live-quotes";
@@ -8,6 +8,7 @@ import { globalQuote, macroBrasil, macroEua } from "@/lib/market-data";
 import { searchNews } from "@/lib/news";
 import { searchKnowledge } from "@/lib/knowledge/base";
 import { fiiReport } from "@/lib/fii";
+import { fmtTesouroRate, TESOURO_FAMILIES, tesouroFamily, tesouroMinimum, tesouroSignal } from "@/lib/tesouro";
 import { getPortfolio } from "@/lib/portfolio-db";
 import { cleanFact, isMemoryType, MEMORY_TYPES } from "./memory-db";
 import { tradingStatus } from "@/lib/market";
@@ -466,6 +467,18 @@ export const TOOL_DEFS = [
   {
     type: "function",
     function: {
+      name: "tesouro",
+      description:
+        "Títulos do Tesouro Direto do último dia (Tesouro Transparente, oficial): taxa de compra, preço, investimento mínimo, vencimento, mínima e máxima de 12 meses e se a taxa está acima ou abaixo da média de 12 meses.",
+      parameters: {
+        type: "object",
+        properties: { tipo: { type: "string", enum: ["selic", "prefixado", "ipca", "renda", "educa"], description: "Filtra a família de títulos (opcional)" } },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "macro_brasil",
       description: "Juros e inflação oficiais do Brasil (Banco Central): Selic meta, CDI anualizado e IPCA de 12 meses. Use para comparar investimentos com a renda fixa (ex.: FII ou ação x CDI).",
       parameters: { type: "object", properties: {} },
@@ -562,6 +575,26 @@ const HANDLERS: Record<string, (args: Record<string, unknown>, ctx: ToolContext)
   cotacao_global: (args) => globalQuote(args.simbolo),
   macro_brasil: () => macroBrasil(),
   fii: (args) => fiiReport(args.codigo),
+  tesouro: async (args) => {
+    const all = await getTesouro();
+    if (all.length === 0) return { erro: "Taxas do Tesouro ainda não carregadas no sistema." };
+    const tipo = TESOURO_FAMILIES.some((f) => f.key === args.tipo) ? String(args.tipo) : null;
+    const titles = all.filter((t) => !tipo || tesouroFamily(t.tipo) === tipo);
+    return {
+      data_das_taxas: all[0].data,
+      titulos: titles.map((t) => ({
+        titulo: `${t.tipo} ${t.vencimento.slice(0, 4)}`,
+        vencimento: t.vencimento,
+        taxa_compra: fmtTesouroRate(t.tipo, t.taxa_compra),
+        preco_titulo: t.pu_compra,
+        investimento_minimo: tesouroMinimum(t.pu_compra),
+        taxa_12m_min_max: [t.min12m, t.max12m],
+        taxa_media_12m: t.media12m != null ? Math.round(t.media12m * 100) / 100 : null,
+        comparacao: tesouroSignal(t)?.label ?? null,
+      })),
+      fonte: "Tesouro Transparente (arquivo oficial, taxas da manhã do dia indicado; nem todo título listado está à venda).",
+    };
+  },
   macro_eua: () => macroEua(),
   noticias: (args) => searchNews(args.consulta, args.dias),
   estudar: async (args) => {

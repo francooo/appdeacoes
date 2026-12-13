@@ -169,6 +169,22 @@ export function AppHeader() {
               <T size={14} w={500}>Memória do assistente</T>
               <T size={12} color="muted">O que ele sabe sobre você</T>
             </Pressable>
+            <Pressable
+              onPress={() => {
+                setMenu(false);
+                router.push("/tesouro");
+              }}
+              accessibilityRole="button"
+              style={({ pressed }) => ({
+                paddingHorizontal: 10,
+                paddingVertical: 8,
+                borderRadius: radius.nav,
+                backgroundColor: pressed ? p.surface2 : "transparent",
+              })}
+            >
+              <T size={14} w={500}>Tesouro Direto</T>
+              <T size={12} color="muted">Taxas do dia e comparação com a média</T>
+            </Pressable>
             <Divider style={{ marginVertical: 4 }} />
             <Pressable
               onPress={() => {

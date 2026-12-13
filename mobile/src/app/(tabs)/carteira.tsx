@@ -16,6 +16,9 @@ import {
   holdingExplanation,
   PLAN_ORIGIN_LABELS,
   posNegClass,
+  RANGE52_LABELS,
+  RANGE52_TONES,
+  range52Explanation,
   rangeExplanation,
   resultExplanation,
   type PositionView,
@@ -204,6 +207,16 @@ function PositionCard({ p, onSell, onBuy, onPlan }: { p: PositionView; onSell: (
           <Level label="Alvo 2" hint={G.cartAlvo2} value={brl(p.plan?.alvo2)} color="pos" right />
         </View>
       </View>
+
+      {p.range52 ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <InfoTip text={G.cart52} size={11}>52 semanas</InfoTip>
+          <InfoTip text={range52Explanation(p.code, p.price, p.range52)} plain>
+            <T mono size={12} color="muted">{`mín. ${brl(p.range52.min)} · máx. ${brl(p.range52.max)}`}</T>
+          </InfoTip>
+          {p.range52.evento ? <Pill tone={RANGE52_TONES[p.range52.evento]}>{RANGE52_LABELS[p.range52.evento]}</Pill> : null}
+        </View>
+      ) : null}
 
       <InfoTip text={holdingExplanation(p)} plain>
       <T size={12} color="muted">

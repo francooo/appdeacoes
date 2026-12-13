@@ -50,7 +50,7 @@ export async function enableReminder() {
   for (const weekday of WEEKDAYS) {
     await Notifications.scheduleNotificationAsync({
       identifier: id(weekday),
-      content: { title: "Análise do dia pronta", body: "Toque para ver o painel de hoje.", data: { url: "/" } },
+      content: { title: "Fechamento do mercado pronto", body: "Índices, maiores altas e quedas e a análise do dia. Toque para ver o painel.", data: { url: "/" } },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
         channelId: CHANNEL,

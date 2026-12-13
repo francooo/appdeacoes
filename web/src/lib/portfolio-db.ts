@@ -1,6 +1,7 @@
 import "server-only";
 import { getLatestSwing, sql } from "@/lib/db";
 import { b3SymbolExists, getDailyCandles, getLiveQuotes } from "@/lib/live-quotes";
+import { previous52w } from "@/lib/market-data";
 import { tradingStatus } from "@/lib/market";
 import {
   DEFAULT_PRAZO,
@@ -246,7 +247,10 @@ export async function getPortfolio(userId: number): Promise<Portfolio> {
   const codes = [...new Set(trades.map((t) => t.code))];
   const positions = codes.map((c) => position(c, trades));
   const openCodes = positions.filter((p) => p.qty > 0).map((p) => p.code);
-  const quotes = openCodes.length ? await getLiveQuotes(openCodes) : {};
+  const [quotes, prev52] = await Promise.all([
+    openCodes.length ? getLiveQuotes(openCodes) : Promise.resolve({} as Awaited<ReturnType<typeof getLiveQuotes>>),
+    Promise.all(openCodes.map((c) => previous52w(c))).then((r) => Object.fromEntries(openCodes.map((c, i) => [c, r[i]]))),
+  ]);
   const status = tradingStatus();
   const today = todayBRT();
 
@@ -261,7 +265,7 @@ export async function getPortfolio(userId: number): Promise<Portfolio> {
         const limit = maxEntry(pick.stop, pick.target);
         reinforce = tg?.key === "momento" && limit != null && q.price <= limit;
       }
-      return viewPosition(p, plans[p.code] ?? null, q ? { price: q.price, time: q.time } : null, { today, reinforce });
+      return viewPosition(p, plans[p.code] ?? null, q ? { price: q.price, time: q.time } : null, { today, reinforce, prev52: prev52[p.code] });
     })
     .sort((a, b) => a.code.localeCompare(b.code));
 

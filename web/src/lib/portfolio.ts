@@ -291,6 +291,64 @@ export function positionStatus(
   return { ...common, key: "manter", label: "Manter", tone: "ne", detail: `Dentro do plano: ${parts.join("; ")}.` };
 }
 
+// ----------------------------------------------------------------------------- 52 semanas
+
+export type Range52Event = "nova_maxima" | "nova_minima" | "perto_maxima" | "perto_minima";
+
+export type Range52 = {
+  /** Mínima e máxima do ano, já contando o preço de agora. */
+  min: number;
+  max: number;
+  evento: Range52Event | null;
+};
+
+/** Distância (em %) para contar como "perto" da máxima ou da mínima do ano. */
+export const RANGE52_NEAR_PCT = 2;
+
+export const RANGE52_LABELS: Record<Range52Event, string> = {
+  nova_maxima: "Nova máxima do ano",
+  nova_minima: "Nova mínima do ano",
+  perto_maxima: "Perto da máxima do ano",
+  perto_minima: "Perto da mínima do ano",
+};
+
+/**
+ * Compara o preço de agora com a máxima e a mínima dos 12 meses anteriores
+ * (sem o pregão de hoje). Passou da máxima: nova máxima; a até 2% dela: perto.
+ */
+export function range52Event(price: number | null, prev: { min: number; max: number } | null): Range52 | null {
+  if (!ok(price) || !prev || !ok(prev.min) || !ok(prev.max) || prev.min <= 0) return null;
+  const min = Math.min(prev.min, price);
+  const max = Math.max(prev.max, price);
+  let evento: Range52Event | null = null;
+  if (price > prev.max) evento = "nova_maxima";
+  else if (price < prev.min) evento = "nova_minima";
+  else if (price >= prev.max * (1 - RANGE52_NEAR_PCT / 100)) evento = "perto_maxima";
+  else if (price <= prev.min * (1 + RANGE52_NEAR_PCT / 100)) evento = "perto_minima";
+  return { min: round2(min), max: round2(max), evento };
+}
+
+export const RANGE52_TONES: Record<Range52Event, Tone> = {
+  nova_maxima: "up",
+  nova_minima: "dn",
+  perto_maxima: "ne",
+  perto_minima: "ne",
+};
+
+/** Texto do balão das 52 semanas, com os números da própria ação. */
+export function range52Explanation(code: string, price: number | null, r: Range52 | null): string {
+  if (!r || !ok(price)) return "Sem histórico de 12 meses ou sem cotação agora: não dá para comparar com a máxima e a mínima do ano.";
+  const pos = r.max > r.min ? Math.round(((price - r.min) / (r.max - r.min)) * 100) : 50;
+  const base = `Nos últimos 12 meses, ${code} fechou entre R$ ${fmtPrice(r.min)} e R$ ${fmtPrice(r.max)}. Agora está em R$ ${fmtPrice(price)}, a ${pos}% do caminho entre a mínima e a máxima.`;
+  const extra: Record<Range52Event, string> = {
+    nova_maxima: " Passou da maior cotação do ano: sinal de força, mas também de preço esticado. Confira se o plano manda realizar.",
+    nova_minima: " Caiu abaixo da menor cotação do ano: sinal de fraqueza. Confira o stop do plano.",
+    perto_maxima: ` Está a menos de ${RANGE52_NEAR_PCT}% da máxima do ano.`,
+    perto_minima: ` Está a menos de ${RANGE52_NEAR_PCT}% da mínima do ano.`,
+  };
+  return base + (r.evento ? extra[r.evento] : "") + " Fonte: Yahoo Finance; não é recomendação.";
+}
+
 // ----------------------------------------------------------------------------- resumo
 
 export type PositionView = Position & {
@@ -306,13 +364,15 @@ export type PositionView = Position & {
   tradingDays: number | null;
   weeks: number | null;
   status: PositionStatus;
+  /** Máxima e mínima de 52 semanas; null sem cotação ou sem histórico. */
+  range52: Range52 | null;
 };
 
 export function viewPosition(
   pos: Position,
   plan: PortfolioPlan | null,
   quote: { price: number; time: string } | null,
-  opts: { today: string; reinforce?: boolean },
+  opts: { today: string; reinforce?: boolean; prev52?: { min: number; max: number } | null },
 ): PositionView {
   const price = quote?.price ?? null;
   const days = pos.openedAt ? tradingDaysBetween(pos.openedAt, opts.today) : null;
@@ -329,6 +389,7 @@ export function viewPosition(
     tradingDays: days,
     weeks: days != null ? Math.round((days / 5) * 10) / 10 : null,
     status: positionStatus(pos, plan, price, opts),
+    range52: range52Event(price, opts.prev52 ?? null),
   };
 }
 

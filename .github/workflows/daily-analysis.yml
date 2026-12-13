@@ -47,7 +47,7 @@ jobs:
           FORCE: ${{ inputs.force_b3 }}
         run: python b3/should_run.py
 
-      - name: Cotações de mercado (Ibovespa, dólar, Brent)
+      - name: Cotações de mercado (Ibovespa, IFIX, dólar, S&P 500, Brent)
         if: steps.guard.outputs.run == 'true'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
@@ -75,6 +75,13 @@ jobs:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: python b3/company_profiles.py
+
+      - name: Fechamento do dia (números do pregão + texto da Groq)
+        if: always() && steps.guard.outputs.run == 'true'
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python b3/market_close.py
 
   # ---------------------------------------------------------------- EUA (opcional)
   # Usa o daily_stock_analysis original. Ative criando a variável ENABLE_US=true.

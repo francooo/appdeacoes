@@ -129,3 +129,20 @@ export type CompanyProfile = {
   info: CompanyInfo;
   summary: CompanySummary | null;
 };
+
+/** Fechamento diário do mercado (b3/market_close.py). Variações em %. */
+export type MarketCloseItem = { codigo: string; preco: number; variacao_pct: number };
+export type MarketClose = {
+  date: string;
+  texto: string;
+  /** Modelo da IA que escreveu o texto; null quando o texto foi montado pelo script. */
+  model: string | null;
+  data: {
+    data: string;
+    indices: { simbolo: string; nome: string; data: string; fechamento: number; variacao_pct: number | null }[];
+    maiores_altas: MarketCloseItem[];
+    maiores_quedas: MarketCloseItem[];
+    acoes_acompanhadas: number;
+    swing_indicacoes: number | null;
+  };
+};

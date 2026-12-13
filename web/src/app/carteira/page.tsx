@@ -9,7 +9,7 @@ import { requireUser } from "@/lib/auth";
 import { getLatestAnalyses } from "@/lib/db";
 import { fmtIsoDay, fmtPct, fmtPrice, posNegClass } from "@/lib/format";
 import { tradingStatus } from "@/lib/market";
-import { buysSummary, holdingExplanation, PLAN_ORIGIN_LABELS, rangeExplanation, resultExplanation, type PositionView } from "@/lib/portfolio";
+import { buysSummary, holdingExplanation, PLAN_ORIGIN_LABELS, RANGE52_LABELS, RANGE52_TONES, range52Explanation, rangeExplanation, resultExplanation, type PositionView } from "@/lib/portfolio";
 import { GLOSSARY as G } from "@/lib/glossary";
 import { getPortfolio } from "@/lib/portfolio-db";
 
@@ -69,7 +69,7 @@ async function Portfolio() {
             realizar, vender ou reforçar.
           </EmptyState>
         ) : (
-          <SectionTable title="Posições" legend="Orientação calculada pelo plano de cada ação" minWidth={1280}>
+          <SectionTable title="Posições" legend="Orientação calculada pelo plano de cada ação" minWidth={1400}>
             <thead>
               <tr>
                 <th>Ação</th>
@@ -81,6 +81,7 @@ async function Portfolio() {
                 <th className="num"><InfoTip text={G.cartAlvo1}>Alvo 1</InfoTip></th>
                 <th className="num"><InfoTip text={G.cartAlvo2}>Alvo 2</InfoTip></th>
                 <th><InfoTip text={G.cartFaixas}>Faixas</InfoTip></th>
+                <th className="num"><InfoTip text={G.cart52}>52 semanas</InfoTip></th>
                 <th className="num"><InfoTip text={G.cartNaOperacao}>Na operação</InfoTip></th>
                 <th><InfoTip text={G.cartOrientacao}>Orientação</InfoTip></th>
                 <th />
@@ -195,6 +196,24 @@ function PositionRow({ p }: { p: PositionView }) {
             <span className="mt-1 block text-[11px] text-muted">
               {s.next ? `${s.next.label}: falta ${fmtPct(s.next.distPct, 1)}` : p.plan ? "Alvos atingidos" : "Sem plano"}
             </span>
+          </span>
+        </InfoTip>
+      </td>
+      <td className="num whitespace-nowrap">
+        <InfoTip text={range52Explanation(p.code, p.price, p.range52)} className="info-tip--plain">
+          <span>
+            {p.range52 ? (
+              <span className="block text-xs">
+                {fmtPrice(p.range52.min)} – {fmtPrice(p.range52.max)}
+              </span>
+            ) : (
+              "—"
+            )}
+            {p.range52?.evento && (
+              <Pill tone={RANGE52_TONES[p.range52.evento]} size="sm" className="mt-1">
+                {RANGE52_LABELS[p.range52.evento]}
+              </Pill>
+            )}
           </span>
         </InfoTip>
       </td>

@@ -3,6 +3,7 @@ import { Pressable, View } from "react-native";
 import { Sparkline } from "@/components/charts";
 import { Loading, Screen } from "@/components/layout";
 import { MarketPanel } from "@/components/market";
+import { MarketCloseCard } from "@/components/market-close-card";
 import { T } from "@/components/text";
 import {
   Card,
@@ -76,7 +77,7 @@ export default function DashboardScreen() {
     );
   }
 
-  const { analyses, sparks, market } = q.data;
+  const { analyses, sparks, market, close } = q.data;
   const status = tradingStatus();
   const rows = analyses.map((a) => ({ a, d: rowData(a) }));
   const lastUpdate = analyses.reduce<string | null>((max, a) => (!max || a.created_at > max ? a.created_at : max), null);
@@ -94,6 +95,16 @@ export default function DashboardScreen() {
         }
       />
       <MarketPanel quotes={market} status={status} />
+      <MarketCloseCard close={close} />
+      <Pressable onPress={() => router.push("/tesouro")} accessibilityRole="button">
+        <Card style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <T size={15} w={600}>Tesouro Direto</T>
+            <T size={12} color="muted">Taxas do dia, Selic e CDI e comparação com a média de 12 meses</T>
+          </View>
+          <T size={18} color="muted">›</T>
+        </Card>
+      </Pressable>
 
       {rows.length === 0 ? (
         <EmptyState title="Nenhuma análise ainda">
