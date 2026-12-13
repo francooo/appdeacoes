@@ -1,6 +1,6 @@
 import "server-only";
 import { keyNumbers, sectorLabel } from "@/lib/company";
-import { getAnalysesForCode, getCompanyProfile, getLatestAnalyses, getLatestSwing, getMarket, getTesouro, type SwingPick } from "@/lib/db";
+import { getAnalysesForCode, getCompanyProfile, getCvmDocuments, getLatestAnalyses, getLatestSwing, getMarket, getTesouro, type SwingPick } from "@/lib/db";
 import { GLOSSARY } from "@/lib/glossary";
 import { getRareEarths } from "@/lib/terras-raras/load";
 import { getLiveQuotes } from "@/lib/live-quotes";
@@ -467,6 +467,22 @@ export const TOOL_DEFS = [
   {
     type: "function",
     function: {
+      name: "comunicados",
+      description:
+        "Fatos relevantes, comunicados ao mercado, avisos aos acionistas (proventos) e relatórios de proventos enviados à CVM por uma ação da carteira ou do swing, com resumo e link do documento. Cobre as ações acompanhadas pelo sistema; atualiza uma vez por dia.",
+      parameters: {
+        type: "object",
+        properties: {
+          codigo: { type: "string", description: "Código da ação, ex.: PETR4" },
+          dias: { type: "number", description: "Quantos dias para trás (padrão 30, máximo 180)" },
+        },
+        required: ["codigo"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "tesouro",
       description:
         "Títulos do Tesouro Direto do último dia (Tesouro Transparente, oficial): taxa de compra, preço, investimento mínimo, vencimento, mínima e máxima de 12 meses e se a taxa está acima ou abaixo da média de 12 meses.",
@@ -575,6 +591,28 @@ const HANDLERS: Record<string, (args: Record<string, unknown>, ctx: ToolContext)
   cotacao_global: (args) => globalQuote(args.simbolo),
   macro_brasil: () => macroBrasil(),
   fii: (args) => fiiReport(args.codigo),
+  comunicados: async (args) => {
+    const code = String(args.codigo ?? "").trim().toUpperCase().replace(/\.SA$/, "");
+    if (!/^[A-Z]{4}\d{1,2}$/.test(code)) return { erro: "Código inválido. Use o código da B3 (ex.: PETR4)." };
+    const dias = Math.min(180, Math.max(1, Number(args.dias) || 30));
+    const docs = await getCvmDocuments([code], dias, 8);
+    if (docs.length === 0) {
+      return {
+        documentos: [],
+        aviso: `Nenhum documento de ${code} nos últimos ${dias} dias no sistema. O sistema só acompanha as ações da carteira e do swing; para outras, sugira o site da CVM (rad.cvm.gov.br).`,
+      };
+    }
+    return {
+      documentos: docs.map((d) => ({
+        data_entrega: d.data_entrega,
+        categoria: d.categoria,
+        assunto: d.assunto,
+        resumo: d.resumo ?? "sem resumo (PDF não lido)",
+        link: d.link,
+      })),
+      fonte: "CVM (documentos da companhia); resumos da IA a partir do PDF.",
+    };
+  },
   tesouro: async (args) => {
     const all = await getTesouro();
     if (all.length === 0) return { erro: "Taxas do Tesouro ainda não carregadas no sistema." };

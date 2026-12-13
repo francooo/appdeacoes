@@ -212,3 +212,28 @@ CREATE TABLE IF NOT EXISTS tesouro_daily (
     PRIMARY KEY (tipo, vencimento, data)
 );
 CREATE INDEX IF NOT EXISTS ix_tesouro_daily_data ON tesouro_daily (data);
+
+-- Fatos relevantes e comunicados à CVM (b3/cvm_documents.py) das ações da carteira e
+-- do swing, com resumo da IA. Fonte: CVM Dados Abertos (IPE). Só insere; nada é apagado.
+CREATE TABLE IF NOT EXISTS cvm_documents (
+    protocolo          TEXT NOT NULL,
+    versao             INTEGER NOT NULL DEFAULT 1,
+    cnpj               TEXT NOT NULL,
+    empresa            TEXT,
+    codigos            TEXT[] NOT NULL,
+    categoria          TEXT NOT NULL,
+    tipo               TEXT,
+    especie            TEXT,
+    assunto            TEXT,
+    data_referencia    DATE,
+    data_entrega       DATE NOT NULL,
+    link               TEXT NOT NULL,
+    resumo             TEXT,
+    resumo_model       TEXT,
+    resumido_em        TIMESTAMPTZ,
+    resumo_tentativas  INTEGER NOT NULL DEFAULT 0,
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (protocolo, versao)
+);
+CREATE INDEX IF NOT EXISTS ix_cvm_documents_codigos ON cvm_documents USING GIN (codigos);
+CREATE INDEX IF NOT EXISTS ix_cvm_documents_entrega ON cvm_documents (data_entrega DESC);

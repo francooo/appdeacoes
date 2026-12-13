@@ -2,6 +2,7 @@ import { useState, type ComponentProps, type ReactNode } from "react";
 import { Alert, Modal, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Loading, Screen } from "@/components/layout";
+import { CvmDocItem } from "@/components/cvm-docs";
 import { InfoTip } from "@/components/market";
 import { T } from "@/components/text";
 import { Card, Disclaimer, EmptyState, ErrorState, PageTitle, Pill } from "@/components/ui";
@@ -9,6 +10,7 @@ import { api, type PlanInput, type Portfolio, type TradeInput } from "@/lib/api"
 import { usePortfolio, usePortfolioMutation } from "@/lib/queries";
 import {
   buysSummary,
+  docsFor,
   fmtIsoDay,
   fmtPct,
   fmtPrice,
@@ -21,6 +23,7 @@ import {
   range52Explanation,
   rangeExplanation,
   resultExplanation,
+  type CvmDocument,
   type PositionView,
 } from "@/lib/shared";
 import { radius, usePalette } from "@/theme";
@@ -75,6 +78,7 @@ export default function PortfolioScreen() {
             <PositionCard
               key={p.code}
               p={p}
+              lastDoc={docsFor(p.code, data.docs ?? [])[0]}
               onSell={() => setForm({ kind: "trade", code: p.code, side: "venda", maxQty: p.qty })}
               onBuy={() => setForm({ kind: "trade", code: p.code, side: "compra" })}
               onPlan={() => setForm({ kind: "plan", position: p })}
@@ -150,7 +154,19 @@ function Link({ label, onPress }: { label: string; onPress: () => void }) {
   );
 }
 
-function PositionCard({ p, onSell, onBuy, onPlan }: { p: PositionView; onSell: () => void; onBuy: () => void; onPlan: () => void }) {
+function PositionCard({
+  p,
+  lastDoc,
+  onSell,
+  onBuy,
+  onPlan,
+}: {
+  p: PositionView;
+  lastDoc?: CvmDocument;
+  onSell: () => void;
+  onBuy: () => void;
+  onPlan: () => void;
+}) {
   const pal = usePalette();
   const s = p.status;
   return (
@@ -225,6 +241,13 @@ function PositionCard({ p, onSell, onBuy, onPlan }: { p: PositionView; onSell: (
         {s.next ? ` · ${s.next.label}: falta ${fmtPct(s.next.distPct, 1)}` : ""}
       </T>
       </InfoTip>
+
+      {lastDoc ? (
+        <View style={{ gap: 4, borderTopWidth: 1, borderTopColor: pal.line, paddingTop: 10 }}>
+          <T size={11} color="muted">Último comunicado à CVM (30 dias)</T>
+          <CvmDocItem d={lastDoc} />
+        </View>
+      ) : null}
 
       <View style={{ flexDirection: "row", gap: 18, flexWrap: "wrap" }}>
         <Link label="Vender" onPress={onSell} />

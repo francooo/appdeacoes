@@ -81,6 +81,7 @@ Regras:
   painel/análise diária → "painel_acoes"; terras raras → "terras_raras"; significado de termo ou coluna → "explicar_termo";
   fundo imobiliário (FII, código XXXX11) → "fii"; para comparar com a renda fixa, junte "macro_brasil";
   ativo fora do swing/painel (ações de fora, ETFs, REITs, índices, moedas, ouro, cripto) → "cotacao_global";
+  fato relevante, comunicado, aviso de dividendos/JCP de uma ação → "comunicados" (cite data e dê o link);
   Tesouro Direto (taxas, qual título, quanto paga) → "tesouro" (junte "macro_brasil" para comparar com Selic/CDI);
   juros, inflação ou comparação com a renda fixa → "macro_brasil"; juros/economia dos EUA → "macro_eua";
   conceito de investimento (como funciona FII/REIT/ETF/Tesouro, imposto de renda, P/VP, DY, diversificação) → "estudar";

@@ -1,0 +1,44 @@
+name: CVM · fatos relevantes e comunicados
+
+# Busca os fatos relevantes, comunicados ao mercado, avisos aos acionistas e
+# relatórios de proventos das ações da carteira e do swing (CVM Dados Abertos,
+# gratuito e oficial) e grava um resumo da Groq de cada documento novo.
+# A CVM atualiza o arquivo uma vez por dia, de madrugada: a execução da manhã pega
+# o dia anterior; a da noite pega as ações novas que entraram no swing do dia.
+#
+# Segredos: DATABASE_URL e GROQ_API_KEY.
+
+on:
+  schedule:
+    # Segunda a sábado 11:00 UTC (08:00 em Brasília).
+    - cron: '0 11 * * 1-6'
+    # Segunda a sexta 23:00 UTC (20:00 em Brasília), depois do swing do dia.
+    - cron: '0 23 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cvm-documents
+  cancel-in-progress: false
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependências
+        run: pip install "psycopg[binary]>=3.2" "openai>=1.40" "pypdf>=4.0"
+
+      - name: Buscar documentos e resumir
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: python b3/cvm_documents.py

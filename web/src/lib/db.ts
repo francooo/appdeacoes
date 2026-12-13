@@ -11,6 +11,7 @@ import type {
   SwingRun,
 } from "./types";
 
+import type { CvmDocument } from "./cvm";
 import type { TesouroTitle } from "./tesouro";
 
 export type * from "./types";
@@ -183,4 +184,25 @@ export async function getTesouro(): Promise<TesouroTitle[]> {
   } catch {
     return []; // tabela ainda não criada
   }
+}
+
+/**
+ * Documentos da CVM (b3/cvm_documents.py) das ações pedidas, nos últimos `days` dias,
+ * do mais novo para o mais antigo. Lista vazia sem tabela.
+ */
+export async function getCvmDocuments(codes: string[], days = 30, limit = 100): Promise<CvmDocument[]> {
+  if (codes.length === 0) return [];
+  let rows: CvmDocument[];
+  try {
+    rows = (await sql`
+      SELECT DISTINCT ON (protocolo) protocolo, versao, codigos, empresa, categoria, assunto,
+             data_entrega::text AS data_entrega, link, resumo
+      FROM cvm_documents
+      WHERE codigos && ${codes}::text[] AND data_entrega >= current_date - ${days}::int
+      ORDER BY protocolo, versao DESC
+    `) as CvmDocument[];
+  } catch {
+    return []; // tabela ainda não criada
+  }
+  return rows.sort((a, b) => b.data_entrega.localeCompare(a.data_entrega)).slice(0, limit);
 }

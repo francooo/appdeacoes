@@ -1,5 +1,6 @@
 import "server-only";
-import { getLatestSwing, sql } from "@/lib/db";
+import { getCvmDocuments, getLatestSwing, sql } from "@/lib/db";
+import type { CvmDocument } from "@/lib/cvm";
 import { b3SymbolExists, getDailyCandles, getLiveQuotes } from "@/lib/live-quotes";
 import { previous52w } from "@/lib/market-data";
 import { tradingStatus } from "@/lib/market";
@@ -238,6 +239,8 @@ export type Portfolio = {
   open: PositionView[];
   closed: { code: string; realized: number; lastTradeAt: string | null }[];
   trades: Trade[];
+  /** Fatos relevantes e comunicados à CVM das posições abertas (30 dias). */
+  docs: CvmDocument[];
   totals: { invested: number; marketValue: number | null; openResult: number | null; realized: number };
   marketOpen: boolean;
 };
@@ -247,9 +250,10 @@ export async function getPortfolio(userId: number): Promise<Portfolio> {
   const codes = [...new Set(trades.map((t) => t.code))];
   const positions = codes.map((c) => position(c, trades));
   const openCodes = positions.filter((p) => p.qty > 0).map((p) => p.code);
-  const [quotes, prev52] = await Promise.all([
+  const [quotes, prev52, docs] = await Promise.all([
     openCodes.length ? getLiveQuotes(openCodes) : Promise.resolve({} as Awaited<ReturnType<typeof getLiveQuotes>>),
     Promise.all(openCodes.map((c) => previous52w(c))).then((r) => Object.fromEntries(openCodes.map((c, i) => [c, r[i]]))),
+    getCvmDocuments(openCodes, 30),
   ]);
   const status = tradingStatus();
   const today = todayBRT();
@@ -280,6 +284,7 @@ export async function getPortfolio(userId: number): Promise<Portfolio> {
     open,
     closed,
     trades,
+    docs,
     totals: {
       invested,
       marketValue,

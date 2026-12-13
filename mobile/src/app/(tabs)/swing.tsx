@@ -26,6 +26,9 @@ import {
 import { useSwing } from "@/lib/queries";
 import {
   confidenceLabel,
+  cvmTitle,
+  docsFor,
+  type CvmDocument,
   fmtCompact,
   fmtDateTime,
   fmtDayMonth,
@@ -86,6 +89,7 @@ export default function SwingScreen() {
   }
   const { swing, sparks, market } = q.data;
   const live = q.data.live ?? {};
+  const docs = q.data.docs ?? [];
   const plan = swing ? planDate(swing.picks) : null;
   const status = tradingStatus();
 
@@ -107,7 +111,7 @@ export default function SwingScreen() {
       {!swing ? (
         <EmptyState title="Nenhuma varredura ainda">O screener roda junto com a análise diária no GitHub Actions.</EmptyState>
       ) : (
-        <Content run={swing.run} picks={swing.picks} sparks={sparks} live={live} plan={plan} marketOpen={status.open} />
+        <Content run={swing.run} picks={swing.picks} sparks={sparks} live={live} docs={docs} plan={plan} marketOpen={status.open} />
       )}
 
       <Disclaimer>
@@ -123,6 +127,7 @@ function Content({
   picks,
   sparks,
   live,
+  docs,
   plan,
   marketOpen,
 }: {
@@ -130,6 +135,7 @@ function Content({
   picks: SwingPick[];
   sparks: Record<string, number[]>;
   live: Record<string, LiveQuote>;
+  docs: CvmDocument[];
   plan: string | null;
   marketOpen: boolean;
 }) {
@@ -178,7 +184,7 @@ function Content({
       </Collapsible>
 
       {selected.map((p) => (
-        <PickCard key={p.code} p={p} spark={sparks[p.code] ?? []} quote={live[p.code]} plan={plan} day={day} marketOpen={marketOpen} />
+        <PickCard key={p.code} p={p} spark={sparks[p.code] ?? []} quote={live[p.code]} plan={plan} day={day} marketOpen={marketOpen} newDoc={docsFor(p.code, docs)[0]} />
       ))}
 
       <Ranking picks={picks} live={live} plan={plan} day={day} marketOpen={marketOpen} />
@@ -210,7 +216,9 @@ function PickCard({
   plan,
   day,
   marketOpen,
+  newDoc,
 }: {
+  newDoc?: CvmDocument;
   p: SwingPick;
   spark: number[];
   quote?: LiveQuote;
@@ -237,6 +245,11 @@ function PickCard({
             <T mono size={13} color="muted">#{p.rank}</T>
             <CompanyCode p={p} size={18} quote={quote} day={day} marketOpen={marketOpen} />
             {p.setup ? <Tag>{p.setup}</Tag> : null}
+            {newDoc ? (
+              <InfoTip text={`${cvmTitle(newDoc)} (${newDoc.data_entrega.slice(8, 10)}/${newDoc.data_entrega.slice(5, 7)}). ${newDoc.resumo ?? "Sem resumo; veja o documento na página da ação."} Fonte: CVM.`} plain>
+                <Pill tone="up" size="sm">Comunicado novo</Pill>
+              </InfoTip>
+            ) : null}
           </View>
           {p.name ? <T size={13} color="muted" numberOfLines={1} style={{ marginTop: 2 }}>{p.name}</T> : null}
         </View>

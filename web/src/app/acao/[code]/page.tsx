@@ -10,7 +10,8 @@ import { RangeBar, rangePosition } from "@/components/range-bar";
 import { ScoreBadge } from "@/components/score-badge";
 import { Card, Disclaimer, Pill, RiskRewardBar, ScoreChip, SectionTable } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
-import { getAnalysesForCode, getDailyBars, getLatestAnalyses, getMarket } from "@/lib/db";
+import { getAnalysesForCode, getCvmDocuments, getDailyBars, getLatestAnalyses, getMarket } from "@/lib/db";
+import { CvmDocList } from "@/components/cvm-docs";
 import { LINK_LABELS } from "@/lib/terras-raras";
 import { rareEarthLinksFor } from "@/lib/terras-raras/load";
 import {
@@ -89,11 +90,12 @@ export default function StockPage({ params }: PageProps<"/acao/[code]">) {
 async function StockDetail({ params }: { params: Promise<{ code: string }> }) {
   const user = await requireUser();
   const code = decodeURIComponent((await params).code);
-  const [history, bars, analyses, market] = await Promise.all([
+  const [history, bars, analyses, market, docs] = await Promise.all([
     getAnalysesForCode(code),
     getDailyBars(code),
     getLatestAnalyses(),
     getMarket(),
+    getCvmDocuments([code.toUpperCase()], 180, 10),
   ]);
   if (history.length === 0) notFound();
   const status = tradingStatus();
@@ -523,6 +525,10 @@ async function StockDetail({ params }: { params: Promise<{ code: string }> }) {
             ))}
           </tbody>
         </SectionTable>
+
+        <Card title="Comunicados à CVM · últimos 6 meses">
+          <CvmDocList docs={docs} />
+        </Card>
 
         <Disclaimer>
           Conteúdo gerado por IA a partir de dados do Yahoo Finance. Não é recomendação de investimento.

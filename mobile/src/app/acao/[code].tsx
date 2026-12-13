@@ -23,7 +23,8 @@ import {
   useTone,
 } from "@/components/ui";
 import { ApiError } from "@/lib/api";
-import { useRareEarths, useStock } from "@/lib/queries";
+import { useCvmDocs, useRareEarths, useStock } from "@/lib/queries";
+import { CvmDocList } from "@/components/cvm-docs";
 import {
   actionTone,
   checklistItem,
@@ -492,6 +493,8 @@ function Detail({ history, bars, market }: { history: Analysis[]; bars: DailyBar
         ))}
       </Card>
 
+      <CvmCard code={latest.code} />
+
       <Disclaimer>Conteúdo gerado por IA a partir de dados do Yahoo Finance. Não é recomendação de investimento.</Disclaimer>
     </>
   );
@@ -607,6 +610,17 @@ function HistCell({ label, value, color, sans, flex = 1 }: { label: string; valu
 }
 
 /** Vínculos da ação com terras raras (mesma base da aba Terras). Some se não houver. */
+/** Fatos relevantes e comunicados à CVM dos últimos 6 meses (some se a rota falhar). */
+function CvmCard({ code }: { code: string }) {
+  const q = useCvmDocs(code);
+  if (!q.data) return null;
+  return (
+    <Card title="Comunicados à CVM · 6 meses">
+      <CvmDocList docs={q.data.docs} />
+    </Card>
+  );
+}
+
 function RareEarthCard({ code }: { code: string }) {
   const q = useRareEarths();
   const company = q.data?.companies.find((c) => c.naB3 && c.ticker === code);

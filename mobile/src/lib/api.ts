@@ -1,4 +1,4 @@
-import type { Analysis, CompanyProfile, DailyBar, PositionView, Trade, LiveQuote, MacroRates, MarketClose, MarketQuote, TesouroTitle, RareEarthData, SwingPick, SwingRun, TradingStatus } from "./shared";
+import type { Analysis, CompanyProfile, CvmDocument, DailyBar, PositionView, Trade, LiveQuote, MacroRates, MarketClose, MarketQuote, TesouroTitle, RareEarthData, SwingPick, SwingRun, TradingStatus } from "./shared";
 
 /** URL do deploy da Vercel (mobile/.env). O app nunca fala direto com o banco. */
 const BASE = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
@@ -69,6 +69,8 @@ export type Swing = {
   sparks: Record<string, number[]>;
   /** Cotação de agora por código (ausente em caches salvos antes desta versão). */
   live?: Record<string, LiveQuote>;
+  /** Documentos à CVM dos últimos 3 dias das ações do swing. */
+  docs?: CvmDocument[];
 };
 
 export type ChatTurn = { role: "user" | "assistant"; content: string };
@@ -87,6 +89,8 @@ export type Portfolio = {
   open: PositionView[];
   closed: { code: string; realized: number; lastTradeAt: string | null }[];
   trades: Trade[];
+  /** Fatos relevantes e comunicados à CVM das posições abertas (30 dias). */
+  docs?: CvmDocument[];
   totals: { invested: number; marketValue: number | null; openResult: number | null; realized: number };
   marketOpen: boolean;
 };
@@ -127,6 +131,7 @@ export const api = {
   dashboard: () => request<Dashboard>("/dashboard"),
   stock: (code: string) => request<StockDetail>(`/stocks/${encodeURIComponent(code)}`),
   swing: () => request<Swing>("/swing"),
+  cvmDocs: (code: string) => request<{ docs: CvmDocument[] }>(`/cvm/documents?code=${encodeURIComponent(code)}&days=180`),
   company: (code: string) => request<{ profile: CompanyProfile }>(`/companies/${encodeURIComponent(code)}`),
   assistant: (messages: ChatTurn[], contexto?: ScreenContext) =>
     request<AssistantReply>("/assistant", { method: "POST", body: JSON.stringify({ messages, contexto }) }),

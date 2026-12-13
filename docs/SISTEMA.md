@@ -121,10 +121,11 @@ flowchart TD
     subgraph B3["Job b3 (sempre)"]
         S1["Instala b3/requirements.txt"] --> G{"should_run.py<br/>pregão já analisado?"}
         G -- sim --> FIM["Pula os passos (segundos)"]
-        G -- não --> S0["market_snapshot.py<br/>(Ibovespa, dólar, Brent)"]
+        G -- não --> S0["market_snapshot.py<br/>(Ibovespa, IFIX, dólar, S&P 500, Brent)"]
         S0 --> S2["analyze_b3.py<br/>(lista B3_STOCK_LIST)<br/>(roda mesmo se o passo anterior falhar)"]
         S2 --> S3["swing_screener.py<br/>(roda mesmo se o passo anterior falhar)"]
         S3 --> S4["company_profiles.py"]
+        S4 --> S5["market_close.py<br/>(fechamento do dia)"]
     end
 
     B3 --> Q{"ENABLE_US == 'true'?"}
@@ -263,6 +264,8 @@ Alimenta o painel de mercado do app (cabeçalho das telas e login).
 | Ibovespa | `^BVSP` | `127.854` (pontos, sem casas decimais) |
 | Dólar comercial | `BRL=X` | `R$ 5,41` |
 | Petróleo Brent | `BZ=F` | `US$ 68,40` |
+| IFIX | `IFIX.SA` | só no fechamento do dia (3.7) |
+| S&P 500 | `^GSPC` | só no fechamento do dia (3.7) |
 
 - Baixa 3 meses de cada indicador e grava os **últimos 60 pregões** em `market_daily` (upsert).
 - Um indicador com erro não derruba os outros; o script só falha se todos falharem.
@@ -280,6 +283,26 @@ Passo do workflow diário, depois do screener. Para cada ação da última varre
 3. grava em `company_profiles`. Se a IA falhar, mantém o resumo anterior.
 
 Com códigos na linha de comando (`python b3/company_profiles.py EMBJ3`), renova só essas ações. Usado pelo modal "Sobre a empresa" do swing trade.
+
+### 3.7 Fechamento do dia (`b3/market_close.py`)
+
+Último passo do workflow diário. Junta o que já está no banco: a variação do dia do Ibovespa, IFIX, dólar, S&P 500 e Brent (`market_daily`), as 3 maiores altas e quedas entre as ações acompanhadas (`stock_daily` do último pregão) e quantas ações o swing indicou. A Groq escreve 3 a 4 frases **só com esses números** (não calcula, não inventa causa, não recomenda); sem Groq, o script monta o texto sozinho. Grava em `market_close` (um registro por pregão). O S&P 500 pode sair parcial, porque a bolsa americana fecha depois da coleta. `--dry-run` mostra o texto sem gravar.
+
+### 3.8 Fatos relevantes e comunicados da CVM (`b3/cvm_documents.py`)
+
+Workflow `cvm-documents.yml`: segunda a sábado às 08h e segunda a sexta às 20h (Brasília).
+
+1. Ações acompanhadas: códigos com posição aberta em `portfolio_trades` (só o código; nenhum dado de usuário sai do banco) mais as ações da última varredura do swing.
+2. Código → CNPJ pela FCA da CVM (`fca_cia_aberta_AAAA.zip`, arquivo `valor_mobiliario`). Código fora da FCA usa outro do mesmo prefixo (PETR4 → PETR3); FII e BDR ficam de fora.
+3. Documentos do IPE (`ipe_cia_aberta_AAAA.zip`) entregues nos últimos 7 dias nas categorias Fato Relevante, Comunicado ao Mercado, Aviso aos Acionistas e Relatório Proventos. A CVM atualiza o arquivo uma vez por dia, de madrugada: um documento aparece no dia seguinte.
+4. Grava em `cvm_documents` (chave protocolo + versão; só insere).
+5. Resume até 30 documentos novos por execução: baixa o PDF (até 10 MB, 20 páginas), extrai o texto com `pypdf` e pede à Groq 3 a 5 frases sem recomendação. PDF escaneado fica sem resumo, só com o link. Até 3 tentativas por documento.
+
+`--dry-run --days 30` lista os documentos sem gravar; códigos na linha de comando limitam a busca a essas ações.
+
+### 3.9 Tesouro Direto (`b3/tesouro_direto.py`)
+
+Workflow `tesouro-direto.yml`: segunda a sábado às 11h (Brasília). Baixa o arquivo oficial `PrecoTaxaTesouroDireto.csv` do Tesouro Transparente (atualizado todo dia útil com o dia anterior) e grava em `tesouro_daily` taxa e PU de compra e de venda de cada título. A primeira carga leva 400 dias; as seguintes, os últimos 15 (upsert, nada é apagado). O JSON do site do Tesouro responde 403 para robôs e não é usado.
 
 ## 4. Banco de dados
 
@@ -576,7 +599,12 @@ Tela dividida em duas metades (no celular, empilhadas: formulário primeiro).
 
 **Grade dos cards:** colunas automáticas de no mínimo 340 px. Isso dá 1 coluna no celular, 2 em telas médias e 3 em telas largas.
 
+**Fechamento do dia** (`components/market-close-card.tsx`): card logo abaixo do título com a variação do dia dos índices, o texto do fechamento (3.7) e as maiores altas e quedas entre as ações acompanhadas. Some enquanto `market_close` estiver vazia.
+
 ### 6.3 Detalhe da ação (`/acao/[code]`)
+
+**Comunicados à CVM:** no fim da página, os fatos relevantes e comunicados dos últimos 6 meses (3.8), com o resumo ao clicar e o link do PDF. Só há documentos das ações da carteira e do swing.
+
 
 **Fonte de dados:** até 30 análises da ação (a mais recente é a principal) e 60 pregões de cotações. Um código sem análises leva à página 404.
 
@@ -737,6 +765,8 @@ Conversa para tirar dúvidas sobre as ações, principalmente "com este preço, 
     - `macro_eua()`: FRED (Fed Funds, Treasury de 10 anos, desemprego e CPI de 12 meses calculado pelo sistema). Precisa de `FRED_API_KEY`;
     - `fii(codigo)`: informe mensal da CVM (tabela `fii_monthly`: patrimônio, VP/cota, cotistas, segmento, gestão, taxa) com preço e proventos de 12 meses do Yahoo. P/VP e DY de 12 meses são calculados pelo sistema (`lib/fii.ts`). O campo "dividend yield" da CVM não é usado: é só a rentabilidade efetiva menos a patrimonial e chega a ficar negativo;
     - `noticias(consulta, dias?)`: Tavily (se houver `TAVILY_API_KEY`) ou o RSS público do Google News, com veículo, data e link; no máximo 3 buscas por pergunta (`lib/news.ts`);
+    - `tesouro(tipo?)`: títulos do Tesouro Direto do último dia (`tesouro_daily`): taxa, preço, mínimo, faixa de 12 meses e comparação com a média;
+    - `comunicados(codigo, dias?)`: fatos relevantes e comunicados à CVM com resumo e link (`cvm_documents`); só das ações da carteira e do swing;
     - `estudar(tema)`: base curada em `lib/knowledge/base.ts` (FIIs, REITs, ETFs, BDRs, Selic/CDI, Tesouro, FGC, imposto de renda, diversificação, indicadores). Busca por palavras sem acento, com relevância mínima. Mudança entra por PR; trechos de imposto dizem a lei e a vigência e mandam conferir na Receita.
   - **Memória** (`propor_memoria`, só oferecida com a memória ligada): veja "Memória" abaixo.
 - **Memória do assistente** (`lib/assistant/memory-db.ts`):
@@ -750,7 +780,7 @@ Conversa para tirar dúvidas sobre as ações, principalmente "com este preço, 
 - **Contexto da tela:** a rota aceita `contexto: { tela, codigo? }` (telas: painel, swing, carteira, terras-raras, acao, buscar; código no formato B3; qualquer outra coisa é ignorada). O texto de instruções diz onde o usuário está, para que perguntas como "essa ação" ou "essa faixa" se resolvam sem repetir o código.
 - **Laço** (`lib/assistant/agent.ts`): até 6 rodadas de ferramenta por pergunta e as últimas 12 mensagens de histórico. A resposta começa pela conclusão, explica em 2 a 4 linhas e termina com "Não é recomendação de investimento.".
 - **Proteções:** só usuário logado; 20 perguntas por hora por usuário (em memória); até 2.000 caracteres por mensagem; a IA não recebe nome, e-mail, banco nem chaves.
-- **Configuração:** `GROQ_API_KEY` nas variáveis da Vercel. Opcionais: `TAVILY_API_KEY` (notícias; sem ela usa o Google News) e `FRED_API_KEY` (macro dos EUA). O workflow `fii-monthly.yml` (domingos, 09:00 em Brasília) carrega o informe dos FIIs com `b3/fii_monthly.py` e usa o segredo `DATABASE_URL`.
+- **Configuração:** `GROQ_API_KEY` nas variáveis da Vercel. Os workflows `tesouro-direto.yml` e `cvm-documents.yml` (3.8 e 3.9) carregam os dados de `tesouro` e `comunicados`. Opcionais: `TAVILY_API_KEY` (notícias; sem ela usa o Google News) e `FRED_API_KEY` (macro dos EUA). O workflow `fii-monthly.yml` (domingos, 09:00 em Brasília) carrega o informe dos FIIs com `b3/fii_monthly.py` e usa o segredo `DATABASE_URL`.
 - **Web:** botão flutuante "Assistente" no canto inferior direito de todas as páginas logadas (`components/assistant-launcher.tsx`, montado no layout raiz, some em `/login`). Abre um painel lateral com o `AssistantChat`; a conversa continua ao trocar de página. O contexto da tela vem da URL (`/`, `/swing`, `/carteira`, `/terras-raras`, `/acao/[code]`) e muda as sugestões. Fecha com Esc, "Fechar" ou clique fora. Qualquer componente abre o painel com `openAssistant(codigo)`; o modal "Sobre a empresa" usa isso. `/assistente` redireciona para o painel.
 - **App:** botão flutuante (`components/assistant-fab.tsx`, montado na raiz só com sessão e fora do bloqueio) acima da barra de abas e no detalhe da ação. Abre o painel `components/assistant-panel.tsx` como camada da própria tela (`View` absoluta, sem `Modal`, para o ajuste do teclado funcionar: espaço embaixo = altura do teclado). A conversa continua ao fechar e reabrir; sair da conta a apaga. O contexto da tela vem de `useSegments()`/`useGlobalSearchParams()`. O Voltar do Android fecha o painel. A folha "Sobre a empresa" abre o painel com o código (`lib/assistant-context.tsx`). Sem internet, o painel avisa que precisa de conexão.
 - **Teclado:** no Android (edge-to-edge, padrão do Expo SDK 58) o sistema não empurra a tela quando o teclado abre. O app usa `react-native-keyboard-controller` (`KeyboardProvider` na raiz, com `statusBarTranslucent` e `navigationBarTranslucent`). No Assistente, o espaço aberto embaixo é **altura do teclado − altura da barra de abas** (`components/tab-bar.ts`), os dois vindos dos insets do sistema, sem medir posição de tela; assim o campo fica colado no topo do teclado. No login, o `KeyboardAvoidingView` da biblioteca usa `automaticOffset` (posição real na tela).
@@ -762,11 +792,17 @@ Registro das suas compras e vendas e acompanhamento de cada ação pelas faixas 
 - **Posição** (`web/src/lib/portfolio.ts`, compartilhado com o app): preço médio ponderado das compras (a venda não muda o médio), lucro realizado nas vendas e ciclos (ao zerar, a próxima compra abre um preço médio novo). Lançamento errado é **anulado** (`revoked_at`) e fica no histórico; não dá para anular se uma venda posterior ficar maior que a posição.
 - **Plano** (stop, alvo 1, alvo 2, prazo, padrão 15 pregões = 3 semanas): criado na primeira compra do ciclo. Copia o plano do swing do dia se a ação estiver nele; senão usa a regra do screener sobre o preço da compra (stop = maior entre a mínima de 10 dias e preço − 2×ATR, mínimo 1,5% de distância; alvos 2R e 3R) com velas do Yahoo (`getDailyCandles`). Editável ("Definido por você") ou recalculável.
 - **Orientação**, por prioridade: Stop atingido: vender → Alvo 2 atingido: vender o restante → Alvo 1 atingido: realizar parcial (e subir o stop para o preço médio) → Momento de reforço (ação no swing de hoje com gatilho "Momento de entrada" e abaixo da entrada máxima) → Prazo vencido: reavaliar → Manter (com quanto falta para a próxima faixa e para o stop). Regras fixas, sem IA.
+- **52 semanas:** para cada posição, a mínima e a máxima de fechamento dos 12 meses anteriores (Yahoo, `previous52w` em `lib/market-data.ts`). `range52Event` marca "Nova máxima/mínima do ano" quando o preço de agora passa do limite e "Perto" a menos de 2%. Coluna "52 semanas" na web e linha no cartão do app.
+- **Comunicados:** a resposta da carteira traz `docs`, os documentos à CVM das posições abertas nos últimos 30 dias (3.8). Web: cartão "Fatos relevantes e comunicados" abaixo das posições. App: o último comunicado aparece no cartão da ação.
 - **Tela:** resumo (investido, valor agora, resultado em aberto e realizado), tabela de posições com barra do stop ao alvo 2, pregões e semanas na operação, orientação com balão explicativo e os botões Vender, Comprar mais e Editar plano; histórico com Anular; encerradas. Formulários em `components/portfolio-forms.tsx`, gravando por Server Actions (`app/carteira/actions.ts`) com `refresh()`.
 
 - **App:** aba "Carteira" (`mobile/src/app/(tabs)/carteira.tsx`) com o resumo, um cartão por posição (orientação em destaque, barra stop → alvo 2, pregões e semanas) e os links Vender, Comprar mais e Editar plano. Os formulários abrem no alto da tela (o teclado, que sobe de baixo, não os cobre). "Buscar" saiu da barra de abas e abre pela lupa do cabeçalho.
 - **Build do APK:** o SDK 58 liga o R8 (`android.enableMinifyInReleaseBuilds=true`). O `expo-background-task` usa o WorkManager, que cria o banco Room e os workers por reflexão; sem regras de preservação o R8 removeu esses construtores e o APK 107 fechava ao abrir. As regras ficam em `app.json` (`expo-build-properties` → `android.extraProguardRules`). O workflow do APK tem o job `smoke`, que abre o app num emulador Android e falha se ele fechar; o workflow `apk-smoke-test.yml` faz o mesmo para uma Release já publicada.
-- **Avisos no celular** (`mobile/src/lib/portfolio-alerts.ts`): interruptor "Avisos da carteira" no menu da conta. Registra uma tarefa de segundo plano (`expo-background-task`, intervalo mínimo de 15 min; o Android decide quando roda) que, em dia útil das 10h às 17h30, busca `/api/v1/portfolio` com o token salvo e dispara notificação local quando a orientação de uma posição muda para stop, alvo 1, alvo 2 ou reforço. O último estado avisado fica no aparelho. Canal "Avisos da carteira" com conteúdo oculto na tela bloqueada. Tocar abre a Carteira. Sair da conta desliga a tarefa. Não substitui a ordem de stop na corretora.
+- **Avisos no celular** (`mobile/src/lib/portfolio-alerts.ts`): interruptor "Avisos da carteira" no menu da conta. Registra uma tarefa de segundo plano (`expo-background-task`, intervalo mínimo de 15 min; o Android decide quando roda) que, em dia útil das 10h às 17h30, busca `/api/v1/portfolio` com o token salvo e dispara notificação local quando a orientação de uma posição muda para stop, alvo 1, alvo 2 ou reforço, quando a ação renova a máxima ou a mínima de 52 semanas (uma vez por ação e por dia) e quando sai fato relevante ou comunicado à CVM de uma ação da carteira (um aviso por documento; na primeira checagem só marca o que já existe). O que já foi avisado fica no aparelho. Canal "Avisos da carteira" com conteúdo oculto na tela bloqueada. Tocar abre a Carteira. Sair da conta desliga a tarefa. Não substitui a ordem de stop na corretora.
+
+### 6.9 Tesouro Direto (`/tesouro`)
+
+Selic meta, CDI e IPCA de 12 meses (Banco Central; "—" se o BCB não responder) e os títulos do último dia carregado (3.9), agrupados em Selic, Prefixado, IPCA+, Renda+, Educa+ e IGPM+. Para cada título: taxa de compra ("IPCA + 7,46%", "Selic + 0,06%", "14,23% ao ano"), preço de 1 título, investimento mínimo (1% do preço, piso de R$ 30), faixa de 12 meses e o sinal "Taxa acima/abaixo/perto da média de 12 meses" (diferença de 0,25 p.p.; o Tesouro Selic não tem sinal). Regras em `lib/tesouro.ts` (compartilhado com o app). API: `GET /api/v1/tesouro`. No app, abre pelo cartão do Painel e pelo menu da conta.
 
 ### 6.5 Balões explicativos (`InfoTip`)
 
@@ -1179,14 +1215,15 @@ App em `mobile/` (Expo SDK 58, React Native, Expo Router, TypeScript) com as mes
 | Swing | `src/app/(tabs)/swing.tsx` | `/swing` (KPIs, "Como as ações são escolhidas", cards com o bloco "Agora", ranking em lista com Agora, Entrada até e Situação). Com a tela aberta, atualiza a cada 5 minutos. Tocar no código abre a folha "Sobre a empresa" (`components/company-sheet.tsx`), com o mesmo conteúdo do modal da web e cache offline |
 | Terras | `src/app/(tabs)/terras-raras.tsx` | `/terras-raras` (alternância Por elemento / Por empresa, filtros recolhíveis, cartões com vínculo, projeto, fonte e "A conferir"; toque numa ação da B3 abre o detalhe, toque na fonte abre o navegador). Atualiza a cada 30 minutos; o detalhe da ação ganha o cartão "Terras raras" |
 | Buscar | `src/app/(tabs)/buscar.tsx` | Busca do cabeçalho (lista completa, filtro sem acento) |
-| Detalhe da ação | `src/app/acao/[code].tsx` | `/acao/[code]` (todas as seções, na mesma ordem) |
+| Detalhe da ação | `src/app/acao/[code].tsx` | `/acao/[code]` (todas as seções, na mesma ordem, com "Comunicados à CVM") |
+| Tesouro Direto | `src/app/tesouro.tsx` | `/tesouro` (KPIs de Selic, CDI e IPCA e um cartão por família de títulos) |
 
 - **Navegação:** abas inferiores Painel · Swing · Carteira · Terras (Buscar pela lupa do cabeçalho; Assistente pelo botão flutuante); o detalhe abre por cima com "Voltar". O cabeçalho mostra o logo, a bolinha do pregão e o avatar com o menu **Sair**.
 - **Sessão:** o token fica no armazenamento seguro do aparelho (`expo-secure-store`). Rotas protegidas com `Stack.Protected`; qualquer 401 da API apaga o token e volta ao login.
 - **Atualização:** todas as telas têm "puxar para atualizar"; os dados ficam 5 minutos em cache antes de uma nova busca.
 - **Cache offline** (`src/lib/offline.ts`): as respostas da API ficam salvas no `AsyncStorage` por até 7 dias e voltam ao reabrir o app. Sem internet, a tela mostra os dados salvos com a faixa "Sem conexão · dados de dd/mm hh:mm"; se a internet estiver ok mas a atualização falhar, a faixa diz "Não foi possível atualizar". Tela que nunca foi aberta mostra "Sem conexão" e carrega sozinha quando a rede volta. O cache guarda só dados de ações e mercado (o token continua no armazenamento seguro) e é apagado ao **Sair**. Mudou o formato de uma resposta da API, troque `CACHE_BUSTER` para descartar caches antigos.
 - **Biometria** (`src/lib/biometric.ts`, `src/components/lock.tsx`): no primeiro login em um aparelho com digital ou rosto cadastrados, o app pergunta uma vez se quer desbloquear com biometria. Ligada, cada abertura do app mostra a tela de bloqueio antes de usar o token salvo; se a biometria falhar, dá para tentar de novo ou "Entrar com a senha" (encerra a sessão salva). Liga e desliga no menu da conta; ligar exige confirmar a biometria na hora. O app não guarda nada biométrico: o sistema do aparelho só responde "ok" ou "falhou". Sair desliga. No iOS, o Expo Go não usa Face ID (pede o código do aparelho); no APK Android a digital funciona normalmente.
-- **Aviso diário** (`src/lib/daily-reminder.ts`): notificação **local**, agendada pelo próprio celular, sem servidor, banco ou Firebase. Liga no menu da conta (pede a permissão de notificações); toca às 19h, hora do aparelho, de segunda a sexta, com o texto fixo "Análise do dia pronta". O toque abre o Painel (depois do desbloqueio, se a biometria estiver ligada). Como é local, avisa mesmo em dia em que a análise falhou e não mostra os números do dia. Sair cancela o aviso. Funciona no Expo Go e no APK; na web não aparece.
+- **Aviso diário** (`src/lib/daily-reminder.ts`): notificação **local**, agendada pelo próprio celular, sem servidor, banco ou Firebase. Liga no menu da conta (pede a permissão de notificações); toca às 19h, hora do aparelho, de segunda a sexta, com o texto fixo "Fechamento do mercado pronto". Quando o texto muda, `TEXT_VERSION` faz o app reagendar os avisos já marcados ao abrir. O toque abre o Painel (depois do desbloqueio, se a biometria estiver ligada). Como é local, avisa mesmo em dia em que a análise falhou e não mostra os números do dia. Sair cancela o aviso. Funciona no Expo Go e no APK; na web não aparece.
 - **Tabelas:** as tabelas largas da web (comparativo, ranking, histórico) viram listas, com os mesmos campos.
 - **Balões:** os mesmos textos do `GLOSSARY` abrem ao toque (ícone ⓘ ao lado do rótulo); o texto "passe o mouse" vira "toque".
 

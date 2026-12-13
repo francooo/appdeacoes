@@ -10,7 +10,8 @@ import { PageSkeleton } from "@/components/page-skeleton";
 import { Sparkline } from "@/components/sparkline";
 import { Chip, Disclaimer, EmptyState, Kpi, Level, PageHeading, Pill, ScoreChip, SectionTable } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
-import { getLatestAnalyses, getLatestSwing, getMarket, getSparklines, type SwingPick, type SwingRun } from "@/lib/db";
+import { getCvmDocuments, getLatestAnalyses, getLatestSwing, getMarket, getSparklines, type SwingPick, type SwingRun } from "@/lib/db";
+import { cvmTitle, docsFor, type CvmDocument } from "@/lib/cvm";
 import {
   confidenceLabel,
   fmtCompact,
@@ -71,7 +72,8 @@ async function Swing({ searchParams }: { searchParams: PageProps<"/swing">["sear
     getMarket(),
   ]);
   const status = tradingStatus();
-  const live = data ? await getLiveQuotes(data.picks.map((p) => p.code)) : {};
+  const codes = data?.picks.map((p) => p.code) ?? [];
+  const [live, docs] = await Promise.all([codes.length ? getLiveQuotes(codes) : Promise.resolve({} as Awaited<ReturnType<typeof getLiveQuotes>>), getCvmDocuments(codes, 3)]);
 
   return (
     <>
@@ -100,6 +102,7 @@ async function Swing({ searchParams }: { searchParams: PageProps<"/swing">["sear
             picks={data.picks}
             sparks={sparks}
             live={live}
+            docs={docs}
             marketOpen={status.open}
             filters={filters}
             analysisCodes={analyses.map((a) => a.code)}
@@ -132,6 +135,7 @@ function Content({
   picks,
   sparks,
   live,
+  docs,
   marketOpen,
   filters,
   analysisCodes,
@@ -140,6 +144,7 @@ function Content({
   picks: SwingPick[];
   sparks: Record<string, number[]>;
   live: Record<string, LiveQuote>;
+  docs: CvmDocument[];
   marketOpen: boolean;
   filters: SwingFilters;
   analysisCodes: string[];
@@ -204,7 +209,7 @@ function Content({
       {selected.length > 0 && (
         <div className="grid gap-4 lg:grid-cols-2">
           {selected.map((p) => (
-            <PickCard key={p.code} p={p} spark={sparks[p.code] ?? []} quote={live[p.code]} plan={plan} day={day} marketOpen={marketOpen} company={company(p)} />
+            <PickCard key={p.code} p={p} spark={sparks[p.code] ?? []} quote={live[p.code]} plan={plan} day={day} marketOpen={marketOpen} company={company(p)} newDoc={docsFor(p.code, docs)[0]} />
           ))}
         </div>
       )}
@@ -398,7 +403,9 @@ function PickCard({
   day,
   marketOpen,
   company,
+  newDoc,
 }: {
+  newDoc?: CvmDocument;
   p: SwingPick;
   spark: number[];
   quote?: LiveQuote;
@@ -426,6 +433,14 @@ function PickCard({
             <span className="mono text-[13px] text-muted">#{p.rank}</span>
             <CompanyButton {...company} className="mono text-lg font-semibold" />
             {p.setup && <span className="tag">{p.setup}</span>}
+            {newDoc && (
+              <InfoTip
+                text={`${cvmTitle(newDoc)} (${newDoc.data_entrega.slice(8, 10)}/${newDoc.data_entrega.slice(5, 7)}). ${newDoc.resumo ?? "Sem resumo; veja o documento na página da ação."} Fonte: CVM.`}
+                className="info-tip--plain"
+              >
+                <Pill tone="up" size="sm">Comunicado novo</Pill>
+              </InfoTip>
+            )}
           </div>
           {p.name && <p className="mt-0.5 truncate text-[13px] text-muted">{p.name}</p>}
         </div>

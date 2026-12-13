@@ -11,6 +11,9 @@ import { storage } from "./storage";
  */
 
 const KEY = "daily-reminder";
+/** Muda quando o texto do aviso muda: os avisos já agendados são refeitos com o texto novo. */
+const TEXT_VERSION = "2";
+const VERSION_KEY = "daily-reminder-text";
 const CHANNEL = "aviso-diario";
 const HOUR = 19;
 /** Domingo = 1 ... sábado = 7 (convenção do expo-notifications). */
@@ -61,12 +64,14 @@ export async function enableReminder() {
     });
   }
   await storage.set(KEY, "on");
+  await storage.set(VERSION_KEY, TEXT_VERSION);
   return true;
 }
 
 export async function disableReminder() {
   if (reminderSupported) await cancelAll();
   await storage.remove(KEY);
+  await storage.remove(VERSION_KEY);
 }
 
 /** Estado do interruptor no menu da conta. */
@@ -76,7 +81,11 @@ export function useDailyReminder() {
 
   useEffect(() => {
     if (!reminderSupported) return;
-    void storage.get(KEY).then((v) => setEnabled(v === "on"));
+    void Promise.all([storage.get(KEY), storage.get(VERSION_KEY)]).then(([v, version]) => {
+      setEnabled(v === "on");
+      // Aviso agendado com o texto antigo: reagenda (a permissão já foi dada, não pergunta de novo).
+      if (v === "on" && version !== TEXT_VERSION) void enableReminder();
+    });
   }, []);
 
   const set = useCallback(async (on: boolean) => {

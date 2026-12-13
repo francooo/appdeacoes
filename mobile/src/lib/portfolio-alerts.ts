@@ -5,7 +5,7 @@ import * as TaskManager from "expo-task-manager";
 import { useCallback, useEffect, useState } from "react";
 import { Platform } from "react-native";
 import { fetchPortfolioWithToken } from "./api";
-import { ALERT_KEYS, fmtPrice, type StatusKey } from "./shared";
+import { ALERT_KEYS, cvmCategory, fmtPrice, type StatusKey } from "./shared";
 import { storage, TOKEN_KEY } from "./storage";
 
 /**
@@ -13,8 +13,11 @@ import { storage, TOKEN_KEY } from "./storage";
  * Firebase e sem servidor novo). O Android decide quando rodar: a cada 15 min
  * ou mais, sem garantia de horário. Só checa em dia útil, das 10h às 17h30.
  *
- * Quando a orientação de uma posição MUDA para stop, alvo 1, alvo 2 ou reforço,
- * dispara uma notificação local. O último estado avisado fica no aparelho.
+ * Dispara uma notificação local quando:
+ *  - a orientação de uma posição MUDA para stop, alvo 1, alvo 2 ou reforço;
+ *  - a ação renova a máxima ou a mínima de 52 semanas (uma vez por ação e por dia);
+ *  - sai fato relevante ou comunicado à CVM de uma ação da carteira (um por documento).
+ * O que já foi avisado fica guardado no aparelho.
  */
 
 export const PORTFOLIO_TASK = "carteira-checagem";
@@ -22,6 +25,8 @@ const ENABLED_KEY = "portfolio-alerts";
 const STATE_KEY = "portfolio-alerts-state";
 /** Último aviso de 52 semanas por ação: "2026-12-14:nova_maxima" (um por ação e por dia). */
 const RANGE52_KEY = "portfolio-alerts-52w";
+/** Protocolos de documentos da CVM já avisados (os mais recentes, até 300). */
+const CVM_KEY = "portfolio-alerts-cvm";
 const CHANNEL = "carteira";
 
 export const portfolioAlertsSupported = Platform.OS !== "web";
@@ -93,6 +98,31 @@ export async function checkPortfolio() {
     kept52[p.code] = mark;
   }
   await storage.set(RANGE52_KEY, JSON.stringify(kept52));
+
+  // Fato relevante ou comunicado novo de ação da carteira: um aviso por documento.
+  // Na primeira checagem só marca o que já existe, para não despejar 30 dias de avisos.
+  const openCodes = new Set(data.open.map((p) => p.code));
+  const docs = (data.docs ?? []).filter((d) => d.codigos.some((c) => openCodes.has(c)));
+  const stored = await storage.get(CVM_KEY);
+  const seen = new Set<string>(stored ? (JSON.parse(stored) as string[]) : []);
+  if (stored) {
+    for (const d of docs) {
+      if (seen.has(d.protocolo)) continue;
+      const code = d.codigos.find((c) => openCodes.has(c)) ?? d.codigos[0];
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: `${code}: ${cvmCategory(d.categoria).label.toLowerCase()}`,
+          body: `${d.assunto ?? "Novo documento enviado à CVM"}. Toque para ler o resumo.`,
+          data: { url: "/carteira" },
+        },
+        trigger: Platform.OS === "android" ? { channelId: CHANNEL, seconds: 1, type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL } : null,
+      });
+      seen.add(d.protocolo);
+    }
+  } else {
+    for (const d of docs) seen.add(d.protocolo);
+  }
+  await storage.set(CVM_KEY, JSON.stringify([...seen].slice(-300)));
 }
 
 // A tarefa precisa ser definida no carregamento do módulo (importado na raiz do app).
@@ -127,6 +157,7 @@ export async function disablePortfolioAlerts() {
   await storage.remove(ENABLED_KEY);
   await storage.remove(STATE_KEY);
   await storage.remove(RANGE52_KEY);
+  await storage.remove(CVM_KEY);
   if (portfolioAlertsSupported && (await TaskManager.isTaskRegisteredAsync(PORTFOLIO_TASK))) {
     await BackgroundTask.unregisterTaskAsync(PORTFOLIO_TASK);
   }

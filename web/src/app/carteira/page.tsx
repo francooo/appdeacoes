@@ -3,8 +3,9 @@ import { Suspense } from "react";
 import { Header } from "@/components/header";
 import { InfoTip } from "@/components/info-tip";
 import { PageSkeleton } from "@/components/page-skeleton";
+import { CvmDocList } from "@/components/cvm-docs";
 import { PlanButton, RevokeButton, TradeButton } from "@/components/portfolio-forms";
-import { Disclaimer, EmptyState, Kpi, PageHeading, Pill, SectionTable } from "@/components/ui";
+import { Card, Disclaimer, EmptyState, Kpi, PageHeading, Pill, SectionTable } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { getLatestAnalyses } from "@/lib/db";
 import { fmtIsoDay, fmtPct, fmtPrice, posNegClass } from "@/lib/format";
@@ -93,6 +94,12 @@ async function Portfolio() {
               ))}
             </tbody>
           </SectionTable>
+        )}
+
+        {data.open.length > 0 && (
+          <Card title="Fatos relevantes e comunicados · últimos 30 dias">
+            <CvmDocList docs={data.docs} showCode />
+          </Card>
         )}
 
         {data.trades.length > 0 && (

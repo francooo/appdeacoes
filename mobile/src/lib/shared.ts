@@ -11,4 +11,5 @@ export * from "@shared/terras-raras";
 export * from "@shared/company";
 export * from "@shared/portfolio";
 export * from "@shared/tesouro";
+export * from "@shared/cvm";
 export type * from "@shared/types";

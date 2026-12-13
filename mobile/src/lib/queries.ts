@@ -5,6 +5,8 @@ import { api, ApiError } from "./api";
 const STALE = 5 * 60 * 1000;
 
 export const useMarketToday = () => useQuery({ queryKey: ["market-today"], queryFn: api.marketToday, staleTime: STALE });
+export const useCvmDocs = (code: string) =>
+  useQuery({ queryKey: ["cvm", code], queryFn: () => api.cvmDocs(code), staleTime: 30 * 60 * 1000 });
 export const useTesouro = () => useQuery({ queryKey: ["tesouro"], queryFn: api.tesouro, staleTime: 30 * 60 * 1000 });
 export const useDashboard = () => useQuery({ queryKey: ["dashboard"], queryFn: api.dashboard, staleTime: STALE });
 /** A tela Swing traz a cotação de agora: com o app aberto, atualiza a cada 5 minutos. */
