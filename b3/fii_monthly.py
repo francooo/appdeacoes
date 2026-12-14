@@ -146,7 +146,9 @@ COLS = [
 def save(rows: list[dict]) -> None:
     import psycopg
 
-    url = os.environ.get("DATABASE_URL")
+    # O secret do GitHub tem quebra de linha no fim; sem o strip a conexão falha
+    # com 'invalid channel_binding value: "require\n"' (mesmo padrão dos outros scripts).
+    url = os.environ.get("DATABASE_URL", "").strip()
     if not url:
         sys.exit("DATABASE_URL ausente.")
     placeholders = ", ".join(["%s"] * len(COLS))
