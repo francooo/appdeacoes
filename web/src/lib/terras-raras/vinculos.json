@@ -30,13 +30,13 @@
       "projeto": {
         "nome": "Projeto Caldeira",
         "local": "Poços de Caldas (MG)",
-        "estagio": "Em desenvolvimento"
+        "estagio": "Licença ambiental suspensa"
       },
       "resumo": "Projeto de argila iônica em Minas Gerais, apontado pela empresa como o maior recurso desse tipo fora da China.",
       "fonte": {
-        "url": "https://www.mining-technology.com/news/lynas-to-buy-meteoric-resources-674m/",
-        "titulo": "Lynas agrees to buy Meteoric Resources in $674m all-share deal",
-        "data": "2026-10-01"
+        "url": "https://news.google.com/rss/articles/CBMi0wFBVV95cUxQc3V3QmFGcEtuS0hMUFRObGFhRTVoSGFLTzlpRTBrd2E2ZWdNWTRhMm1vbXBmYllBcHdSbmI4eVU2RHdOc0dNS3RQczl0SDlSQm03Z0xXdVlDaXY1d2p0em1LczJpOVNHY2dobk10MlloNkZVRzROUnBESUR6R0lXUFpOQzV5VE1Sb2NQSXBkSzdnaEc4V2pXNmJabDJ3QmlUSG1qdDlzR1VVcmsxczNrYlRQTTVaWnk0djJKMGpBVm1rYVdiSmI1V0VqNTlGcm82dC1n?oc=5",
+        "titulo": "TCE-MG suspende análise das licenças de instalação dos projetos de terras raras Caldeira e Colossus - Brasil Mineral",
+        "data": "2026-12-14"
       }
     },
     {
@@ -61,9 +61,14 @@
       "projeto": {
         "nome": "Projeto Colossus",
         "local": "Poços de Caldas (MG)",
-        "estagio": "Em desenvolvimento"
+        "estagio": "Licença ambiental suspensa"
       },
-      "resumo": "Projeto de argila iônica vizinho ao Caldeira, em Poços de Caldas."
+      "resumo": "Projeto de argila iônica vizinho ao Caldeira, em Poços de Caldas.",
+      "fonte": {
+        "url": "https://news.google.com/rss/articles/CBMi0wFBVV95cUxQc3V3QmFGcEtuS0hMUFRObGFhRTVoSGFLTzlpRTBrd2E2ZWdNWTRhMm1vbXBmYllBcHdSbmI4eVU2RHdOc0dNS3RQczl0SDlSQm03Z0xXdVlDaXY1d2p0em1LczJpOVNHY2dobk10MlloNkZVRzROUnBESUR6R0lXUFpOQzV5VE1Sb2NQSXBkSzdnaEc4V2pXNmJabDJ3QmlUSG1qdDlzR1VVcmsxczNrYlRQTTVaWnk0djJKMGpBVm1rYVdiSmI1V0VqNTlGcm82dC1n?oc=5",
+        "titulo": "TCE-MG suspende análise das licenças de instalação dos projetos de terras raras Caldeira e Colossus - Brasil Mineral",
+        "data": "2026-12-14"
+      }
     },
     {
       "id": "brazilian-rare-earths",
