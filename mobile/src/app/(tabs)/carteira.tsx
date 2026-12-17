@@ -14,8 +14,11 @@ import {
   fmtIsoDay,
   fmtPct,
   fmtPrice,
+  brlText,
+  centsText,
   GLOSSARY as G,
   holdingExplanation,
+  maskCents,
   PLAN_ORIGIN_LABELS,
   posNegClass,
   RANGE52_LABELS,
@@ -34,7 +37,10 @@ const brl = (v: number | null | undefined) => {
 };
 const brlSigned = (v: number | null | undefined) => (v == null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : ""}R$ ${fmtPrice(Math.abs(v))}`);
 const todayBRT = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-const toNum = (s: string) => (s.trim() === "" ? null : Number(s.replace(",", ".")));
+/** Texto da máscara de reais ("1.234,56") → número; vazio → null. */
+const toNum = (s: string) => maskCents(s).value;
+/** Aplica a máscara (vírgula automática: 1766 → 17,66) ao digitar. */
+const masked = (set: (s: string) => void) => (s: string) => set(maskCents(s).text);
 
 type Form =
   | { kind: "trade"; code?: string; side: "compra" | "venda"; maxQty?: number }
@@ -346,6 +352,9 @@ function TradeForm({ init, onClose }: { init: { code?: string; side: "compra" | 
   const [date, setDate] = useState(todayBRT());
   const [note, setNote] = useState("");
   const save = usePortfolioMutation((t: TradeInput) => api.addTrade(t));
+  const n = Number(qty);
+  const pv = toNum(price);
+  const total = Number.isInteger(n) && n > 0 && pv ? n * pv : null;
   const submit = () =>
     save.mutate(
       { code: code.trim().toUpperCase(), side, qty: Number(qty), price: toNum(price) ?? 0, traded_at: date.trim(), note: note.trim() || undefined },
@@ -367,22 +376,32 @@ function TradeForm({ init, onClose }: { init: { code?: string; side: "compra" | 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
         <Input label="Ação" value={code} onValue={setCode} editable={!init.code} autoCapitalize="characters" placeholder="PETR4" maxLength={7} autoFocus={!init.code} />
         <Input label={init.maxQty ? `Quantidade (tem ${init.maxQty})` : "Quantidade"} value={qty} onValue={setQty} keyboardType="number-pad" autoFocus={Boolean(init.code)} />
-        <Input label="Preço (R$)" value={price} onValue={setPrice} keyboardType="decimal-pad" placeholder="21,50" />
+        <Input label="Preço (R$)" value={price} onValue={masked(setPrice)} keyboardType="number-pad" placeholder="21,50" />
         <Input label="Data (AAAA-MM-DD)" value={date} onValue={setDate} maxLength={10} />
       </View>
       <Input label="Observação (opcional)" value={note} onValue={setNote} maxLength={300} />
+      <T size={11} color="muted">A vírgula do preço entra sozinha: digite 1766 para R$ 17,66.</T>
       {save.error ? <T size={13} color="neg">{save.error.message}</T> : null}
-      <PrimaryButton label={save.isPending ? "Salvando…" : "Salvar operação"} onPress={submit} disabled={save.isPending} />
+      <PrimaryButton
+        label={
+          save.isPending
+            ? "Salvando…"
+            : total != null
+              ? `Salvar ${side} de ${n.toLocaleString("pt-BR")} × ${brlText(pv ?? 0)} = ${brlText(total)}`
+              : "Salvar operação"
+        }
+        onPress={submit}
+        disabled={save.isPending}
+      />
       <T size={11} color="muted">Na primeira compra o sistema cria as faixas: o plano do swing, se a ação estiver nele hoje, ou pela volatilidade.</T>
     </TopSheet>
   );
 }
 
 function PlanForm({ p, onClose }: { p: PositionView; onClose: () => void }) {
-  const v = (n: number | null | undefined) => (n == null ? "" : String(n).replace(".", ","));
-  const [stop, setStop] = useState(v(p.plan?.stop));
-  const [a1, setA1] = useState(v(p.plan?.alvo1));
-  const [a2, setA2] = useState(v(p.plan?.alvo2));
+  const [stop, setStop] = useState(centsText(p.plan?.stop));
+  const [a1, setA1] = useState(centsText(p.plan?.alvo1));
+  const [a2, setA2] = useState(centsText(p.plan?.alvo2));
   const [prazo, setPrazo] = useState(String(p.plan?.prazo_pregoes ?? 15));
   const save = usePortfolioMutation((x: PlanInput) => api.updatePlan(p.code, x));
   const recalc = usePortfolioMutation(() => api.refreshPlan(p.code));
@@ -390,9 +409,9 @@ function PlanForm({ p, onClose }: { p: PositionView; onClose: () => void }) {
   return (
     <TopSheet title={`Plano de ${p.code}`} onClose={onClose}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-        <Input label="Stop (R$)" value={stop} onValue={setStop} keyboardType="decimal-pad" />
-        <Input label="Alvo 1 (R$)" value={a1} onValue={setA1} keyboardType="decimal-pad" />
-        <Input label="Alvo 2 (R$)" value={a2} onValue={setA2} keyboardType="decimal-pad" />
+        <Input label="Stop (R$)" value={stop} onValue={masked(setStop)} keyboardType="number-pad" />
+        <Input label="Alvo 1 (R$)" value={a1} onValue={masked(setA1)} keyboardType="number-pad" />
+        <Input label="Alvo 2 (R$)" value={a2} onValue={masked(setA2)} keyboardType="number-pad" />
         <Input label="Prazo (pregões)" value={prazo} onValue={setPrazo} keyboardType="number-pad" />
       </View>
       {error ? <T size={13} color="neg">{error.message}</T> : null}

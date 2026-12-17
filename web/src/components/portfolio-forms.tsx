@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { brlText, centsText, maskCents } from "@/lib/money";
 import { addTradeAction, refreshPlanAction, revokeTradeAction, updatePlanAction, type ActionState } from "@/app/carteira/actions";
 
 const initial: ActionState = { error: null, ok: false };
@@ -43,6 +44,44 @@ function Field({ label, children, hint }: { label: string; children: ReactNode; 
   );
 }
 
+/**
+ * Campo de valor em reais com vírgula automática: "1766" aparece como "17,66".
+ * O formulário recebe o número com ponto ("17.66") num campo oculto.
+ */
+export function MoneyInput({
+  name,
+  defaultValue,
+  required,
+  placeholder = "0,00",
+  onValue,
+}: {
+  name: string;
+  defaultValue?: number | null;
+  required?: boolean;
+  placeholder?: string;
+  onValue?: (v: number | null) => void;
+}) {
+  const [text, setText] = useState(centsText(defaultValue));
+  const value = maskCents(text).value;
+  return (
+    <>
+      <input
+        value={text}
+        onChange={(e) => {
+          const m = maskCents(e.target.value);
+          setText(m.text);
+          onValue?.(m.value);
+        }}
+        required={required}
+        inputMode="numeric"
+        placeholder={placeholder}
+        className="input"
+      />
+      <input type="hidden" name={name} value={value == null ? "" : String(value)} />
+    </>
+  );
+}
+
 /** Botão que abre o formulário de compra ou venda. */
 export function TradeButton({
   code,
@@ -60,33 +99,48 @@ export function TradeButton({
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState(addTradeAction, initial);
   const [lastOk, setLastOk] = useState(state);
+  const [qty, setQty] = useState("");
+  const [price, setPrice] = useState<number | null>(null);
+  const [kind, setKind] = useState(side);
   // Fecha o diálogo quando a operação é salva (ajuste de estado na renderização).
   if (state !== lastOk) {
     setLastOk(state);
-    if (state.ok) setOpen(false);
+    if (state.ok) {
+      setOpen(false);
+      setQty("");
+      setPrice(null);
+    }
   }
+  const close = () => {
+    setOpen(false);
+    setQty("");
+    setPrice(null);
+    setKind(side);
+  };
+  const n = Number(qty);
+  const total = Number.isInteger(n) && n > 0 && price ? n * price : null;
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className={className}>
         {label}
       </button>
-      <Dialog open={open} onClose={() => setOpen(false)} title={side === "venda" ? `Vender ${code ?? ""}` : "Nova operação"}>
+      <Dialog open={open} onClose={close} title={side === "venda" ? `Vender ${code ?? ""}` : "Nova operação"}>
         <form action={action} className="flex flex-col gap-3.5" key={open ? "aberto" : "fechado"}>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Ação">
               <input name="code" defaultValue={code} required readOnly={Boolean(code)} placeholder="PETR4" maxLength={7} className="input uppercase" />
             </Field>
             <Field label="Tipo">
-              <select name="side" defaultValue={side} className="input">
+              <select name="side" value={kind} onChange={(e) => setKind(e.target.value === "venda" ? "venda" : "compra")} className="input">
                 <option value="compra">Compra</option>
                 <option value="venda">Venda</option>
               </select>
             </Field>
             <Field label="Quantidade" hint={maxQty ? `Você tem ${maxQty.toLocaleString("pt-BR")}` : undefined}>
-              <input name="qty" type="number" min={1} step={1} required inputMode="numeric" className="input" />
+              <input name="qty" type="number" min={1} step={1} required inputMode="numeric" className="input" value={qty} onChange={(e) => setQty(e.target.value)} />
             </Field>
-            <Field label="Preço (R$)">
-              <input name="price" type="text" required inputMode="decimal" placeholder="21,50" className="input" />
+            <Field label="Preço (R$)" hint="A vírgula entra sozinha: 1766 = 17,66">
+              <MoneyInput name="price" required placeholder="21,50" onValue={setPrice} />
             </Field>
             <Field label="Data">
               <input name="traded_at" type="date" defaultValue={todayBRT()} max={todayBRT()} required className="input" />
@@ -100,7 +154,11 @@ export function TradeButton({
           </p>
           {state.error && <p role="alert" className="alert-error">{state.error}</p>}
           <button type="submit" disabled={pending} className="btn-primary">
-            {pending ? "Salvando…" : "Salvar operação"}
+            {pending
+              ? "Salvando…"
+              : total != null
+                ? `Salvar ${kind} de ${n.toLocaleString("pt-BR")} × ${brlText(price ?? 0)} = ${brlText(total)}`
+                : "Salvar operação"}
           </button>
         </form>
       </Dialog>
@@ -125,7 +183,6 @@ export function PlanButton({
     setLastOk(state);
     if (state.ok) setOpen(false);
   }
-  const v = (n: number | null | undefined) => (n == null ? "" : String(n).replace(".", ","));
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="text-xs underline">
@@ -135,9 +192,9 @@ export function PlanButton({
         <form action={action} className="flex flex-col gap-3.5" key={open ? "aberto" : "fechado"}>
           <input type="hidden" name="code" value={code} />
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Stop (R$)"><input name="stop" defaultValue={v(plan?.stop)} inputMode="decimal" className="input" /></Field>
-            <Field label="Alvo 1 (R$)"><input name="alvo1" defaultValue={v(plan?.alvo1)} inputMode="decimal" className="input" /></Field>
-            <Field label="Alvo 2 (R$)"><input name="alvo2" defaultValue={v(plan?.alvo2)} inputMode="decimal" className="input" /></Field>
+            <Field label="Stop (R$)"><MoneyInput name="stop" defaultValue={plan?.stop} /></Field>
+            <Field label="Alvo 1 (R$)"><MoneyInput name="alvo1" defaultValue={plan?.alvo1} /></Field>
+            <Field label="Alvo 2 (R$)"><MoneyInput name="alvo2" defaultValue={plan?.alvo2} /></Field>
             <Field label="Prazo (pregões)" hint="15 pregões = 3 semanas">
               <input name="prazo_pregoes" type="number" min={1} max={250} defaultValue={plan?.prazo_pregoes ?? 15} className="input" />
             </Field>

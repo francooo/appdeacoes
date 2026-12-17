@@ -13,3 +13,4 @@ export * from "@shared/portfolio";
 export * from "@shared/tesouro";
 export * from "@shared/cvm";
 export type * from "@shared/types";
+export * from "@shared/money";
