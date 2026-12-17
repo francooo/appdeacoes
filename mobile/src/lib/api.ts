@@ -1,4 +1,4 @@
-import type { Analysis, CompanyProfile, CvmDocument, DailyBar, PositionView, Trade, LiveQuote, MacroRates, MarketClose, MarketQuote, TesouroTitle, RareEarthData, SwingPick, SwingRun, TradingStatus } from "./shared";
+import type { Analysis, CashCheck, CashMove, CashSummary, CompanyProfile, CvmDocument, DailyBar, PositionView, Trade, LiveQuote, MacroRates, MarketClose, MarketQuote, TesouroTitle, RareEarthData, SwingPick, SwingRun, TradingStatus } from "./shared";
 
 /** URL do deploy da Vercel (mobile/.env). O app nunca fala direto com o banco. */
 const BASE = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
@@ -92,8 +92,12 @@ export type Portfolio = {
   /** Fatos relevantes e comunicados à CVM das posições abertas (30 dias). */
   docs?: CvmDocument[];
   totals: { invested: number; marketValue: number | null; openResult: number | null; realized: number };
+  /** Ausentes em servidor antigo (antes do caixa). */
+  cash?: CashSummary & { patrimonio: number | null; resultadoTotal: number | null; lastCheck: CashCheck | null };
+  moves?: CashMove[];
   marketOpen: boolean;
 };
+export type CashInput = { kind: "aporte" | "retirada" | "provento" | "taxa"; valor: number; moved_at: string; note?: string };
 export type TradeInput = { code: string; side: "compra" | "venda"; qty: number; price: number; traded_at: string; note?: string };
 export type PlanInput = { stop: number | null; alvo1: number | null; alvo2: number | null; prazo_pregoes: number };
 
@@ -145,6 +149,10 @@ export const api = {
   portfolio: () => request<Portfolio>("/portfolio"),
   addTrade: (t: TradeInput) => request<{ ok: true }>("/portfolio/trades", { method: "POST", body: JSON.stringify(t) }),
   revokeTrade: (id: number) => request<{ ok: true }>(`/portfolio/trades/${id}/revoke`, { method: "POST" }),
+  addCash: (m: CashInput) => request<{ ok: true }>("/portfolio/cash", { method: "POST", body: JSON.stringify(m) }),
+  revokeCash: (id: number) => request<{ ok: true }>(`/portfolio/cash/${id}/revoke`, { method: "POST" }),
+  checkCash: (saldo: number, ajustar: boolean) =>
+    request<{ ok: true; saldo_sistema: number; diferenca: number }>("/portfolio/cash/check", { method: "POST", body: JSON.stringify({ saldo, ajustar }) }),
   updatePlan: (code: string, p: PlanInput) =>
     request<{ ok: true }>(`/portfolio/plans/${encodeURIComponent(code)}`, { method: "PUT", body: JSON.stringify(p) }),
   refreshPlan: (code: string) => request<{ ok: true }>(`/portfolio/plans/${encodeURIComponent(code)}/refresh`, { method: "POST" }),

@@ -4,13 +4,13 @@ import { Header } from "@/components/header";
 import { InfoTip } from "@/components/info-tip";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { CvmDocList } from "@/components/cvm-docs";
-import { PlanButton, RevokeButton, TradeButton } from "@/components/portfolio-forms";
+import { CashCheckButton, CashMoveButton, PlanButton, RevokeButton, TradeButton } from "@/components/portfolio-forms";
 import { Card, Disclaimer, EmptyState, Kpi, PageHeading, Pill, SectionTable } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { getLatestAnalyses } from "@/lib/db";
 import { fmtIsoDay, fmtPct, fmtPrice, posNegClass } from "@/lib/format";
 import { tradingStatus } from "@/lib/market";
-import { buysSummary, holdingExplanation, PLAN_ORIGIN_LABELS, RANGE52_LABELS, RANGE52_TONES, range52Explanation, rangeExplanation, resultExplanation, type PositionView } from "@/lib/portfolio";
+import { buysSummary, CASH_LABELS, cashEffect, holdingExplanation, PLAN_ORIGIN_LABELS, RANGE52_LABELS, RANGE52_TONES, range52Explanation, rangeExplanation, resultExplanation, type PositionView } from "@/lib/portfolio";
 import { GLOSSARY as G } from "@/lib/glossary";
 import { getPortfolio } from "@/lib/portfolio-db";
 
@@ -48,7 +48,7 @@ async function Portfolio() {
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="grid flex-1 grid-cols-2 gap-3 md:grid-cols-4">
-            <Kpi label="Investido">
+            <Kpi label="Investido em ações">
               <span className="mono text-xl font-semibold">{brl(t.invested)}</span>
             </Kpi>
             <Kpi label="Valor agora">
@@ -63,6 +63,8 @@ async function Portfolio() {
           </div>
           <TradeButton label="Nova operação" />
         </div>
+
+        <CashSection data={data} />
 
         {data.open.length === 0 ? (
           <EmptyState title="Nenhuma ação em carteira">
@@ -263,5 +265,101 @@ function LevelBar({ progress }: { progress: number | null }) {
         aria-label={`Posição entre o stop e o alvo 2: ${Math.round(progress * 100)}%`}
       />
     </span>
+  );
+}
+
+type PortfolioData = Awaited<ReturnType<typeof getPortfolio>>;
+
+/** Caixa na corretora: o que o sistema calcula, a última conferência e os movimentos. */
+function CashSection({ data }: { data: PortfolioData }) {
+  const c = data.cash;
+  const check = c.lastCheck;
+  return (
+    <Card
+      title="Caixa na corretora"
+      aside={
+        <div className="flex flex-wrap gap-2">
+          <CashMoveButton />
+          {c.started && <CashCheckButton saldoSistema={c.saldo} />}
+        </div>
+      }
+    >
+      {!c.started ? (
+        <p className="text-sm text-muted">
+          Lance quanto você já colocou na corretora (um aporte com o total). O sistema desconta as compras, soma as vendas e
+          mostra o caixa que deveria estar lá, para você conferir com o saldo da corretora.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-4">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Kpi label="Caixa">
+              <InfoTip text={G.cartCaixa}>
+                <span className={`mono text-xl font-semibold ${c.saldo < 0 ? "neg" : ""}`}>{brl(c.saldo)}</span>
+              </InfoTip>
+            </Kpi>
+            <Kpi label="Aportado líquido">
+              <InfoTip text={G.cartAportado}>
+                <span className="mono text-xl font-semibold">{brl(c.aportado)}</span>
+              </InfoTip>
+            </Kpi>
+            <Kpi label="Patrimônio">
+              <InfoTip text={G.cartPatrimonio}>
+                <span className="mono text-xl font-semibold">{brl(c.patrimonio)}</span>
+              </InfoTip>
+            </Kpi>
+            <Kpi label="Resultado total">
+              <InfoTip text={G.cartResultadoTotal}>
+                <span className={`mono text-xl font-semibold ${posNegClass(c.resultadoTotal)}`}>{brlSigned(c.resultadoTotal)}</span>
+              </InfoTip>
+            </Kpi>
+          </div>
+          {c.saldo < 0 && (
+            <p role="alert" className="alert-error">
+              O caixa ficou negativo: as compras passam do que foi aportado. Lance o aporte que falta em &quot;Novo movimento&quot;.
+            </p>
+          )}
+          <p className="text-xs text-muted">
+            {check
+              ? `Última conferência em ${fmtIsoDay(check.checked_at.slice(0, 10))}: ${
+                  check.diferenca === 0 ? "conferiu com a corretora" : `diferença de ${brlSigned(check.diferenca)}`
+                }.`
+              : "Ainda não conferido com a corretora."}{" "}
+            Compras {brl(c.compras)} · vendas {brl(c.vendas)} · proventos {brl(c.proventos)} · taxas {brl(c.taxas)}
+            {c.ajustes !== 0 ? ` · ajustes ${brlSigned(c.ajustes)}` : ""}.
+          </p>
+          {data.moves.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[560px] text-[13px]">
+                <thead>
+                  <tr className="text-left text-muted">
+                    <th className="py-1.5 font-medium">Data</th>
+                    <th className="py-1.5 font-medium">Tipo</th>
+                    <th className="num py-1.5 font-medium">Valor</th>
+                    <th className="py-1.5 font-medium">Observação</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.moves.map((m) => (
+                    <tr key={m.id} className={`border-t border-line ${m.revoked_at ? "opacity-50" : ""}`}>
+                      <td className="mono py-1.5">{fmtIsoDay(m.moved_at)}</td>
+                      <td className="py-1.5">
+                        {CASH_LABELS[m.kind]}
+                        {m.revoked_at && <span className="ml-2 text-xs text-muted">(anulado)</span>}
+                      </td>
+                      <td className={`num py-1.5 ${posNegClass(cashEffect(m))}`}>{brlSigned(cashEffect(m))}</td>
+                      <td className="max-w-[240px] truncate py-1.5 text-muted">{m.note ?? ""}</td>
+                      <td className="py-1.5 text-right">
+                        {!m.revoked_at && <RevokeButton cash id={m.id} label={`o movimento de ${CASH_LABELS[m.kind].toLowerCase()} de ${brl(Math.abs(m.valor))} em ${fmtIsoDay(m.moved_at)}`} />}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+    </Card>
   );
 }

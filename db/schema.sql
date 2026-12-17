@@ -127,6 +127,31 @@ CREATE TABLE IF NOT EXISTS portfolio_trades (
 );
 CREATE INDEX IF NOT EXISTS ix_portfolio_trades_user ON portfolio_trades (user_id, code, traded_at);
 
+-- Caixa na corretora: movimentos de dinheiro lançados pelo usuário (aporte,
+-- retirada, proventos, taxas) e ajustes da conferência com o saldo da
+-- corretora. Nada é apagado: movimento errado ganha revoked_at.
+CREATE TABLE IF NOT EXISTS portfolio_cash (
+    id          BIGSERIAL PRIMARY KEY,
+    user_id     INTEGER NOT NULL REFERENCES users(id),
+    kind        TEXT NOT NULL CHECK (kind IN ('aporte', 'retirada', 'provento', 'taxa', 'ajuste')),
+    valor       DOUBLE PRECISION NOT NULL CHECK (valor <> 0),
+    moved_at    DATE NOT NULL,
+    note        TEXT,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    revoked_at  TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS ix_portfolio_cash_user ON portfolio_cash (user_id, moved_at);
+
+CREATE TABLE IF NOT EXISTS portfolio_cash_checks (
+    id               BIGSERIAL PRIMARY KEY,
+    user_id          INTEGER NOT NULL REFERENCES users(id),
+    checked_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    saldo_corretora  DOUBLE PRECISION NOT NULL,
+    saldo_sistema    DOUBLE PRECISION NOT NULL,
+    diferenca        DOUBLE PRECISION NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_portfolio_cash_checks_user ON portfolio_cash_checks (user_id, checked_at);
+
 CREATE TABLE IF NOT EXISTS portfolio_plans (
     user_id          INTEGER NOT NULL REFERENCES users(id),
     code             TEXT NOT NULL,

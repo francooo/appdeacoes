@@ -3,11 +3,16 @@
 import { cookies } from "next/headers";
 import { refresh } from "next/cache";
 import {
+  addCashMove,
   addTrade,
+  checkCash,
+  parseCashCheck,
+  parseCashInput,
   parsePlanInput,
   parseTradeInput,
   PortfolioError,
   refreshPlan,
+  revokeCashMove,
   revokeTrade,
   updatePlan,
 } from "@/lib/portfolio-db";
@@ -49,4 +54,19 @@ export async function refreshPlanAction(code: string): Promise<ActionState> {
 
 export async function revokeTradeAction(id: number): Promise<ActionState> {
   return run(async () => revokeTrade(await userId(), id));
+}
+
+export async function addCashAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => addCashMove(await userId(), parseCashInput(form(fd))));
+}
+
+export async function revokeCashAction(id: number): Promise<ActionState> {
+  return run(async () => revokeCashMove(await userId(), id));
+}
+
+export async function checkCashAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
+  return run(async () => {
+    const { saldo, ajustar } = parseCashCheck(form(fd));
+    await checkCash(await userId(), saldo, ajustar);
+  });
 }

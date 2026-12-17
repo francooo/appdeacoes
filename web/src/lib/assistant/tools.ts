@@ -221,6 +221,19 @@ async function minhaCarteira(args: Record<string, unknown>, ctx: ToolContext) {
       explicacao: p.status.detail,
     })),
     resultado_realizado_total: r2(data.totals.realized),
+    investido_em_acoes: r2(data.totals.invested),
+    caixa: data.cash.started
+      ? {
+          saldo_calculado: r2(data.cash.saldo),
+          aportado_liquido: r2(data.cash.aportado),
+          patrimonio: r2(data.cash.patrimonio),
+          resultado_total: r2(data.cash.resultadoTotal),
+          ultima_conferencia: data.cash.lastCheck
+            ? { dia: data.cash.lastCheck.checked_at.slice(0, 10), diferenca: r2(data.cash.lastCheck.diferenca) }
+            : null,
+          explicacao: "Caixa = aportes − retiradas + proventos − taxas + ajustes − compras + vendas, pelo que foi lançado no sistema.",
+        }
+      : "não lançado (o usuário ainda não registrou aportes na Carteira)",
   };
 }
 
@@ -385,7 +398,7 @@ export const TOOL_DEFS = [
     function: {
       name: "minha_carteira",
       description:
-        "Carteira do usuário: posições, preço médio, resultado, stop/alvos e a orientação do plano (manter, realizar parcial, vender, reforço). Use quando ele perguntar sobre as ações que TEM (ex.: devo vender?, como está minha carteira?).",
+        "Carteira do usuário: posições, preço médio, resultado, stop/alvos, a orientação do plano (manter, realizar parcial, vender, reforço) e o caixa na corretora (saldo calculado, aportado, patrimônio, última conferência). Use quando ele perguntar sobre as ações que TEM ou sobre caixa/patrimônio (ex.: devo vender?, como está minha carteira?, quanto tenho de caixa?).",
       parameters: { type: "object", properties: { codigo: { type: "string", description: "Opcional: só esta ação" } } },
     },
   },

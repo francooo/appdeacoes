@@ -2,7 +2,8 @@
 
 import { useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { brlText, centsText, maskCents } from "@/lib/money";
-import { addTradeAction, refreshPlanAction, revokeTradeAction, updatePlanAction, type ActionState } from "@/app/carteira/actions";
+import { cashDifference, cashDifferenceHint } from "@/lib/portfolio";
+import { addCashAction, addTradeAction, checkCashAction, revokeCashAction, refreshPlanAction, revokeTradeAction, updatePlanAction, type ActionState } from "@/app/carteira/actions";
 
 const initial: ActionState = { error: null, ok: false };
 const todayBRT = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
@@ -224,7 +225,7 @@ export function PlanButton({
 }
 
 /** Anula um lançamento (fica no histórico). */
-export function RevokeButton({ id, label }: { id: number; label: string }) {
+export function RevokeButton({ id, label, cash = false }: { id: number; label: string; cash?: boolean }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   return (
@@ -236,7 +237,7 @@ export function RevokeButton({ id, label }: { id: number; label: string }) {
         onClick={() => {
           if (!confirm(`Anular ${label}? O lançamento fica no histórico como anulado.`)) return;
           start(async () => {
-            const r = await revokeTradeAction(id);
+            const r = await (cash ? revokeCashAction(id) : revokeTradeAction(id));
             setError(r.error);
           });
         }}
@@ -245,5 +246,113 @@ export function RevokeButton({ id, label }: { id: number; label: string }) {
       </button>
       {error && <span className="text-xs neg">{error}</span>}
     </span>
+  );
+}
+
+/** Fecha o diálogo quando a ação dá certo (ajuste de estado na renderização). */
+function useCloseOnOk(state: ActionState, close: () => void) {
+  const [last, setLast] = useState(state);
+  if (state !== last) {
+    setLast(state);
+    if (state.ok) close();
+  }
+}
+
+/** Lança aporte, retirada, proventos ou taxas. */
+export function CashMoveButton({ label = "Novo movimento", className = "btn-ghost" }: { label?: string; className?: string }) {
+  const [open, setOpen] = useState(false);
+  const [state, action, pending] = useActionState(addCashAction, initial);
+  useCloseOnOk(state, () => setOpen(false));
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={className}>
+        {label}
+      </button>
+      <Dialog open={open} onClose={() => setOpen(false)} title="Movimento de caixa">
+        <form action={action} className="flex flex-col gap-3.5" key={open ? "aberto" : "fechado"}>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Tipo">
+              <select name="kind" defaultValue="aporte" className="input">
+                <option value="aporte">Aporte (entrou na corretora)</option>
+                <option value="retirada">Retirada (saiu da corretora)</option>
+                <option value="provento">Proventos (dividendos/JCP)</option>
+                <option value="taxa">Taxas (B3, corretora, IR)</option>
+              </select>
+            </Field>
+            <Field label="Valor (R$)" hint="A vírgula entra sozinha">
+              <MoneyInput name="valor" required />
+            </Field>
+            <Field label="Data">
+              <input name="moved_at" type="date" defaultValue={todayBRT()} max={todayBRT()} required className="input" />
+            </Field>
+            <Field label="Observação (opcional)">
+              <input name="note" maxLength={300} className="input" />
+            </Field>
+          </div>
+          <p className="text-xs text-muted">
+            Lance o total que você já colocou na corretora como um aporte. Depois, cada novo depósito ou saque.
+          </p>
+          {state.error && <p role="alert" className="alert-error">{state.error}</p>}
+          <button type="submit" disabled={pending} className="btn-primary">
+            {pending ? "Salvando…" : "Salvar movimento"}
+          </button>
+        </form>
+      </Dialog>
+    </>
+  );
+}
+
+/** Compara o caixa do sistema com o saldo disponível da corretora. */
+export function CashCheckButton({ saldoSistema }: { saldoSistema: number }) {
+  const [open, setOpen] = useState(false);
+  const [corretora, setCorretora] = useState<number | null>(null);
+  const [state, action, pending] = useActionState(checkCashAction, initial);
+  useCloseOnOk(state, () => {
+    setOpen(false);
+    setCorretora(null);
+  });
+  const diff = corretora == null ? null : cashDifference(saldoSistema, corretora);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="btn-primary">
+        Conferir com a corretora
+      </button>
+      <Dialog
+        open={open}
+        onClose={() => {
+          setOpen(false);
+          setCorretora(null);
+        }}
+        title="Conferir com a corretora"
+      >
+        <form action={action} className="flex flex-col gap-3.5" key={open ? "aberto" : "fechado"}>
+          <Field label="Saldo disponível na corretora (R$)" hint="O valor em dinheiro parado na conta, sem contar as ações">
+            <MoneyInput name="saldo" required onValue={setCorretora} />
+          </Field>
+          <div className="grid grid-cols-3 gap-2 text-[13px]">
+            <div><p className="text-muted">Sistema</p><p className="mono font-semibold">{brlText(saldoSistema)}</p></div>
+            <div><p className="text-muted">Corretora</p><p className="mono font-semibold">{corretora == null ? "—" : brlText(corretora)}</p></div>
+            <div>
+              <p className="text-muted">Diferença</p>
+              <p className={`mono font-semibold ${diff == null || diff === 0 ? "" : diff > 0 ? "pos" : "neg"}`}>
+                {diff == null ? "—" : diff === 0 ? "Confere ✓" : `${diff > 0 ? "+" : "−"}${brlText(Math.abs(diff))}`}
+              </p>
+            </div>
+          </div>
+          {diff != null && diff !== 0 && <p className="text-xs text-muted">{cashDifferenceHint(diff)}</p>}
+          {state.error && <p role="alert" className="alert-error">{state.error}</p>}
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" name="ajustar" value="false" disabled={pending || diff == null} className="btn-primary">
+              {pending ? "Salvando…" : "Registrar conferência"}
+            </button>
+            {diff != null && diff !== 0 && (
+              <button type="submit" name="ajustar" value="true" disabled={pending} className="btn-ghost">
+                Registrar e lançar a diferença como ajuste
+              </button>
+            )}
+          </div>
+        </form>
+      </Dialog>
+    </>
   );
 }

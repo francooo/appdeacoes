@@ -456,3 +456,84 @@ export function resultExplanation(v: Pick<PositionView, "qty" | "price" | "avgPr
   const sign = v.openResult < 0 ? "−" : v.openResult > 0 ? "+" : "";
   return `Quantidade × (preço de agora − preço médio): ${v.qty.toLocaleString("pt-BR")} × (${fmtPrice(v.price)} − ${fmtPrice(v.avgPrice)}) = ${sign}R$ ${fmtPrice(Math.abs(v.openResult))}. É resultado em aberto: só vira lucro ou prejuízo quando você vende. Não inclui corretagem nem impostos.`;
 }
+
+// ── Caixa na corretora ──────────────────────────────────────────────────────
+// Movimentos de dinheiro lançados pelo usuário. Junto com as operações, dão o
+// caixa que deveria estar na corretora, para conferir com o saldo de lá.
+
+export type CashKind = "aporte" | "retirada" | "provento" | "taxa" | "ajuste";
+export const CASH_KINDS: CashKind[] = ["aporte", "retirada", "provento", "taxa", "ajuste"];
+export const CASH_LABELS: Record<CashKind, string> = {
+  aporte: "Aporte",
+  retirada: "Retirada",
+  provento: "Proventos",
+  taxa: "Taxas",
+  ajuste: "Ajuste",
+};
+
+export type CashMove = {
+  id: number;
+  kind: CashKind;
+  /** Positivo; só o ajuste tem sinal (+ entra, − sai). */
+  valor: number;
+  moved_at: string;
+  note: string | null;
+  revoked_at: string | null;
+};
+
+export type CashCheck = { checked_at: string; saldo_corretora: number; saldo_sistema: number; diferenca: number };
+
+export type CashSummary = {
+  /** Há algum movimento lançado (sem isso o caixa não faz sentido). */
+  started: boolean;
+  saldo: number;
+  aportado: number;
+  proventos: number;
+  taxas: number;
+  ajustes: number;
+  compras: number;
+  vendas: number;
+};
+
+/** Efeito de um movimento no caixa (+ entra, − sai). */
+export function cashEffect(m: Pick<CashMove, "kind" | "valor">): number {
+  if (m.kind === "retirada" || m.kind === "taxa") return -Math.abs(m.valor);
+  if (m.kind === "ajuste") return m.valor;
+  return Math.abs(m.valor);
+}
+
+const cents = (v: number) => Math.round(v * 100) / 100 || 0; // sem "-0"
+
+/** Caixa = aportes − retiradas + proventos − taxas + ajustes − compras + vendas. */
+export function cashSummary(trades: Trade[], moves: CashMove[]): CashSummary {
+  const live = moves.filter((m) => !m.revoked_at);
+  const sum = (k: CashKind) => live.filter((m) => m.kind === k).reduce((s, m) => s + cashEffect(m), 0);
+  const tr = trades.filter((t) => !t.revoked_at);
+  const compras = tr.filter((t) => t.side === "compra").reduce((s, t) => s + t.qty * t.price, 0);
+  const vendas = tr.filter((t) => t.side === "venda").reduce((s, t) => s + t.qty * t.price, 0);
+  const movimentos = live.reduce((s, m) => s + cashEffect(m), 0);
+  return {
+    started: live.length > 0,
+    saldo: cents(movimentos - compras + vendas),
+    aportado: cents(sum("aporte") + sum("retirada")),
+    proventos: cents(sum("provento")),
+    taxas: cents(-sum("taxa")),
+    ajustes: cents(sum("ajuste")),
+    compras: cents(compras),
+    vendas: cents(vendas),
+  };
+}
+
+/** Diferença corretora − sistema, em centavos; |d| < R$ 0,01 conta como zero. */
+export function cashDifference(saldoSistema: number, saldoCorretora: number): number {
+  const d = cents(saldoCorretora - saldoSistema);
+  return Math.abs(d) < 0.01 ? 0 : d;
+}
+
+/** Possíveis causas da diferença, para quem confere. */
+export function cashDifferenceHint(diferenca: number): string {
+  if (diferenca === 0) return "Confere com a corretora.";
+  return diferenca > 0
+    ? "A corretora tem mais dinheiro que o sistema: proventos (dividendos/JCP) que caíram na conta, aporte ou venda não lançados, ou uma compra com preço maior que o real."
+    : "A corretora tem menos dinheiro que o sistema: taxas da B3 e da corretora, retirada ou compra não lançadas, ou uma venda com preço maior que o real.";
+}

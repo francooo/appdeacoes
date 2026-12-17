@@ -5,11 +5,18 @@ import { b3SymbolExists, getDailyCandles, getLiveQuotes } from "@/lib/live-quote
 import { previous52w } from "@/lib/market-data";
 import { tradingStatus } from "@/lib/market";
 import {
+  cashDifference,
+  cashSummary,
+  CASH_KINDS,
   DEFAULT_PRAZO,
   position,
   swingPlan,
   viewPosition,
   volatilityPlan,
+  type CashCheck,
+  type CashKind,
+  type CashMove,
+  type CashSummary,
   type PortfolioPlan,
   type PositionView,
   type Trade,
@@ -65,6 +72,26 @@ function ensureSchema() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       PRIMARY KEY (user_id, code)
     )`;
+    await sql`CREATE TABLE IF NOT EXISTS portfolio_cash (
+      id BIGSERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      kind TEXT NOT NULL CHECK (kind IN ('aporte', 'retirada', 'provento', 'taxa', 'ajuste')),
+      valor DOUBLE PRECISION NOT NULL CHECK (valor <> 0),
+      moved_at DATE NOT NULL,
+      note TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      revoked_at TIMESTAMPTZ
+    )`;
+    await sql`CREATE INDEX IF NOT EXISTS ix_portfolio_cash_user ON portfolio_cash (user_id, moved_at)`;
+    await sql`CREATE TABLE IF NOT EXISTS portfolio_cash_checks (
+      id BIGSERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      checked_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      saldo_corretora DOUBLE PRECISION NOT NULL,
+      saldo_sistema DOUBLE PRECISION NOT NULL,
+      diferenca DOUBLE PRECISION NOT NULL
+    )`;
+    await sql`CREATE INDEX IF NOT EXISTS ix_portfolio_cash_checks_user ON portfolio_cash_checks (user_id, checked_at)`;
   })().catch((e) => {
     schemaReady = null;
     throw e;
@@ -193,6 +220,100 @@ export async function revokeTrade(userId: number, id: number) {
   await sql`UPDATE portfolio_trades SET revoked_at = now() WHERE id = ${id} AND user_id = ${userId} AND revoked_at IS NULL`;
 }
 
+// ── Caixa na corretora ──────────────────────────────────────────────────────
+
+async function listCash(userId: number): Promise<CashMove[]> {
+  await ensureSchema();
+  const rows = await sql`SELECT * FROM portfolio_cash WHERE user_id = ${userId} ORDER BY moved_at, id`;
+  return rows.map((r) => ({
+    id: Number(r.id),
+    kind: r.kind as CashKind,
+    valor: Number(r.valor),
+    moved_at: day(r.moved_at),
+    note: (r.note as string | null) ?? null,
+    revoked_at: r.revoked_at ? new Date(r.revoked_at as string).toISOString() : null,
+  }));
+}
+
+async function lastCashCheck(userId: number): Promise<CashCheck | null> {
+  await ensureSchema();
+  const rows = await sql`SELECT * FROM portfolio_cash_checks WHERE user_id = ${userId} ORDER BY checked_at DESC, id DESC LIMIT 1`;
+  const r = rows[0];
+  if (!r) return null;
+  return {
+    checked_at: new Date(r.checked_at as string).toISOString(),
+    saldo_corretora: Number(r.saldo_corretora),
+    saldo_sistema: Number(r.saldo_sistema),
+    diferenca: Number(r.diferenca),
+  };
+}
+
+/** Movimentos que a pessoa lança à mão (o ajuste só nasce na conferência). */
+const MANUAL_KINDS = CASH_KINDS.filter((k) => k !== "ajuste");
+const MAX_VALOR = 100_000_000;
+const money = (v: unknown) => Number(String(v ?? "").replace(",", "."));
+
+export type CashInput = { kind: CashKind; valor: number; moved_at: string; note?: string | null };
+
+export function parseCashInput(raw: Record<string, unknown>): CashInput {
+  const kind = MANUAL_KINDS.find((k) => k === raw.kind);
+  const valor = money(raw.valor);
+  const moved_at = String(raw.moved_at ?? "").slice(0, 10);
+  const note = raw.note == null ? null : String(raw.note).trim().slice(0, 300) || null;
+  if (!kind) throw new PortfolioError(400, "Escolha o tipo: aporte, retirada, proventos ou taxas.");
+  if (!Number.isFinite(valor) || valor <= 0 || valor > MAX_VALOR) throw new PortfolioError(400, "Valor deve ser maior que zero.");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(moved_at) || Number.isNaN(Date.parse(moved_at))) throw new PortfolioError(400, "Data inválida.");
+  if (moved_at > todayBRT()) throw new PortfolioError(400, "A data não pode ser no futuro.");
+  return { kind, valor: Math.round(valor * 100) / 100, moved_at, note };
+}
+
+/** Lança aporte, retirada, proventos ou taxas. Retirada maior que o caixa é recusada. */
+export async function addCashMove(userId: number, input: CashInput) {
+  if (input.kind === "retirada") {
+    const [trades, moves] = await Promise.all([listTrades(userId), listCash(userId)]);
+    const { saldo } = cashSummary(trades, moves);
+    if (input.valor > saldo + 0.005) {
+      throw new PortfolioError(400, `A retirada é maior que o caixa do sistema (R$ ${saldo.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}). Lance antes os aportes ou vendas que faltam.`);
+    }
+  }
+  await sql`INSERT INTO portfolio_cash (user_id, kind, valor, moved_at, note)
+            VALUES (${userId}, ${input.kind}, ${input.valor}, ${input.moved_at}, ${input.note ?? null})`;
+}
+
+/** Anula um movimento de caixa (grava revoked_at; fica no histórico). */
+export async function revokeCashMove(userId: number, id: number) {
+  await ensureSchema();
+  const rows = await sql`UPDATE portfolio_cash SET revoked_at = now()
+                         WHERE id = ${id} AND user_id = ${userId} AND revoked_at IS NULL RETURNING id`;
+  if (rows.length === 0) throw new PortfolioError(404, "Movimento não encontrado ou já anulado.");
+}
+
+export function parseCashCheck(raw: Record<string, unknown>): { saldo: number; ajustar: boolean } {
+  const saldo = money(raw.saldo);
+  if (!Number.isFinite(saldo) || saldo < 0 || saldo > MAX_VALOR) throw new PortfolioError(400, "Informe o saldo disponível da corretora.");
+  const ajustar = raw.ajustar === true || raw.ajustar === "true" || raw.ajustar === "1";
+  return { saldo: Math.round(saldo * 100) / 100, ajustar };
+}
+
+/**
+ * Registra a conferência com o saldo da corretora. Com `ajustar`, a diferença
+ * vira um movimento de ajuste, e o caixa do sistema passa a bater.
+ */
+export async function checkCash(userId: number, saldoCorretora: number, ajustar: boolean) {
+  const [trades, moves] = await Promise.all([listTrades(userId), listCash(userId)]);
+  const sistema = cashSummary(trades, moves).saldo;
+  const diferenca = cashDifference(sistema, saldoCorretora);
+  await sql`INSERT INTO portfolio_cash_checks (user_id, saldo_corretora, saldo_sistema, diferenca)
+            VALUES (${userId}, ${saldoCorretora}, ${sistema}, ${diferenca})`;
+  if (ajustar && diferenca !== 0) {
+    const hoje = todayBRT();
+    const note = `Conferência com a corretora em ${hoje.slice(8, 10)}/${hoje.slice(5, 7)}`;
+    await sql`INSERT INTO portfolio_cash (user_id, kind, valor, moved_at, note)
+              VALUES (${userId}, 'ajuste', ${diferenca}, ${hoje}, ${note})`;
+  }
+  return { saldo_sistema: sistema, diferenca };
+}
+
 export type PlanInput = { stop: number | null; alvo1: number | null; alvo2: number | null; prazo_pregoes: number };
 
 export function parsePlanInput(raw: Record<string, unknown>): PlanInput {
@@ -242,11 +363,21 @@ export type Portfolio = {
   /** Fatos relevantes e comunicados à CVM das posições abertas (30 dias). */
   docs: CvmDocument[];
   totals: { invested: number; marketValue: number | null; openResult: number | null; realized: number };
+  /** Caixa calculado; patrimônio e resultado total só com cotação de todas as posições. */
+  cash: CashSummary & { patrimonio: number | null; resultadoTotal: number | null; lastCheck: CashCheck | null };
+  /** Movimentos de caixa, inclusive anulados (histórico). */
+  moves: CashMove[];
   marketOpen: boolean;
 };
 
 export async function getPortfolio(userId: number): Promise<Portfolio> {
-  const [trades, plans, swing] = await Promise.all([listTrades(userId), listPlans(userId), getLatestSwing()]);
+  const [trades, plans, swing, moves, lastCheck] = await Promise.all([
+    listTrades(userId),
+    listPlans(userId),
+    getLatestSwing(),
+    listCash(userId),
+    lastCashCheck(userId),
+  ]);
   const codes = [...new Set(trades.map((t) => t.code))];
   const positions = codes.map((c) => position(c, trades));
   const openCodes = positions.filter((p) => p.qty > 0).map((p) => p.code);
@@ -280,6 +411,8 @@ export async function getPortfolio(userId: number): Promise<Portfolio> {
   const invested = open.reduce((s, p) => s + p.invested, 0);
   const allPriced = open.every((p) => p.marketValue != null);
   const marketValue = allPriced ? open.reduce((s, p) => s + (p.marketValue ?? 0), 0) : null;
+  const cash = cashSummary(trades, moves);
+  const patrimonio = cash.started && marketValue != null ? cash.saldo + marketValue : null;
   return {
     open,
     closed,
@@ -291,6 +424,8 @@ export async function getPortfolio(userId: number): Promise<Portfolio> {
       openResult: marketValue != null ? marketValue - invested : null,
       realized: positions.reduce((s, p) => s + p.realized, 0),
     },
+    cash: { ...cash, patrimonio, resultadoTotal: patrimonio != null ? patrimonio - cash.aportado : null, lastCheck },
+    moves: [...moves].reverse(),
     marketOpen: status.open,
   };
 }

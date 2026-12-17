@@ -6,10 +6,14 @@ import { CvmDocItem } from "@/components/cvm-docs";
 import { InfoTip } from "@/components/market";
 import { T } from "@/components/text";
 import { Card, Disclaimer, EmptyState, ErrorState, PageTitle, Pill } from "@/components/ui";
-import { api, type PlanInput, type Portfolio, type TradeInput } from "@/lib/api";
+import { api, type CashInput, type PlanInput, type Portfolio, type TradeInput } from "@/lib/api";
 import { usePortfolio, usePortfolioMutation } from "@/lib/queries";
 import {
   buysSummary,
+  CASH_LABELS,
+  cashDifference,
+  cashDifferenceHint,
+  cashEffect,
   docsFor,
   fmtIsoDay,
   fmtPct,
@@ -45,6 +49,8 @@ const masked = (set: (s: string) => void) => (s: string) => set(maskCents(s).tex
 type Form =
   | { kind: "trade"; code?: string; side: "compra" | "venda"; maxQty?: number }
   | { kind: "plan"; position: PositionView }
+  | { kind: "cash" }
+  | { kind: "check"; saldo: number }
   | null;
 
 export default function PortfolioScreen() {
@@ -68,12 +74,13 @@ export default function PortfolioScreen() {
       <Screen onRefresh={q.refetch} refreshing={q.isRefetching} updatedAt={q.dataUpdatedAt} failed={q.isError}>
         <PageTitle title="Carteira" subtitle="Suas operações e o que o plano manda fazer agora. Cotação ~15 min atrasada." />
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-          <Total label="Investido" value={brl(t.invested)} />
+          <Total label="Investido em ações" value={brl(t.invested)} />
           <Total label="Valor agora" value={brl(t.marketValue)} />
           <Total label="Em aberto" value={brlSigned(t.openResult)} color={posNegClass(t.openResult)} />
           <Total label="Realizado" value={brlSigned(t.realized)} color={posNegClass(t.realized)} />
         </View>
         <PrimaryButton label="Nova operação" onPress={() => setForm({ kind: "trade", side: "compra" })} />
+        <CashCard data={data} onMove={() => setForm({ kind: "cash" })} onCheck={(saldo) => setForm({ kind: "check", saldo })} />
 
         {data.open.length === 0 ? (
           <EmptyState title="Nenhuma ação em carteira">
@@ -123,16 +130,18 @@ export default function PortfolioScreen() {
       <Modal visible={form !== null} transparent animationType="fade" onRequestClose={() => setForm(null)} statusBarTranslucent>
         {form?.kind === "trade" && <TradeForm init={form} onClose={() => setForm(null)} />}
         {form?.kind === "plan" && <PlanForm p={form.position} onClose={() => setForm(null)} />}
+        {form?.kind === "cash" && <CashForm onClose={() => setForm(null)} />}
+        {form?.kind === "check" && <CheckForm saldo={form.saldo} onClose={() => setForm(null)} />}
       </Modal>
     </>
   );
 }
 
-function Total({ label, value, color }: { label: string; value: string; color?: string }) {
+function Total({ label, value, color, tip }: { label: string; value: string; color?: string; tip?: string }) {
   const p = usePalette();
   return (
     <View style={{ flexGrow: 1, flexBasis: "45%", borderWidth: 1, borderColor: p.line, borderRadius: radius.nav, padding: 10, backgroundColor: p.surface }}>
-      <T size={11} color="muted">{label}</T>
+      {tip ? <InfoTip text={tip}>{label}</InfoTip> : <T size={11} color="muted">{label}</T>}
       <T mono size={15} w={600} color={color || undefined}>{value}</T>
     </View>
   );
@@ -421,6 +430,135 @@ function PlanForm({ p, onClose }: { p: PositionView; onClose: () => void }) {
         onPress={() => save.mutate({ stop: toNum(stop), alvo1: toNum(a1), alvo2: toNum(a2), prazo_pregoes: Number(prazo) || 15 }, { onSuccess: onClose })}
       />
       <Link label={recalc.isPending ? "Recalculando…" : "Recalcular sugerido (swing ou volatilidade)"} onPress={() => recalc.mutate(undefined, { onSuccess: onClose })} />
+    </TopSheet>
+  );
+}
+
+/** Caixa na corretora: calculado pelo sistema, para conferir com o saldo de lá. */
+function CashCard({ data, onMove, onCheck }: { data: Portfolio; onMove: () => void; onCheck: (saldo: number) => void }) {
+  const [showMoves, setShowMoves] = useState(false);
+  const revoke = usePortfolioMutation((id: number) => api.revokeCash(id));
+  const c = data.cash;
+  if (!c) return null; // servidor ainda sem o caixa
+  const moves = data.moves ?? [];
+  const check = c.lastCheck;
+  return (
+    <Card title="Caixa na corretora">
+      <View style={{ gap: 10 }}>
+        {!c.started ? (
+          <T size={12} color="muted">
+            Lance quanto você já colocou na corretora (um aporte com o total). O sistema desconta as compras, soma as vendas e mostra o caixa que deveria estar lá, para conferir com a corretora.
+          </T>
+        ) : (
+          <>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              <Total label="Caixa" tip={G.cartCaixa} value={brl(c.saldo)} color={c.saldo < 0 ? "neg" : undefined} />
+              <Total label="Aportado líquido" tip={G.cartAportado} value={brl(c.aportado)} />
+              <Total label="Patrimônio" tip={G.cartPatrimonio} value={brl(c.patrimonio)} />
+              <Total label="Resultado total" tip={G.cartResultadoTotal} value={brlSigned(c.resultadoTotal)} color={posNegClass(c.resultadoTotal)} />
+            </View>
+            {c.saldo < 0 && <T size={12} color="neg">O caixa ficou negativo: as compras passam do que foi aportado. Lance o aporte que falta.</T>}
+            <T size={11} color="muted">
+              {check
+                ? `Última conferência em ${fmtIsoDay(check.checked_at.slice(0, 10))}: ${check.diferenca === 0 ? "conferiu com a corretora" : `diferença de ${brlSigned(check.diferenca)}`}.`
+                : "Ainda não conferido com a corretora."}
+              {` Compras ${brl(c.compras)} · vendas ${brl(c.vendas)} · proventos ${brl(c.proventos)} · taxas ${brl(c.taxas)}${c.ajustes !== 0 ? ` · ajustes ${brlSigned(c.ajustes)}` : ""}.`}
+            </T>
+          </>
+        )}
+        <View style={{ flexDirection: "row", gap: 16, flexWrap: "wrap" }}>
+          <Link label="Novo movimento" onPress={onMove} />
+          {c.started && <Link label="Conferir com a corretora" onPress={() => onCheck(c.saldo)} />}
+          {moves.length > 0 && <Link label={showMoves ? "Esconder movimentos" : `Ver ${moves.length} movimentos`} onPress={() => setShowMoves((v) => !v)} />}
+        </View>
+        {showMoves &&
+          moves.map((m) => (
+            <View key={m.id} style={{ flexDirection: "row", alignItems: "center", gap: 8, opacity: m.revoked_at ? 0.45 : 1 }}>
+              <View style={{ flex: 1 }}>
+                <T size={13}>
+                  {`${CASH_LABELS[m.kind]}  `}
+                  <T mono size={13} w={600} color={posNegClass(cashEffect(m)) || undefined}>{brlSigned(cashEffect(m))}</T>
+                </T>
+                <T size={11} color="muted">{`${fmtIsoDay(m.moved_at)}${m.revoked_at ? " · anulado" : ""}${m.note ? ` · ${m.note}` : ""}`}</T>
+              </View>
+              {!m.revoked_at && (
+                <Link
+                  label="Anular"
+                  onPress={() =>
+                    Alert.alert("Anular movimento?", `${CASH_LABELS[m.kind]} de ${brl(Math.abs(m.valor))} fica no histórico como anulado.`, [
+                      { text: "Cancelar", style: "cancel" },
+                      { text: "Anular", style: "destructive", onPress: () => revoke.mutate(m.id, { onError: (e) => Alert.alert("Não foi possível anular", e.message) }) },
+                    ])
+                  }
+                />
+              )}
+            </View>
+          ))}
+      </View>
+    </Card>
+  );
+}
+
+const CASH_FORM_KINDS: CashInput["kind"][] = ["aporte", "retirada", "provento", "taxa"];
+
+function CashForm({ onClose }: { onClose: () => void }) {
+  const p = usePalette();
+  const [kind, setKind] = useState<CashInput["kind"]>("aporte");
+  const [valor, setValor] = useState("");
+  const [date, setDate] = useState(todayBRT());
+  const [note, setNote] = useState("");
+  const save = usePortfolioMutation((m: CashInput) => api.addCash(m));
+  return (
+    <TopSheet title="Movimento de caixa" onClose={onClose}>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+        {CASH_FORM_KINDS.map((k) => (
+          <Pressable
+            key={k}
+            onPress={() => setKind(k)}
+            style={{ flexGrow: 1, flexBasis: "45%", paddingVertical: 8, alignItems: "center", borderRadius: radius.nav, borderWidth: 1, borderColor: kind === k ? p.foreground : p.line }}
+          >
+            <T size={13} w={kind === k ? 600 : 400}>{CASH_LABELS[k]}</T>
+          </Pressable>
+        ))}
+      </View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+        <Input label="Valor (R$)" value={valor} onValue={masked(setValor)} keyboardType="number-pad" placeholder="0,00" autoFocus />
+        <Input label="Data (AAAA-MM-DD)" value={date} onValue={setDate} maxLength={10} />
+      </View>
+      <Input label="Observação (opcional)" value={note} onValue={setNote} maxLength={300} />
+      <T size={11} color="muted">Lance o total que você já colocou na corretora como um aporte. Depois, cada novo depósito ou saque. A vírgula entra sozinha.</T>
+      {save.error ? <T size={13} color="neg">{save.error.message}</T> : null}
+      <PrimaryButton
+        label={save.isPending ? "Salvando…" : "Salvar movimento"}
+        disabled={save.isPending}
+        onPress={() => save.mutate({ kind, valor: toNum(valor) ?? 0, moved_at: date.trim(), note: note.trim() || undefined }, { onSuccess: onClose })}
+      />
+    </TopSheet>
+  );
+}
+
+function CheckForm({ saldo, onClose }: { saldo: number; onClose: () => void }) {
+  const [text, setText] = useState("");
+  const corretora = toNum(text);
+  const diff = corretora == null ? null : cashDifference(saldo, corretora);
+  const save = usePortfolioMutation((ajustar: boolean) => api.checkCash(corretora ?? 0, ajustar));
+  return (
+    <TopSheet title="Conferir com a corretora" onClose={onClose}>
+      <Input label="Saldo disponível na corretora (R$)" value={text} onValue={masked(setText)} keyboardType="number-pad" placeholder="0,00" autoFocus />
+      <T size={11} color="muted">O dinheiro parado na conta, sem contar as ações.</T>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <Total label="Sistema" value={brl(saldo)} />
+        <Total label="Corretora" value={brl(corretora)} />
+      </View>
+      <Total
+        label="Diferença"
+        value={diff == null ? "—" : diff === 0 ? "Confere ✓" : brlSigned(diff)}
+        color={diff == null || diff === 0 ? undefined : posNegClass(diff)}
+      />
+      {diff != null && diff !== 0 ? <T size={12} color="muted">{cashDifferenceHint(diff)}</T> : null}
+      {save.error ? <T size={13} color="neg">{save.error.message}</T> : null}
+      <PrimaryButton label={save.isPending ? "Salvando…" : "Registrar conferência"} disabled={save.isPending || diff == null} onPress={() => save.mutate(false, { onSuccess: onClose })} />
+      {diff != null && diff !== 0 ? <Link label="Registrar e lançar a diferença como ajuste" onPress={() => save.mutate(true, { onSuccess: onClose })} /> : null}
     </TopSheet>
   );
 }

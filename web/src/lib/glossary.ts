@@ -61,6 +61,11 @@ export const GLOSSARY = {
   tdFaixa: "Menor e maior taxa de compra deste título nos últimos 12 meses.",
   tdSinal: "Compara a taxa de hoje com a média dos últimos 12 meses. Taxa acima da média é melhor para quem compra agora; para quem já tem o título, taxa subindo faz o preço cair se vender antes do vencimento. É só informação, não recomendação.",
   fechamento: "Resumo do último pregão, montado todo dia útil depois do fechamento da B3 (por volta das 18h30). Variações do dia do Ibovespa, IFIX, dólar, S&P 500 e Brent (Yahoo Finance) e as maiores altas e quedas entre as ações acompanhadas no painel. O texto é escrito pela IA usando só esses números: ela não calcula nem recomenda nada. O S&P 500 pode estar parcial se a bolsa americana ainda não tinha fechado.",
+  cartCaixa: "Dinheiro parado na corretora segundo o sistema: aportes − retiradas + proventos − taxas + ajustes − compras + vendas. Confira com o saldo disponível da corretora para ver se está tudo lançado.",
+  cartAportado: "Quanto você colocou na corretora menos o que retirou.",
+  cartPatrimonio: "Caixa + valor de mercado das ações que você tem agora.",
+  cartResultadoTotal: "Patrimônio menos o aportado líquido: quanto você ganhou ou perdeu no total, somando operações encerradas, posições em aberto, proventos e taxas lançados.",
+  cartConferencia: "Digite o saldo disponível que aparece na corretora. O sistema compara com o caixa calculado; a diferença pode virar um ajuste registrado (fica no histórico e pode ser anulado).",
   cart52: "Menor e maior preço de fechamento dos últimos 12 meses (cerca de 250 pregões, Yahoo Finance). \"Nova máxima\" ou \"nova mínima\" quer dizer que o preço de agora passou do limite do ano; \"perto\" é a menos de 2%. Com os Avisos da carteira ligados, o app avisa quando a ação renova a máxima ou a mínima.",
   cartOrientacao: "O que o plano manda agora, nesta ordem de prioridade: stop atingido (vender) → alvo 2 (vender o restante) → alvo 1 (realizar parte) → momento de reforço (pode comprar mais) → prazo vencido (reavaliar) → manter.",
   // Terras raras
