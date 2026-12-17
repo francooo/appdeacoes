@@ -7,7 +7,7 @@ import type { TradingStatus } from "@/lib/market";
 
 const NAV = [
   { href: "/", label: "Painel" },
-  { href: "/swing", label: "Swing Trade" },
+  { href: "/recomendacoes", label: "Recomendações" },
   { href: "/carteira", label: "Carteira" },
   { href: "/terras-raras", label: "Terras Raras" },
   { href: "/tesouro", label: "Tesouro" },

@@ -52,6 +52,7 @@ import {
   verdictHelp,
   verdictTone,
   type LiveQuote,
+  type SwingKind,
   type SwingPick,
   type SwingRun,
 } from "@/lib/shared";
@@ -77,16 +78,20 @@ const brl = (v: number | null | undefined) => {
   return s === "—" ? s : `R$ ${s}`;
 };
 
+/** Aba Recomendações: swing de ações ou de FIIs (a rota continua "swing" por causa dos avisos). */
 export default function SwingScreen() {
-  const q = useSwing();
+  const [kind, setKind] = useState<SwingKind>("acoes");
+  const q = useSwing(kind);
   if (q.isPending) return <Loading paused={q.fetchStatus === "paused"} />;
   if (q.data === undefined) {
     return (
       <Screen onRefresh={q.refetch} refreshing={q.isRefetching}>
+        <KindTabs kind={kind} onChange={setKind} />
         <ErrorState message={q.error.message} onRetry={q.refetch} />
       </Screen>
     );
   }
+  const fii = kind === "fiis";
   const { swing, sparks, market } = q.data;
   const live = q.data.live ?? {};
   const docs = q.data.docs ?? [];
@@ -96,7 +101,7 @@ export default function SwingScreen() {
   return (
     <Screen onRefresh={q.refetch} refreshing={q.isRefetching} updatedAt={q.dataUpdatedAt} failed={q.isError}>
       <PageTitle
-        title="Swing Trade · B3"
+        title="Recomendações"
         subtitle={
           swing ? (
             <T size={13} color="muted">
@@ -106,23 +111,50 @@ export default function SwingScreen() {
           ) : undefined
         }
       />
+      <KindTabs kind={kind} onChange={setKind} />
       <MarketPanel quotes={market} status={status} />
 
       {!swing ? (
         <EmptyState title="Nenhuma varredura ainda">O screener roda junto com a análise diária no GitHub Actions.</EmptyState>
       ) : (
-        <Content run={swing.run} picks={swing.picks} sparks={sparks} live={live} docs={docs} plan={plan} marketOpen={status.open} />
+        <Content fii={fii} run={swing.run} picks={swing.picks} sparks={sparks} live={live} docs={docs} plan={plan} marketOpen={status.open} />
       )}
 
       <Disclaimer>
-        Swing trade envolve risco de perda. Critérios técnicos sem backtest e vereditos gerados por IA. Não é recomendação
-        de investimento.
+        {`Swing trade envolve risco de perda. Critérios técnicos sem backtest e vereditos gerados por IA.${
+          fii ? " Fundamentos do informe mensal da CVM e proventos do Yahoo Finance; FII também pode cortar proventos e perder patrimônio." : ""
+        } Não é recomendação de investimento.`}
       </Disclaimer>
     </Screen>
   );
 }
 
+function KindTabs({ kind, onChange }: { kind: SwingKind; onChange: (k: SwingKind) => void }) {
+  const p = usePalette();
+  return (
+    <View style={{ flexDirection: "row", gap: 6 }}>
+      {(
+        [
+          ["acoes", "Ações"],
+          ["fiis", "FIIs"],
+        ] as const
+      ).map(([k, label]) => (
+        <Pressable
+          key={k}
+          onPress={() => onChange(k)}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: kind === k }}
+          style={{ flex: 1, paddingVertical: 9, alignItems: "center", borderRadius: radius.nav, borderWidth: 1, borderColor: kind === k ? p.foreground : p.line }}
+        >
+          <T size={14} w={kind === k ? 600 : 400}>{label}</T>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 function Content({
+  fii,
   run,
   picks,
   sparks,
@@ -131,6 +163,7 @@ function Content({
   plan,
   marketOpen,
 }: {
+  fii: boolean;
   run: SwingRun;
   picks: SwingPick[];
   sparks: Record<string, number[]>;
@@ -147,10 +180,10 @@ function Content({
     <>
       <View style={{ gap: 10 }}>
         <Row>
-          <Kpi label="Ações varridas" hint="universo de ações líquidas">
+          <Kpi label={fii ? "FIIs varridos" : "Ações varridas"} hint={fii ? "PL ≥ R$ 300 mi, ≥ 5 mil cotistas" : "universo de ações líquidas"}>
             <KpiValue>{run.universe_size ?? "—"}</KpiValue>
           </Kpi>
-          <Kpi label="Passaram no filtro" hint="liquidez ≥ R$ 20 mi/dia">
+          <Kpi label="Passaram no filtro" hint={fii ? "liquidez, P/VP, DY, pagamentos, VP" : "liquidez ≥ R$ 20 mi/dia"}>
             <KpiValue>{run.screened ?? "—"}</KpiValue>
           </Kpi>
         </Row>
@@ -159,14 +192,24 @@ function Content({
             <KpiValue>{selected.length}</KpiValue>
             <Pill tone="su" size="sm">{operar} Operar</Pill>
           </Kpi>
-          <Kpi label="Ibovespa (20 dias)" hint={run.ibov_trend ?? undefined}>
+          <Kpi label={fii ? "IFIX (20 dias)" : "Ibovespa (20 dias)"} hint={run.ibov_trend ?? undefined}>
             <KpiValue color={posNegClass(run.ibov_chg20) || undefined}>{fmtPct(run.ibov_chg20)}</KpiValue>
           </Kpi>
         </Row>
       </View>
 
-      <Collapsible title="Como as ações são escolhidas">
-        <Explain title="Pontuação (0–100)">
+      <Collapsible title={fii ? "Como os FIIs são escolhidos" : "Como as ações são escolhidas"}>
+        {fii ? (
+          <>
+            <Explain title="Filtro de qualidade (obrigatório)">{G.fiiFiltro}</Explain>
+            <Explain title="Nota do FII">
+              80% da nota técnica abaixo (contra o IFIX, com proventos descontados do histórico e limite de 4% acima da MM20) +
+              até 20 pontos de fundamentos: DY acima do CDI líquido de IR, P/VP abaixo de 1, taxa de administração abaixo da
+              mediana e base grande de cotistas.
+            </Explain>
+          </>
+        ) : null}
+        <Explain title={fii ? "Nota técnica (0–100)" : "Pontuação (0–100)"}>
           Tendência (30), momento (30), força relativa contra o Ibovespa (20) e setup (20). Penalidade de −15 para RSI acima
           de 75 e para preço mais de 8% acima da MM20.
         </Explain>
@@ -183,11 +226,18 @@ function Content({
         </Explain>
       </Collapsible>
 
+      {fii && selected.length === 0 ? (
+        <EmptyState title="Nenhum FII com setup hoje">
+          FII oscila pouco e o swing só indica quando tendência, momento e setup se alinham. Abaixo, os fundos que passaram no
+          filtro de qualidade, com o plano e o quanto falta para o gatilho.
+        </EmptyState>
+      ) : null}
+
       {selected.map((p) => (
-        <PickCard key={p.code} p={p} spark={sparks[p.code] ?? []} quote={live[p.code]} plan={plan} day={day} marketOpen={marketOpen} newDoc={docsFor(p.code, docs)[0]} />
+        <PickCard key={p.code} fii={fii} p={p} spark={sparks[p.code] ?? []} quote={live[p.code]} plan={plan} day={day} marketOpen={marketOpen} newDoc={docsFor(p.code, docs)[0]} />
       ))}
 
-      <Ranking picks={picks} live={live} plan={plan} day={day} marketOpen={marketOpen} />
+      <Ranking fii={fii} picks={picks} live={live} plan={plan} day={day} marketOpen={marketOpen} />
     </>
   );
 }
@@ -210,6 +260,7 @@ function Verdict({ veredito, gatilho, size = "sm" }: { veredito: string; gatilho
 }
 
 function PickCard({
+  fii,
   p,
   spark,
   quote,
@@ -218,6 +269,7 @@ function PickCard({
   marketOpen,
   newDoc,
 }: {
+  fii: boolean;
   newDoc?: CvmDocument;
   p: SwingPick;
   spark: number[];
@@ -243,7 +295,7 @@ function PickCard({
         <View style={{ flex: 1, minWidth: 0 }}>
           <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
             <T mono size={13} color="muted">#{p.rank}</T>
-            <CompanyCode p={p} size={18} quote={quote} day={day} marketOpen={marketOpen} />
+            {fii ? <T mono size={18} w={600}>{p.code}</T> : <CompanyCode p={p} size={18} quote={quote} day={day} marketOpen={marketOpen} />}
             {p.setup ? <Tag>{p.setup}</Tag> : null}
             {newDoc ? (
               <InfoTip text={`${cvmTitle(newDoc)} (${newDoc.data_entrega.slice(8, 10)}/${newDoc.data_entrega.slice(5, 7)}). ${newDoc.resumo ?? "Sem resumo; veja o documento na página da ação."} Fonte: CVM.`} plain>
@@ -264,6 +316,8 @@ function PickCard({
         </View>
       </View>
 
+      {p.fundamentals ? <FiiFacts f={p.fundamentals} /> : null}
+
       <Sparkline values={spark} height={44} />
 
       <View style={{ gap: 8 }}>
@@ -282,7 +336,7 @@ function PickCard({
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
         <Chip label={<InfoTip text={G.rsi}>RSI</InfoTip>} value={fmtDecimal(p.rsi)} />
         <Chip label={<InfoTip text={G.atr}>ATR</InfoTip>} value={m.atr != null ? fmtPrice(m.atr) : fmtPctAbs(p.atr_pct)} />
-        <Chip label={<InfoTip text={G.vsIbov}>vs Ibov</InfoTip>} value={fmtPct(p.rs20)} />
+        <Chip label={fii ? <InfoTip text={G.vsIfix}>vs IFIX</InfoTip> : <InfoTip text={G.vsIbov}>vs Ibov</InfoTip>} value={fmtPct(p.rs20)} />
         <Chip label={<InfoTip text={G.liquidez}>Liquidez</InfoTip>} value={p.fin_volume != null ? `R$ ${fmtCompact(p.fin_volume)}` : "—"} />
         <Chip label={<InfoTip text={G.volume}>Volume</InfoTip>} value={fmtRatio(m.vol_ratio)} />
         <Chip label={<InfoTip text={G.distMM20}>dist. MM20</InfoTip>} value={fmtPct(m.dist_ma20_pct)} />
@@ -386,12 +440,14 @@ function ListBlock({ title, items }: { title: string; items: string[] }) {
 
 /** Ranking completo: na web é tabela; aqui, uma linha compacta por ação. */
 function Ranking({
+  fii,
   picks,
   live,
   plan,
   day,
   marketOpen,
 }: {
+  fii: boolean;
   picks: SwingPick[];
   live: Record<string, LiveQuote>;
   plan: string | null;
@@ -408,7 +464,7 @@ function Ranking({
   return (
     <Card
       padded={false}
-      title={rows.length === picks.length ? `Ranking completo (top ${picks.length})` : `Ranking: ${rows.length} de ${picks.length} ações`}
+      title={rows.length === picks.length ? `Ranking completo (top ${picks.length})` : `Ranking: ${rows.length} de ${picks.length} ${fii ? "FIIs" : "ações"}`}
     >
       {legend ? <T size={12} color="muted" style={{ paddingHorizontal: 16, paddingBottom: 8 }}>{legend}</T> : null}
       <FilterBar filters={filters} onChange={(patch) => setFilters((f) => ({ ...f, ...patch }))} />
@@ -431,7 +487,7 @@ function Ranking({
         <View>
           <Divider />
           <Pressable onPress={() => setFilters(DEFAULT_FILTERS)} accessibilityRole="button" style={{ padding: 16 }}>
-            <T size={13} color="muted">Nenhuma ação com esses filtros. Toque para limpar.</T>
+            <T size={13} color="muted">{fii ? "Nenhum FII" : "Nenhuma ação"} com esses filtros. Toque para limpar.</T>
           </Pressable>
         </View>
       ) : null}
@@ -442,7 +498,7 @@ function Ranking({
             <View style={{ paddingVertical: 12, paddingHorizontal: 16, gap: 8 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <T mono size={12} color="muted" style={{ width: 22 }}>{p.rank}</T>
-                <CompanyCode p={p} quote={q} day={day} marketOpen={marketOpen} />
+                {fii ? <T mono size={14} w={600}>{p.code}</T> : <CompanyCode p={p} quote={q} day={day} marketOpen={marketOpen} />}
                 <ScoreChip score={p.score} />
                 <T size={12} color="muted" numberOfLines={1} style={{ flex: 1 }}>{p.setup}</T>
                 {p.ai?.veredito ? <Verdict veredito={p.ai.veredito} gatilho={p.ai.gatilho_entrada} /> : <T color="muted">—</T>}
@@ -468,6 +524,14 @@ function Ranking({
                 <Cell label="Alvo 2R" value={fmtPrice(p.target)} color="pos" />
                 <Cell label="Risco" value={fmtPctAbs(p.risk_pct)} />
               </View>
+              {p.fundamentals ? (
+                <View style={{ flexDirection: "row", gap: 8, paddingLeft: 30 }}>
+                  <Cell label="P/VP" value={fmtDecimal(p.fundamentals.p_vp, 2)} />
+                  <Cell label="DY 12m" value={fmtPctAbs(p.fundamentals.dy_12m_pct)} />
+                  <Cell label="Pagam." value={`${p.fundamentals.pagamentos_12m}/12`} />
+                  <Cell label="VP 12m" value={fmtPct(p.fundamentals.vp_12m_pct)} />
+                </View>
+              ) : null}
               {hp ? (
                 <View style={{ flexDirection: "row", gap: 8, paddingLeft: 30 }}>
                   <Cell label={`Saída em ${n} preg.`} value={fmtPrice(hp.exit)} color={hp.targetInReach ? "pos" : ""} />
@@ -482,7 +546,7 @@ function Ranking({
               ) : null}
               <View style={{ flexDirection: "row", gap: 8, paddingLeft: 30 }}>
                 <Cell label="RSI" value={fmtDecimal(p.rsi)} />
-                <Cell label="vs Ibov" value={fmtPct(p.rs20)} color={posNegClass(p.rs20) as "pos" | "neg" | ""} />
+                <Cell label={fii ? "vs IFIX" : "vs Ibov"} value={fmtPct(p.rs20)} color={posNegClass(p.rs20) as "pos" | "neg" | ""} />
                 <Cell label="Liquidez" value={fmtCompact(p.fin_volume)} />
                 <View style={{ flex: 1 }} />
               </View>
@@ -558,6 +622,21 @@ function Cell({ label, value, color }: { label: string; value: string; color?: "
     <View style={{ flex: 1, minWidth: 0 }}>
       <T size={11} color="muted">{label}</T>
       <T mono size={12} numberOfLines={1} color={color || undefined}>{value}</T>
+    </View>
+  );
+}
+
+/** Fundamentos do FII no cartão: P/VP, DY, pagamentos, VP em 12 meses, segmento e cotistas. */
+function FiiFacts({ f }: { f: NonNullable<SwingPick["fundamentals"]> }) {
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+      <Chip label={<InfoTip text={G.fiiPvp}>P/VP</InfoTip>} value={fmtDecimal(f.p_vp, 2)} />
+      <Chip label={<InfoTip text={G.fiiDy}>DY 12m</InfoTip>} value={fmtPctAbs(f.dy_12m_pct)} />
+      <Chip label={<InfoTip text={G.fiiPagamentos}>Pagamentos</InfoTip>} value={`${f.pagamentos_12m}/12`} />
+      <Chip label={<InfoTip text={G.fiiVp12m}>VP 12m</InfoTip>} value={fmtPct(f.vp_12m_pct)} />
+      {f.ultimo_provento != null ? <Chip label="Último provento" value={`R$ ${fmtDecimal(f.ultimo_provento, 2)}`} /> : null}
+      {f.segmento ? <Chip label="Segmento" value={f.segmento} /> : null}
+      {f.cotistas != null ? <Chip label="Cotistas" value={fmtCompact(f.cotistas)} /> : null}
     </View>
   );
 }

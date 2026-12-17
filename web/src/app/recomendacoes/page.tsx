@@ -10,7 +10,7 @@ import { PageSkeleton } from "@/components/page-skeleton";
 import { Sparkline } from "@/components/sparkline";
 import { Chip, Disclaimer, EmptyState, Kpi, Level, PageHeading, Pill, ScoreChip, SectionTable } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
-import { getCvmDocuments, getLatestAnalyses, getLatestSwing, getMarket, getSparklines, type SwingPick, type SwingRun } from "@/lib/db";
+import { getCvmDocuments, getLatestAnalyses, getLatestSwing, getMarket, getSparklines, type SwingKind, type SwingPick, type SwingRun } from "@/lib/db";
 import { cvmTitle, docsFor, type CvmDocument } from "@/lib/cvm";
 import {
   confidenceLabel,
@@ -43,9 +43,9 @@ import {
   type SwingFilters,
 } from "@/lib/swing";
 
-export const metadata: Metadata = { title: "Swing Trade · Análise de Ações" };
+export const metadata: Metadata = { title: "Recomendações · Análise de Ações" };
 
-export default function SwingPage(props: PageProps<"/swing">) {
+export default function RecommendationsPage(props: PageProps<"/recomendacoes">) {
   return (
     <Suspense fallback={<PageSkeleton />}>
       <Swing searchParams={props.searchParams} />
@@ -58,28 +58,36 @@ const brl = (v: number | null | undefined) => {
   return s === "—" ? s : `R$ ${s}`;
 };
 
-async function Swing({ searchParams }: { searchParams: PageProps<"/swing">["searchParams"] }) {
+/** Endereço da página com o tipo e os filtros. */
+const pageHref = (kind: SwingKind, query = "") =>
+  kind === "fiis" ? `/recomendacoes?tipo=fiis${query.replace(/^\?/, "&")}` : `/recomendacoes${query}`;
+
+async function Swing({ searchParams }: { searchParams: PageProps<"/recomendacoes">["searchParams"] }) {
   const user = await requireUser();
   const sp = await searchParams;
+  const kind: SwingKind = sp.tipo === "fiis" ? "fiis" : "acoes";
   const filters = readFilters((k) => {
     const v = sp[k];
     return Array.isArray(v) ? v[0] : v;
   });
   const [data, sparks, analyses, market] = await Promise.all([
-    getLatestSwing(),
+    getLatestSwing(kind),
     getSparklines(60),
     getLatestAnalyses(),
     getMarket(),
   ]);
   const status = tradingStatus();
   const codes = data?.picks.map((p) => p.code) ?? [];
-  const [live, docs] = await Promise.all([codes.length ? getLiveQuotes(codes) : Promise.resolve({} as Awaited<ReturnType<typeof getLiveQuotes>>), getCvmDocuments(codes, 3)]);
+  const [live, docs] = await Promise.all([
+    codes.length ? getLiveQuotes(codes) : Promise.resolve({} as Awaited<ReturnType<typeof getLiveQuotes>>),
+    kind === "fiis" ? Promise.resolve([] as CvmDocument[]) : getCvmDocuments(codes, 3), // IPE da CVM: só companhias
+  ]);
 
   return (
     <>
-      <Header userName={user.name ?? user.email} active="/swing" stocks={analyses} status={status} />
+      <Header userName={user.name ?? user.email} active="/recomendacoes" stocks={analyses} status={status} />
       <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-8">
-        <PageHeading title="Swing Trade · B3" aside={<MarketPanel quotes={market} status={status} />}>
+        <PageHeading title="Recomendações" aside={<MarketPanel quotes={market} status={status} />}>
           {data && (
             <>
               Varredura de <span className="mono">{fmtDateTime(data.run.created_at)}</span>
@@ -92,12 +100,15 @@ async function Swing({ searchParams }: { searchParams: PageProps<"/swing">["sear
           )}
         </PageHeading>
 
+        <KindTabs kind={kind} />
+
         {!data ? (
           <EmptyState title="Nenhuma varredura ainda">
-            O screener roda junto com a análise diária no GitHub Actions.
+            O screener roda junto com a análise diária no GitHub Actions{kind === "fiis" ? " (swing de FIIs depois do swing de ações)" : ""}.
           </EmptyState>
         ) : (
           <Content
+            kind={kind}
             run={data.run}
             picks={data.picks}
             sparks={sparks}
@@ -110,11 +121,33 @@ async function Swing({ searchParams }: { searchParams: PageProps<"/swing">["sear
         )}
 
         <Disclaimer>
-          Swing trade envolve risco de perda. Critérios técnicos sem backtest e vereditos gerados por IA. Não é
-          recomendação de investimento.
+          Swing trade envolve risco de perda. Critérios técnicos sem backtest e vereditos gerados por IA.
+          {kind === "fiis" && " Fundamentos do informe mensal da CVM e proventos do Yahoo Finance; FII também pode cortar proventos e perder patrimônio."}{" "}
+          Não é recomendação de investimento.
         </Disclaimer>
       </main>
     </>
+  );
+}
+
+/** Seletor Ações | FIIs (links: funciona sem JavaScript). */
+function KindTabs({ kind }: { kind: SwingKind }) {
+  const tab = (k: SwingKind, label: string) => (
+    <Link
+      href={pageHref(k)}
+      aria-current={kind === k ? "page" : undefined}
+      className={`rounded-full border px-4 py-1.5 text-sm whitespace-nowrap ${
+        kind === k ? "border-foreground font-semibold text-foreground" : "border-line text-muted hover:text-foreground"
+      }`}
+    >
+      {label}
+    </Link>
+  );
+  return (
+    <nav aria-label="Tipo de recomendação" className="flex flex-wrap gap-2">
+      {tab("acoes", "Ações · swing trade")}
+      {tab("fiis", "Fundos imobiliários · swing")}
+    </nav>
   );
 }
 
@@ -131,6 +164,7 @@ function planDate(picks: SwingPick[]) {
 const quoteStamp = (iso: string) => fmtDateTime(iso).replace(/\/\d{4}/, "");
 
 function Content({
+  kind,
   run,
   picks,
   sparks,
@@ -140,6 +174,7 @@ function Content({
   filters,
   analysisCodes,
 }: {
+  kind: SwingKind;
   run: SwingRun;
   picks: SwingPick[];
   sparks: Record<string, number[]>;
@@ -163,32 +198,43 @@ function Content({
   const plan = planDate(picks);
   const selected = picks.filter((p) => p.selected);
   const operar = selected.filter((p) => p.ai?.veredito === "Operar").length;
+  const fii = kind === "fiis";
 
   return (
     <>
       <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Kpi label="Ações varridas" hint="universo de ações líquidas">
+        <Kpi label={fii ? "FIIs varridos" : "Ações varridas"} hint={fii ? "PL ≥ R$ 300 mi e ≥ 5 mil cotistas (CVM)" : "universo de ações líquidas"}>
           <span className="kpi__value">{run.universe_size ?? "—"}</span>
         </Kpi>
-        <Kpi label="Passaram no filtro" hint="liquidez ≥ R$ 20 mi/dia">
+        <Kpi label="Passaram no filtro" hint={fii ? "liquidez, P/VP, DY, pagamentos e VP" : "liquidez ≥ R$ 20 mi/dia"}>
           <span className="kpi__value">{run.screened ?? "—"}</span>
         </Kpi>
         <Kpi label="Avaliadas pela IA" hint="nota ≥ 55 e com setup">
           <span className="kpi__value">{selected.length}</span>
           <Pill tone="su" size="sm">{operar} Operar</Pill>
         </Kpi>
-        <Kpi label="Ibovespa (20 dias)" hint={run.ibov_trend ?? undefined}>
+        <Kpi label={fii ? "IFIX (20 dias)" : "Ibovespa (20 dias)"} hint={run.ibov_trend ?? undefined}>
           <span className={`kpi__value ${posNegClass(run.ibov_chg20)}`}>{fmtPct(run.ibov_chg20)}</span>
         </Kpi>
       </section>
 
       <details className="card px-5 py-3.5">
         <summary className="flex items-center justify-between text-sm font-semibold">
-          Como as ações são escolhidas
+          {fii ? "Como os FIIs são escolhidos" : "Como as ações são escolhidas"}
           <ChevronDown size={16} className="chevron text-muted" />
         </summary>
         <div className="mt-3.5 grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-x-7 gap-y-4 text-[13px] leading-[1.55] text-muted">
-          <Explain title="Pontuação (0–100)">
+          {fii && (
+            <>
+              <Explain title="Filtro de qualidade (obrigatório)">{G.fiiFiltro}</Explain>
+              <Explain title="Nota do FII">
+                80% da nota técnica abaixo (contra o IFIX, com proventos descontados do histórico e limite de 4% acima da MM20)
+                + até 20 pontos de fundamentos: DY acima do CDI líquido de IR, P/VP abaixo de 1, taxa de administração abaixo
+                da mediana e base grande de cotistas.
+              </Explain>
+            </>
+          )}
+          <Explain title={fii ? "Nota técnica (0–100)" : "Pontuação (0–100)"}>
             Tendência (30), momento (30), força relativa contra o Ibovespa (20) e setup (20). Penalidade de −15 para RSI
             acima de 75 e para preço mais de 8% acima da MM20.
           </Explain>
@@ -206,10 +252,17 @@ function Content({
         </div>
       </details>
 
+      {fii && selected.length === 0 && (
+        <EmptyState title="Nenhum FII com setup hoje">
+          FII oscila pouco e o swing só indica quando tendência, momento e setup se alinham. Abaixo estão os fundos que
+          passaram no filtro de qualidade, com o plano calculado e o quanto falta para o gatilho.
+        </EmptyState>
+      )}
+
       {selected.length > 0 && (
         <div className="grid gap-4 lg:grid-cols-2">
           {selected.map((p) => (
-            <PickCard key={p.code} p={p} spark={sparks[p.code] ?? []} quote={live[p.code]} plan={plan} day={day} marketOpen={marketOpen} company={company(p)} newDoc={docsFor(p.code, docs)[0]} />
+            <PickCard key={p.code} kind={kind} p={p} spark={sparks[p.code] ?? []} quote={live[p.code]} plan={plan} day={day} marketOpen={marketOpen} company={company(p)} newDoc={docsFor(p.code, docs)[0]} />
           ))}
         </div>
       )}
@@ -218,9 +271,9 @@ function Content({
         title={
           rows.length === picks.length
             ? `Ranking completo (top ${picks.length})`
-            : `Ranking: ${rows.length} de ${picks.length} ações`
+            : `Ranking: ${rows.length} de ${picks.length} ${fii ? "FIIs" : "ações"}`
         }
-        toolbar={<FilterBar filters={filters} />}
+        toolbar={<FilterBar kind={kind} filters={filters} />}
         legend={[
           plan && `Plano e IA: fechamento de ${plan}`,
           latest && `Agora: ${quoteStamp(latest.time)}, ~15 min de atraso`,
@@ -232,9 +285,16 @@ function Content({
         <thead>
           <tr>
             <th>#</th>
-            <th>Ação</th>
+            <th>{fii ? "FII" : "Ação"}</th>
             <th><InfoTip text={G.setup}>Setup</InfoTip></th>
             <th className="center"><InfoTip text={G.nota}>Nota</InfoTip></th>
+            {fii && (
+              <>
+                <th className="num"><InfoTip text={G.fiiPvp}>P/VP</InfoTip></th>
+                <th className="num"><InfoTip text={G.fiiDy}>DY 12m</InfoTip></th>
+                <th>Segmento</th>
+              </>
+            )}
             <th className="num"><InfoTip text={G.preco}>Preço</InfoTip></th>
             <th className="num"><InfoTip text={G.agora}>Agora</InfoTip></th>
             <th className="num"><InfoTip text={G.entradaAte}>Entrada até</InfoTip></th>
@@ -245,7 +305,7 @@ function Content({
             <th className="num"><InfoTip text={G.grPrazo}>{`G/R em ${n} preg.`}</InfoTip></th>
             <th className="num"><InfoTip text={G.risco}>Risco</InfoTip></th>
             <th className="num"><InfoTip text={G.rsi}>RSI</InfoTip></th>
-            <th className="num"><InfoTip text={G.vsIbov}>vs Ibov</InfoTip></th>
+            <th className="num">{fii ? <InfoTip text={G.vsIfix}>vs IFIX</InfoTip> : <InfoTip text={G.vsIbov}>vs Ibov</InfoTip>}</th>
             <th className="num"><InfoTip text={G.liquidez}>Liquidez</InfoTip></th>
             <th><InfoTip text={G.ia}>IA</InfoTip></th>
             <th><InfoTip text={G.gatilhoAgora}>Gatilho</InfoTip></th>
@@ -255,8 +315,8 @@ function Content({
         <tbody>
           {rows.length === 0 && (
             <tr>
-              <td colSpan={20} className="py-6 text-center text-muted">
-                Nenhuma ação com esses filtros. <Link href="/swing" className="underline">Limpar filtros</Link>
+              <td colSpan={23} className="py-6 text-center text-muted">
+                {fii ? "Nenhum FII" : "Nenhuma ação"} com esses filtros. <Link href={pageHref(kind)} className="underline">Limpar filtros</Link>
               </td>
             </tr>
           )}
@@ -265,7 +325,7 @@ function Content({
               <tr key={p.code}>
                 <td className="mono text-muted">{p.rank}</td>
                 <td className="mono font-semibold whitespace-nowrap">
-                  <CompanyButton {...company(p)} />
+                  {fii ? <span title={p.name ?? undefined}>{p.code}</span> : <CompanyButton {...company(p)} />}
                   {best && (
                     <InfoTip text={G.melhorPrazo} className="info-tip--plain ml-2">
                       <Pill tone={hp?.rr != null && hp.rr >= 1 ? "su" : "ne"} size="sm">Melhor no prazo</Pill>
@@ -274,6 +334,13 @@ function Content({
                 </td>
                 <td className="whitespace-nowrap">{p.setup}</td>
                 <td className="center"><ScoreChip score={p.score} /></td>
+                {fii && (
+                  <>
+                    <td className="num">{fmtDecimal(p.fundamentals?.p_vp, 2)}</td>
+                    <td className="num">{fmtPctAbs(p.fundamentals?.dy_12m_pct)}</td>
+                    <td className="max-w-[140px] truncate text-muted">{p.fundamentals?.segmento ?? "—"}</td>
+                  </>
+                )}
                 <td className="num">{fmtPrice(p.price)}</td>
                 <td className={`num ${q && p.price ? posNegClass(q.price - p.price) : ""}`}>{q ? fmtPrice(q.price) : "—"}</td>
                 <td className="num">{hasPlan(p) ? fmtPrice(maxEntry(p.stop, p.target)) : "—"}</td>
@@ -340,14 +407,14 @@ function Content({
 }
 
 /** Filtros do ranking como links (funciona sem JavaScript e fica no endereço da página). */
-function FilterBar({ filters }: { filters: SwingFilters }) {
+function FilterBar({ kind, filters }: { kind: SwingKind; filters: SwingFilters }) {
   const opt = (label: string, patch: Partial<SwingFilters>) => {
     const next = { ...filters, ...patch };
     const active = (Object.keys(patch) as (keyof SwingFilters)[]).every((k) => filters[k] === patch[k]);
     return (
       <Link
         key={label}
-        href={`/swing${filtersQuery(next)}`}
+        href={pageHref(kind, filtersQuery(next))}
         scroll={false}
         aria-current={active ? "true" : undefined}
         className={`rounded-full border px-3 py-1 text-xs whitespace-nowrap ${
@@ -396,6 +463,7 @@ function Explain({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function PickCard({
+  kind,
   p,
   spark,
   quote,
@@ -405,6 +473,7 @@ function PickCard({
   company,
   newDoc,
 }: {
+  kind: SwingKind;
   newDoc?: CvmDocument;
   p: SwingPick;
   spark: number[];
@@ -431,7 +500,11 @@ function PickCard({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="mono text-[13px] text-muted">#{p.rank}</span>
-            <CompanyButton {...company} className="mono text-lg font-semibold" />
+            {kind === "fiis" ? (
+              <span className="mono text-lg font-semibold">{p.code}</span>
+            ) : (
+              <CompanyButton {...company} className="mono text-lg font-semibold" />
+            )}
             {p.setup && <span className="tag">{p.setup}</span>}
             {newDoc && (
               <InfoTip
@@ -458,6 +531,8 @@ function PickCard({
         </div>
       </div>
 
+      {p.fundamentals && <FiiFacts f={p.fundamentals} />}
+
       <Sparkline values={spark} height={44} />
 
       <div className="grid grid-cols-4 gap-2">
@@ -472,7 +547,10 @@ function PickCard({
       <div className="flex flex-wrap gap-1.5">
         <Chip label={<InfoTip text={G.rsi}>RSI</InfoTip>} value={fmtDecimal(p.rsi)} />
         <Chip label={<InfoTip text={G.atr}>ATR</InfoTip>} value={m.atr != null ? fmtPrice(m.atr) : fmtPctAbs(p.atr_pct)} />
-        <Chip label={<InfoTip text={G.vsIbov}>vs Ibov</InfoTip>} value={fmtPct(p.rs20)} />
+        <Chip
+          label={kind === "fiis" ? <InfoTip text={G.vsIfix}>vs IFIX</InfoTip> : <InfoTip text={G.vsIbov}>vs Ibov</InfoTip>}
+          value={fmtPct(p.rs20)}
+        />
         <Chip label={<InfoTip text={G.liquidez}>Liquidez</InfoTip>} value={p.fin_volume != null ? `R$ ${fmtCompact(p.fin_volume)}` : "—"} />
         <Chip label={<InfoTip text={G.volume}>Volume</InfoTip>} value={fmtRatio(m.vol_ratio)} />
         <Chip label={<InfoTip text={G.distMM20}>dist. MM20</InfoTip>} value={fmtPct(m.dist_ma20_pct)} />
@@ -603,6 +681,21 @@ function ListBlock({ title, items }: { title: string; items: string[] }) {
           <li key={i}>{i}</li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** Fundamentos do FII no cartão: P/VP, DY, pagamentos, VP em 12 meses, segmento e cotistas. */
+function FiiFacts({ f }: { f: NonNullable<SwingPick["fundamentals"]> }) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      <Chip label={<InfoTip text={G.fiiPvp}>P/VP</InfoTip>} value={fmtDecimal(f.p_vp, 2)} />
+      <Chip label={<InfoTip text={G.fiiDy}>DY 12m</InfoTip>} value={fmtPctAbs(f.dy_12m_pct)} />
+      <Chip label={<InfoTip text={G.fiiPagamentos}>Pagamentos</InfoTip>} value={`${f.pagamentos_12m}/12`} />
+      <Chip label={<InfoTip text={G.fiiVp12m}>VP 12m</InfoTip>} value={fmtPct(f.vp_12m_pct)} />
+      {f.ultimo_provento != null && <Chip label="Último provento" value={`R$ ${fmtDecimal(f.ultimo_provento, 2)}`} />}
+      {f.segmento && <Chip label="Segmento" value={f.segmento} />}
+      {f.cotistas != null && <Chip label="Cotistas" value={fmtCompact(f.cotistas)} />}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./api";
+import type { SwingKind } from "./shared";
 
 /** Dados mudam uma vez por dia (18:30); 5 minutos de cache evitam recargas à toa. */
 const STALE = 5 * 60 * 1000;
@@ -10,8 +11,14 @@ export const useCvmDocs = (code: string) =>
 export const useTesouro = () => useQuery({ queryKey: ["tesouro"], queryFn: api.tesouro, staleTime: 30 * 60 * 1000 });
 export const useDashboard = () => useQuery({ queryKey: ["dashboard"], queryFn: api.dashboard, staleTime: STALE });
 /** A tela Swing traz a cotação de agora: com o app aberto, atualiza a cada 5 minutos. */
-export const useSwing = () =>
-  useQuery({ queryKey: ["swing"], queryFn: api.swing, staleTime: STALE, refetchInterval: STALE });
+/** Swing de ações (padrão) ou de FIIs. A chave "swing" das ações é a mesma de antes (cache offline). */
+export const useSwing = (kind: SwingKind = "acoes") =>
+  useQuery({
+    queryKey: kind === "fiis" ? ["swing", "fiis"] : ["swing"],
+    queryFn: () => api.swing(kind),
+    staleTime: STALE,
+    refetchInterval: STALE,
+  });
 /** Base de terras raras: muda pouco; preço das ações da B3 atualiza a cada 30 min com o app aberto. */
 export const useRareEarths = () =>
   useQuery({ queryKey: ["terras-raras"], queryFn: api.rareEarths, staleTime: 30 * 60 * 1000, refetchInterval: 30 * 60 * 1000 });

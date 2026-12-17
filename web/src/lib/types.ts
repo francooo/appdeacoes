@@ -77,6 +77,29 @@ export type SwingPick = {
   selected: boolean;
   metrics: Record<string, unknown> | null;
   ai: SwingAI | null;
+  /** Só no swing de FIIs: fundamentos da CVM + Yahoo usados no filtro de qualidade. */
+  fundamentals?: FiiFundamentals | null;
+};
+
+/** Tipo da varredura: ações (swing de ações) ou FIIs. */
+export type SwingKind = "acoes" | "fiis";
+
+export type FiiFundamentals = {
+  p_vp: number | null;
+  dy_12m_pct: number | null;
+  proventos_12m: number | null;
+  pagamentos_12m: number;
+  ultimo_provento: number | null;
+  ultimo_provento_data: string | null;
+  vp_cota: number | null;
+  vp_12m_pct: number | null;
+  segmento: string | null;
+  mandato: string | null;
+  gestao: string | null;
+  cotistas: number | null;
+  patrimonio: number | null;
+  taxa_adm_mes_pct: number | null;
+  informe_cvm: string | null;
 };
 
 export type MarketKey = "ibov" | "usd" | "brent";

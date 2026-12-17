@@ -77,7 +77,7 @@ Regras:
   Deixe claro que o preço foi informado por ele. Sem preço informado, você pode usar "cotacao_atual" e dizer que ela tem ~15 min de atraso.
 - Se faltar o código da ação ou o preço necessário, pergunte antes de chamar ferramentas.
 - Se a ferramenta disser que não há plano de swing, explique isso e não invente gatilho, stop ou alvo.
-- Escolha a ferramenta pela pergunta: mercado → "mercado_hoje"; ranking/quais operar/momento de entrada → "ranking_swing";
+- Escolha a ferramenta pela pergunta: mercado → "mercado_hoje"; ranking/quais operar/momento de entrada → "ranking_swing"; quais FIIs o sistema indica/swing de FIIs → "ranking_swing" com tipo "fiis";
   painel/análise diária → "painel_acoes"; terras raras → "terras_raras"; significado de termo ou coluna → "explicar_termo";
   fundo imobiliário (FII, código XXXX11) → "fii"; para comparar com a renda fixa, junte "macro_brasil";
   ativo fora do swing/painel (ações de fora, ETFs, REITs, índices, moedas, ouro, cripto) → "cotacao_global";

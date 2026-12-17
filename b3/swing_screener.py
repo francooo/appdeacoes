@@ -64,8 +64,8 @@ def _r(v, nd=2):
 
 # ----------------------------------------------------------------------------- dados
 
-def download(codes: list[str]) -> tuple[dict[str, pd.DataFrame], pd.Series | None]:
-    tickers = [f"{c}.SA" for c in codes] + ["^BVSP"]
+def download(codes: list[str], bench: str = "^BVSP") -> tuple[dict[str, pd.DataFrame], pd.Series | None]:
+    tickers = [f"{c}.SA" for c in codes] + [bench]
     raw = yf.download(tickers, period="1y", interval="1d", group_by="ticker",
                       auto_adjust=True, threads=True, progress=False)
     frames: dict[str, pd.DataFrame] = {}
@@ -78,7 +78,7 @@ def download(codes: list[str]) -> tuple[dict[str, pd.DataFrame], pd.Series | Non
             frames[c] = df
     ibov = None
     try:
-        ibov = raw["^BVSP"]["Close"].dropna()
+        ibov = raw[bench]["Close"].dropna()
     except KeyError:
         pass
     return frames, ibov
@@ -86,12 +86,15 @@ def download(codes: list[str]) -> tuple[dict[str, pd.DataFrame], pd.Series | Non
 
 # ----------------------------------------------------------------------------- análise
 
-def evaluate(code: str, df: pd.DataFrame, ibov: pd.Series | None) -> dict | None:
+def evaluate(code: str, df: pd.DataFrame, ibov: pd.Series | None, *, min_fin_volume: float | None = None,
+             stretch: float = 0.08, bench_name: str = "Ibovespa") -> dict | None:
+    """Nota técnica e plano. Os parâmetros com padrão servem ao swing de FIIs
+    (b3/fii_swing.py): piso de liquidez, limite de "esticado" e o índice de referência."""
     close, high, low, vol = df["Close"], df["High"], df["Low"], df["Volume"]
     price = close.iloc[-1]
 
     fin_vol = (close * vol).tail(20).mean()
-    if not fin_vol or fin_vol < MIN_FIN_VOLUME:
+    if not fin_vol or fin_vol < (MIN_FIN_VOLUME if min_fin_volume is None else min_fin_volume):
         return None
 
     ma20, ma50 = close.rolling(20).mean(), close.rolling(50).mean()
@@ -154,10 +157,10 @@ def evaluate(code: str, df: pd.DataFrame, ibov: pd.Series | None) -> dict | None
 
     # Força relativa (20)
     if rs20 is not None:
-        score += max(0.0, min(10.0, rs20 * 100))  # +1 ponto por p.p. acima do Ibovespa
+        score += max(0.0, min(10.0, rs20 * 100))  # +1 ponto por p.p. acima do índice
         score += 10 if (rs60 or 0) > 0 else 0
         if rs20 > 0:
-            reasons.append(f"Mais forte que o Ibovespa em 20 dias (+{rs20 * 100:.1f} p.p.)")
+            reasons.append(f"Mais forte que o {bench_name} em 20 dias (+{rs20 * 100:.1f} p.p.)")
 
     # Setup (20)
     uptrend = price > m50 and m20 > m50
@@ -174,7 +177,7 @@ def evaluate(code: str, df: pd.DataFrame, ibov: pd.Series | None) -> dict | None
     else:
         setup = "Sem setup"
 
-    if dist_ma20 > 0.08:
+    if dist_ma20 > stretch:
         score -= 15; warnings.append(f"Esticado {dist_ma20 * 100:.1f}% acima da MM20")
 
     # ---------------- plano de trade

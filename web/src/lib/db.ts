@@ -7,6 +7,7 @@ import type {
   MarketClose,
   MarketKey,
   MarketQuote,
+  SwingKind,
   SwingPick,
   SwingRun,
 } from "./types";
@@ -77,15 +78,24 @@ export async function getSparklines(days = 30): Promise<Record<string, number[]>
   return out;
 }
 
-export async function getLatestSwing(): Promise<{ run: SwingRun; picks: SwingPick[] } | null> {
+/** Última varredura do swing de ações ou, com kind "fiis", do swing de FIIs (b3/fii_swing.py). */
+export async function getLatestSwing(kind: SwingKind = "acoes"): Promise<{ run: SwingRun; picks: SwingPick[] } | null> {
   let run: SwingRun | undefined;
   try {
-    [run] = (await sql`SELECT * FROM swing_runs ORDER BY created_at DESC LIMIT 1`) as SwingRun[];
+    [run] = (
+      kind === "fiis"
+        ? await sql`SELECT * FROM fii_swing_runs ORDER BY created_at DESC LIMIT 1`
+        : await sql`SELECT * FROM swing_runs ORDER BY created_at DESC LIMIT 1`
+    ) as SwingRun[];
   } catch {
     return null; // tabela ainda não criada (screener nunca rodou)
   }
   if (!run) return null;
-  const picks = (await sql`SELECT * FROM swing_picks WHERE run_id = ${run.id} ORDER BY rank`) as SwingPick[];
+  const picks = (
+    kind === "fiis"
+      ? await sql`SELECT * FROM fii_swing_picks WHERE run_id = ${run.id} ORDER BY rank`
+      : await sql`SELECT * FROM swing_picks WHERE run_id = ${run.id} ORDER BY rank`
+  ) as SwingPick[];
   return { run, picks };
 }
 

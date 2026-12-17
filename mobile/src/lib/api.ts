@@ -1,4 +1,4 @@
-import type { Analysis, CashCheck, CashMove, CashSummary, CompanyProfile, CvmDocument, DailyBar, PositionView, Trade, LiveQuote, MacroRates, MarketClose, MarketQuote, TesouroTitle, RareEarthData, SwingPick, SwingRun, TradingStatus } from "./shared";
+import type { Analysis, SwingKind, CashCheck, CashMove, CashSummary, CompanyProfile, CvmDocument, DailyBar, PositionView, Trade, LiveQuote, MacroRates, MarketClose, MarketQuote, TesouroTitle, RareEarthData, SwingPick, SwingRun, TradingStatus } from "./shared";
 
 /** URL do deploy da Vercel (mobile/.env). O app nunca fala direto com o banco. */
 const BASE = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
@@ -134,7 +134,7 @@ export const api = {
   marketToday: () => request<MarketToday>("/market-today", {}, false),
   dashboard: () => request<Dashboard>("/dashboard"),
   stock: (code: string) => request<StockDetail>(`/stocks/${encodeURIComponent(code)}`),
-  swing: () => request<Swing>("/swing"),
+  swing: (kind: SwingKind = "acoes") => request<Swing>(kind === "fiis" ? "/swing?tipo=fiis" : "/swing"),
   cvmDocs: (code: string) => request<{ docs: CvmDocument[] }>(`/cvm/documents?code=${encodeURIComponent(code)}&days=180`),
   company: (code: string) => request<{ profile: CompanyProfile }>(`/companies/${encodeURIComponent(code)}`),
   assistant: (messages: ChatTurn[], contexto?: ScreenContext) =>

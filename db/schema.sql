@@ -87,6 +87,45 @@ CREATE TABLE IF NOT EXISTS swing_picks (
 );
 CREATE INDEX IF NOT EXISTS ix_swing_picks_run ON swing_picks (run_id, rank);
 
+-- Swing de FIIs (b3/fii_swing.py): mesma estrutura do swing de ações, em tabelas
+-- separadas para não misturar com os leitores do swing de ações. ibov_* guarda o IFIX.
+-- fundamentals: P/VP, DY 12m, pagamentos, VP/cota, segmento, cotistas (CVM + Yahoo).
+CREATE TABLE IF NOT EXISTS fii_swing_runs (
+    id            BIGSERIAL PRIMARY KEY,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    universe_size INTEGER,
+    screened      INTEGER,
+    ibov_chg20    DOUBLE PRECISION,
+    ibov_trend    TEXT,
+    params        JSONB
+);
+
+CREATE TABLE IF NOT EXISTS fii_swing_picks (
+    id            BIGSERIAL PRIMARY KEY,
+    run_id        BIGINT NOT NULL REFERENCES fii_swing_runs(id) ON DELETE CASCADE,
+    rank          INTEGER NOT NULL,
+    code          TEXT NOT NULL,
+    name          TEXT,
+    setup         TEXT,
+    score         INTEGER,
+    price         DOUBLE PRECISION,
+    entry         DOUBLE PRECISION,
+    stop          DOUBLE PRECISION,
+    target        DOUBLE PRECISION,
+    target2       DOUBLE PRECISION,
+    risk_pct      DOUBLE PRECISION,
+    reward_pct    DOUBLE PRECISION,
+    rsi           DOUBLE PRECISION,
+    atr_pct       DOUBLE PRECISION,
+    fin_volume    DOUBLE PRECISION,
+    rs20          DOUBLE PRECISION,
+    selected      BOOLEAN NOT NULL DEFAULT false,
+    metrics       JSONB,
+    ai            JSONB,
+    fundamentals  JSONB
+);
+CREATE INDEX IF NOT EXISTS ix_fii_swing_picks_run ON fii_swing_picks (run_id, rank);
+
 -- Cotações diárias dos indicadores de mercado (Ibovespa, dólar, Brent).
 -- Gravada por b3/market_snapshot.py; lida pelo painel de mercado do app.
 CREATE TABLE IF NOT EXISTS market_daily (

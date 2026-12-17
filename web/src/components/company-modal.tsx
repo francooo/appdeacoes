@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
-import { loadCompanyProfile } from "@/app/swing/actions";
+import { loadCompanyProfile } from "@/app/recomendacoes/actions";
 import { openAssistant } from "@/components/assistant-launcher";
 import { InfoTip } from "@/components/info-tip";
 import { Pill, ScoreChip } from "@/components/ui";

@@ -31,7 +31,7 @@ export default function TabsLayout() {
       />
       <Tabs.Screen
         name="swing"
-        options={{ title: "Swing", tabBarIcon: ({ color, size }) => <TrendUp color={color as string} size={size - 2} /> }}
+        options={{ title: "Recomend.", tabBarIcon: ({ color, size }) => <TrendUp color={color as string} size={size - 2} /> }}
       />
       <Tabs.Screen
         name="carteira"

@@ -150,7 +150,10 @@ async function savePlan(userId: number, p: PortfolioPlan) {
 
 /** Plano sugerido: o do swing do dia, se a ação estiver nele; senão pela volatilidade. */
 export async function suggestPlan(code: string, refPrice: number): Promise<PortfolioPlan | null> {
-  const swing = await getLatestSwing();
+  // FII (XXXX11) usa o swing de FIIs; ações, o swing de ações. Units (ex.: TAEE11) não
+  // estão no swing de FIIs, então caem no de ações ou na volatilidade, como antes.
+  const fii = /^[A-Z]{4}11$/.test(code) ? await getLatestSwing("fiis") : null;
+  const swing = fii?.picks.some((p) => p.code === code) ? fii : await getLatestSwing();
   const pick = swing?.picks.find((p) => p.code === code);
   if (pick && hasPlan(pick)) {
     const plan = swingPlan(code, pick, parseTrigger(pick.ai)?.price ?? null);

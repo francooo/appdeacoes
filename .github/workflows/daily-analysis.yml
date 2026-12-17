@@ -69,6 +69,14 @@ jobs:
           SWING_TOP_N: ${{ vars.SWING_TOP_N || '8' }}
         run: python b3/swing_screener.py
 
+      - name: Swing de FIIs (CVM + Yahoo Finance + Groq)
+        if: always() && steps.guard.outputs.run == 'true'
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          FII_SWING_TOP_N: ${{ vars.FII_SWING_TOP_N || '6' }}
+        run: python b3/fii_swing.py
+
       - name: Perfil das empresas do swing (Yahoo Finance + Groq)
         if: always() && steps.guard.outputs.run == 'true'
         env:

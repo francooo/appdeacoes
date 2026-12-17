@@ -304,6 +304,18 @@ Workflow `cvm-documents.yml`: segunda a sábado às 08h e segunda a sexta às 20
 
 Workflow `tesouro-direto.yml`: segunda a sábado às 11h (Brasília). Baixa o arquivo oficial `PrecoTaxaTesouroDireto.csv` do Tesouro Transparente (atualizado todo dia útil com o dia anterior) e grava em `tesouro_daily` taxa e PU de compra e de venda de cada título. A primeira carga leva 400 dias; as seguintes, os últimos 15 (upsert, nada é apagado). O JSON do site do Tesouro responde 403 para robôs e não é usado.
 
+### 3.10 Swing de FIIs (`b3/fii_swing.py`)
+
+Passo do `daily-analysis.yml` logo depois do swing de ações. Reaproveita `download`/`evaluate` de `swing_screener.py` (com parâmetros) e grava em tabelas próprias, `fii_swing_runs` e `fii_swing_picks` (as mesmas colunas do swing, mais `fundamentals` JSONB), para não mexer nos leitores do swing de ações.
+
+1. **Universo** (`fii_monthly`, último informe de cada fundo): código XXXX11, público "investidores em geral", patrimônio ≥ R$ 300 mi e ≥ 5 mil cotistas (~130 FIIs).
+2. **Yahoo** (1 ano, com proventos): preço real, proventos e histórico **ajustado por proventos** para a análise técnica (a data-ex não vira queda).
+3. **Filtro de qualidade obrigatório:** liquidez ≥ R$ 1 mi/dia (20 pregões), P/VP entre 0,70 e 1,15, DY 12m entre 8% e 20%, ≥ 10 pagamentos em 12 meses e VP/cota sem queda > 10% em ~12 meses. Os motivos de reprovação ficam em `params.rejected`.
+4. **Nota** = 80% da nota técnica do swing (força relativa contra o **IFIX medido pelo ETF XFIX11**, porque `IFIX.SA` no Yahoo só traz o último dia; limite de "esticado" de 4% acima da MM20) + até 20 pontos de fundamentos: DY ≥ CDI líquido de IR (CDI do BCB × 0,85), P/VP < 1, taxa de administração abaixo da mediana e base de cotistas.
+5. **Plano** igual ao das ações (stop na mínima de 10 pregões ou 2×ATR; alvos 2R e 3R). Os 6 melhores com nota ≥ 55 e setup vão para a IA (Groq) com um prompt de FII (segmento, P/VP, DY, último provento, notícias). Guarda os 30 primeiros.
+
+FII oscila pouco: é normal ter dias sem nenhum FII com setup. `--dry-run` mostra o ranking sem chamar a IA nem gravar.
+
 ## 4. Banco de dados
 
 Arquivo: `db/schema.sql` (idempotente: `CREATE ... IF NOT EXISTS`). É aplicado automaticamente pelos scripts e pelo `npm run create-user`.
@@ -626,7 +638,9 @@ Ordem das seções:
 
 **Layout:** os pares das seções 3–4 e 5–6 ficam lado a lado em telas largas e empilham em telas estreitas (blocos flexíveis com base de 560 px e 320 px). As seções 7, 8 e 9 usam grades automáticas.
 
-### 6.4 Swing Trade (`/swing`)
+### 6.4 Recomendações (`/recomendacoes`, antigo `/swing`)
+
+A aba "Swing Trade" virou **Recomendações**, com o seletor **Ações · swing trade** e **Fundos imobiliários · swing** (`?tipo=fiis`). `/swing` redireciona para cá (`redirects` em `next.config.ts`), levando os filtros. A API é a mesma: `GET /api/v1/swing?tipo=fiis`. No app, a aba se chama "Recomend." (a rota continua `swing`) e tem o mesmo seletor. No modo FIIs: KPIs do universo e do IFIX, explicação do filtro de qualidade, cartões com P/VP, DY 12m, pagamentos, VP em 12 meses, último provento, segmento e cotistas, e colunas P/VP, DY e segmento no ranking. Sem FII com setup, a tela avisa e mostra o ranking de quem passou no filtro. Comprar um FII que está no swing de FIIs copia o plano de lá para a Carteira (`suggestPlan`). O assistente consulta pelo `ranking_swing` com `tipo: "fiis"`. O que segue descreve o modo Ações.
 
 **Fonte de dados:** a varredura mais recente, com seus 30 itens, e 60 pregões por ação para os minigráficos.
 

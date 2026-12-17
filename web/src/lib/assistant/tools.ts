@@ -247,8 +247,9 @@ async function mercadoHoje() {
 }
 
 async function rankingSwing(args: Record<string, unknown>) {
-  const swing = await getLatestSwing();
-  if (!swing) return { erro: "Nenhuma varredura do swing ainda." };
+  const fii = args.tipo === "fiis";
+  const swing = await getLatestSwing(fii ? "fiis" : "acoes");
+  if (!swing) return { erro: fii ? "Nenhuma varredura do swing de FIIs ainda." : "Nenhuma varredura do swing ainda." };
   // Sem cotação (Yahoo fora do ar), o ranking segue com o plano da varredura.
   const live = await getLiveQuotes(swing.picks.map((p) => p.code)).catch(() => ({}) as Awaited<ReturnType<typeof getLiveQuotes>>);
   const status = tradingStatus();
@@ -274,8 +275,24 @@ async function rankingSwing(args: Record<string, unknown>) {
       alvo_1: r2(p.target),
       gatilho: trigger?.label ?? null,
       situacao: situation?.label ?? null,
+      ...(p.fundamentals
+        ? {
+            p_vp: r2(p.fundamentals.p_vp),
+            dy_12m_pct: r2(p.fundamentals.dy_12m_pct),
+            pagamentos_12m: p.fundamentals.pagamentos_12m,
+            vp_12m_pct: r2(p.fundamentals.vp_12m_pct),
+            segmento: p.fundamentals.segmento,
+          }
+        : {}),
     })),
     origem_do_preco: "Yahoo Finance, ~15 min de atraso",
+    ...(fii
+      ? {
+          tipo: "swing de FIIs",
+          criterios:
+            "Só FIIs para investidores em geral com PL >= R$ 300 mi e >= 5 mil cotistas, liquidez >= R$ 1 mi/dia, P/VP 0,70–1,15, DY 12m 8–20%, >= 10 pagamentos em 12 meses e VP/cota sem queda > 10%. Nota = 80% técnica (contra o IFIX) + até 20 de fundamentos. Fontes: CVM e Yahoo.",
+        }
+      : {}),
   };
 }
 
@@ -415,10 +432,11 @@ export const TOOL_DEFS = [
     function: {
       name: "ranking_swing",
       description:
-        "Ranking do swing trade (top 30) com nota, setup, veredito, preço de agora, entrada máxima, stop, alvo, gatilho e situação. Use para 'quais estão no momento de entrada?', 'quais a IA manda operar?', 'melhores do swing'.",
+        "Ranking do swing trade (top 30) com nota, setup, veredito, preço de agora, entrada máxima, stop, alvo, gatilho e situação. Com tipo='fiis', o swing de fundos imobiliários (com P/VP, DY, pagamentos e segmento). Use para 'quais estão no momento de entrada?', 'quais a IA manda operar?', 'melhores do swing', 'quais FIIs o sistema indica?'.",
       parameters: {
         type: "object",
         properties: {
+          tipo: { type: "string", enum: ["acoes", "fiis"], description: "acoes (padrão) ou fiis (swing de fundos imobiliários)" },
           filtro: { type: "string", enum: ["todos", "operar", "momento"], description: "momento = gatilho de entrada atingido agora" },
           limite: { type: "integer", description: "Quantas ações (padrão 10, máximo 30)" },
         },
