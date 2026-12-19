@@ -1,0 +1,40 @@
+name: Dividendos · melhores pagadoras
+
+# Ranking semanal de ações e FIIs que pagam bem de forma sustentável (b3/dividends.py):
+# Yahoo Finance (proventos de 6 anos e fundamentos), CVM (informe dos FIIs, já em
+# fii_monthly), CDI do Banco Central e comentário da IA (Groq) para os 5 melhores de cada.
+#
+# Segredos: DATABASE_URL, GROQ_API_KEY.
+
+on:
+  schedule:
+    # Sábado 13:00 UTC (10:00 em Brasília).
+    - cron: '0 13 * * 6'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dividends
+  cancel-in-progress: false
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependências
+        run: pip install -r b3/requirements.txt
+
+      - name: Ranking de dividendos
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: python b3/dividends.py

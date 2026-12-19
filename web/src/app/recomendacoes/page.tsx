@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { CompanyButton, type SwingToday } from "@/components/company-modal";
+import { DividendsView } from "@/components/dividends-view";
 import { Header } from "@/components/header";
 import { ChevronDown } from "@/components/icons";
 import { InfoTip } from "@/components/info-tip";
@@ -10,7 +11,7 @@ import { PageSkeleton } from "@/components/page-skeleton";
 import { Sparkline } from "@/components/sparkline";
 import { Chip, Disclaimer, EmptyState, Kpi, Level, PageHeading, Pill, ScoreChip, SectionTable } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
-import { getCvmDocuments, getLatestAnalyses, getLatestSwing, getMarket, getSparklines, type SwingKind, type SwingPick, type SwingRun } from "@/lib/db";
+import { getCvmDocuments, getLatestAnalyses, getLatestDividends, getLatestSwing, getMarket, getSparklines, type SwingKind, type SwingPick, type SwingRun } from "@/lib/db";
 import { cvmTitle, docsFor, type CvmDocument } from "@/lib/cvm";
 import {
   confidenceLabel,
@@ -58,13 +59,17 @@ const brl = (v: number | null | undefined) => {
   return s === "—" ? s : `R$ ${s}`;
 };
 
+/** Seletor da página: swing de ações, swing de FIIs ou melhores para dividendos. */
+type Tab = SwingKind | "dividendos";
+
 /** Endereço da página com o tipo e os filtros. */
-const pageHref = (kind: SwingKind, query = "") =>
-  kind === "fiis" ? `/recomendacoes?tipo=fiis${query.replace(/^\?/, "&")}` : `/recomendacoes${query}`;
+const pageHref = (tab: Tab, query = "") =>
+  tab === "acoes" ? `/recomendacoes${query}` : `/recomendacoes?tipo=${tab}${query.replace(/^\?/, "&")}`;
 
 async function Swing({ searchParams }: { searchParams: PageProps<"/recomendacoes">["searchParams"] }) {
-  const user = await requireUser();
   const sp = await searchParams;
+  if (sp.tipo === "dividendos") return <Dividends />;
+  const user = await requireUser();
   const kind: SwingKind = sp.tipo === "fiis" ? "fiis" : "acoes";
   const filters = readFilters((k) => {
     const v = sp[k];
@@ -130,9 +135,35 @@ async function Swing({ searchParams }: { searchParams: PageProps<"/recomendacoes
   );
 }
 
-/** Seletor Ações | FIIs (links: funciona sem JavaScript). */
-function KindTabs({ kind }: { kind: SwingKind }) {
-  const tab = (k: SwingKind, label: string) => (
+/** Recomendações → Dividendos: ranking semanal com a cotação de agora. */
+async function Dividends() {
+  const user = await requireUser();
+  const [data, analyses, market] = await Promise.all([getLatestDividends(), getLatestAnalyses(), getMarket()]);
+  const status = tradingStatus();
+  const codes = data ? [...data.acoes, ...data.fiis].map((p) => p.code) : [];
+  const live = codes.length ? await getLiveQuotes(codes).catch(() => ({}) as Awaited<ReturnType<typeof getLiveQuotes>>) : {};
+  return (
+    <>
+      <Header userName={user.name ?? user.email} active="/recomendacoes" stocks={analyses} status={status} />
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-8">
+        <PageHeading title="Recomendações" aside={<MarketPanel quotes={market} status={status} />}>
+          Melhores para receber dividendos: quem paga bem de forma sustentável e se o preço está abaixo do teto.
+        </PageHeading>
+        <KindTabs kind="dividendos" />
+        <DividendsView data={data} live={live} />
+        <Disclaimer>
+          Ranking por regras fixas sobre dados públicos (Yahoo Finance, CVM e Banco Central) e comentários gerados por IA.
+          Provento passado não garante provento futuro: a empresa ou o fundo pode reduzir ou suspender os pagamentos. Não é
+          recomendação de investimento.
+        </Disclaimer>
+      </main>
+    </>
+  );
+}
+
+/** Seletor Ações | FIIs | Dividendos (links: funciona sem JavaScript). */
+function KindTabs({ kind }: { kind: Tab }) {
+  const tab = (k: Tab, label: string) => (
     <Link
       href={pageHref(k)}
       aria-current={kind === k ? "page" : undefined}
@@ -147,6 +178,7 @@ function KindTabs({ kind }: { kind: SwingKind }) {
     <nav aria-label="Tipo de recomendação" className="flex flex-wrap gap-2">
       {tab("acoes", "Ações · swing trade")}
       {tab("fiis", "Fundos imobiliários · swing")}
+      {tab("dividendos", "Dividendos · ações e FIIs")}
     </nav>
   );
 }

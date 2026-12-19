@@ -1,4 +1,4 @@
-import type { Analysis, SwingKind, CashCheck, CashMove, CashSummary, CompanyProfile, CvmDocument, DailyBar, PositionView, Trade, LiveQuote, MacroRates, MarketClose, MarketQuote, TesouroTitle, RareEarthData, SwingPick, SwingRun, TradingStatus } from "./shared";
+import type { Analysis, DividendPayer, DividendsData, SwingKind, CashCheck, CashMove, CashSummary, CompanyProfile, CvmDocument, DailyBar, PositionView, Trade, LiveQuote, MacroRates, MarketClose, MarketQuote, TesouroTitle, RareEarthData, SwingPick, SwingRun, TradingStatus } from "./shared";
 
 /** URL do deploy da Vercel (mobile/.env). O app nunca fala direto com o banco. */
 const BASE = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
@@ -95,6 +95,8 @@ export type Portfolio = {
   /** Ausentes em servidor antigo (antes do caixa). */
   cash?: CashSummary & { patrimonio: number | null; resultadoTotal: number | null; lastCheck: CashCheck | null };
   moves?: CashMove[];
+  /** Posições no ranking de dividendos (ausente em servidor antigo). */
+  payers?: DividendPayer[];
   marketOpen: boolean;
 };
 export type CashInput = { kind: "aporte" | "retirada" | "provento" | "taxa"; valor: number; moved_at: string; note?: string };
@@ -134,6 +136,7 @@ export const api = {
   marketToday: () => request<MarketToday>("/market-today", {}, false),
   dashboard: () => request<Dashboard>("/dashboard"),
   stock: (code: string) => request<StockDetail>(`/stocks/${encodeURIComponent(code)}`),
+  dividends: () => request<{ dividends: DividendsData; live?: Record<string, LiveQuote> }>("/dividends"),
   swing: (kind: SwingKind = "acoes") => request<Swing>(kind === "fiis" ? "/swing?tipo=fiis" : "/swing"),
   cvmDocs: (code: string) => request<{ docs: CvmDocument[] }>(`/cvm/documents?code=${encodeURIComponent(code)}&days=180`),
   company: (code: string) => request<{ profile: CompanyProfile }>(`/companies/${encodeURIComponent(code)}`),

@@ -13,6 +13,7 @@ import type {
 } from "./types";
 
 import type { CvmDocument } from "./cvm";
+import type { DividendPick, DividendRun, DividendsData } from "./dividends";
 import type { TesouroTitle } from "./tesouro";
 
 export type * from "./types";
@@ -97,6 +98,19 @@ export async function getLatestSwing(kind: SwingKind = "acoes"): Promise<{ run: 
       : await sql`SELECT * FROM swing_picks WHERE run_id = ${run.id} ORDER BY rank`
   ) as SwingPick[];
   return { run, picks };
+}
+
+/** Última rodada de "Melhores para dividendos" (b3/dividends.py), com ações e FIIs. */
+export async function getLatestDividends(): Promise<DividendsData> {
+  let run: DividendRun | undefined;
+  try {
+    [run] = (await sql`SELECT * FROM dividend_runs ORDER BY created_at DESC LIMIT 1`) as DividendRun[];
+  } catch {
+    return null; // tabela ainda não criada (o script nunca rodou)
+  }
+  if (!run) return null;
+  const picks = (await sql`SELECT * FROM dividend_picks WHERE run_id = ${run.id} ORDER BY kind, rank`) as DividendPick[];
+  return { run, acoes: picks.filter((p) => p.kind === "acao"), fiis: picks.filter((p) => p.kind === "fii") };
 }
 
 /** Perfil da empresa para o modal "Sobre a empresa". Null se ainda não foi gerado. */

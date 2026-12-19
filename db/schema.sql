@@ -126,6 +126,38 @@ CREATE TABLE IF NOT EXISTS fii_swing_picks (
 );
 CREATE INDEX IF NOT EXISTS ix_fii_swing_picks_run ON fii_swing_picks (run_id, rank);
 
+-- Melhores para dividendos (b3/dividends.py, semanal): ranking de ações e FIIs que pagam
+-- bem de forma sustentável, com preço teto ligado ao CDI. kind: 'acao' | 'fii'.
+CREATE TABLE IF NOT EXISTS dividend_runs (
+    id           BIGSERIAL PRIMARY KEY,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    cdi          DOUBLE PRECISION,
+    dy_req_acao  DOUBLE PRECISION,
+    dy_req_fii   DOUBLE PRECISION,
+    params       JSONB
+);
+
+CREATE TABLE IF NOT EXISTS dividend_picks (
+    id          BIGSERIAL PRIMARY KEY,
+    run_id      BIGINT NOT NULL REFERENCES dividend_runs(id) ON DELETE CASCADE,
+    kind        TEXT NOT NULL CHECK (kind IN ('acao', 'fii')),
+    rank        INTEGER NOT NULL,
+    code        TEXT NOT NULL,
+    name        TEXT,
+    score       INTEGER,
+    price       DOUBLE PRECISION,
+    dy12        DOUBLE PRECISION,
+    dy5         DOUBLE PRECISION,
+    teto        DOUBLE PRECISION,
+    margem      DOUBLE PRECISION,
+    fin_volume  DOUBLE PRECISION,
+    why         JSONB,
+    alerts      JSONB,
+    metrics     JSONB,
+    ai          JSONB
+);
+CREATE INDEX IF NOT EXISTS ix_dividend_picks_run ON dividend_picks (run_id, kind, rank);
+
 -- Cotações diárias dos indicadores de mercado (Ibovespa, dólar, Brent).
 -- Gravada por b3/market_snapshot.py; lida pelo painel de mercado do app.
 CREATE TABLE IF NOT EXISTS market_daily (

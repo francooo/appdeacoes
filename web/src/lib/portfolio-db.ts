@@ -1,5 +1,6 @@
 import "server-only";
-import { getCvmDocuments, getLatestSwing, sql } from "@/lib/db";
+import { getCvmDocuments, getLatestDividends, getLatestSwing, sql } from "@/lib/db";
+import type { DividendPayer } from "@/lib/dividends";
 import type { CvmDocument } from "@/lib/cvm";
 import { b3SymbolExists, getDailyCandles, getLiveQuotes } from "@/lib/live-quotes";
 import { previous52w } from "@/lib/market-data";
@@ -370,6 +371,8 @@ export type Portfolio = {
   cash: CashSummary & { patrimonio: number | null; resultadoTotal: number | null; lastCheck: CashCheck | null };
   /** Movimentos de caixa, inclusive anulados (histórico). */
   moves: CashMove[];
+  /** Posições abertas que estão no ranking de dividendos (etiqueta "Boa pagadora"). */
+  payers: DividendPayer[];
   marketOpen: boolean;
 };
 
@@ -384,11 +387,17 @@ export async function getPortfolio(userId: number): Promise<Portfolio> {
   const codes = [...new Set(trades.map((t) => t.code))];
   const positions = codes.map((c) => position(c, trades));
   const openCodes = positions.filter((p) => p.qty > 0).map((p) => p.code);
-  const [quotes, prev52, docs] = await Promise.all([
+  const [quotes, prev52, docs, dividends] = await Promise.all([
     openCodes.length ? getLiveQuotes(openCodes) : Promise.resolve({} as Awaited<ReturnType<typeof getLiveQuotes>>),
     Promise.all(openCodes.map((c) => previous52w(c))).then((r) => Object.fromEntries(openCodes.map((c, i) => [c, r[i]]))),
     getCvmDocuments(openCodes, 30),
+    getLatestDividends().catch(() => null),
   ]);
+  const payers: DividendPayer[] = dividends
+    ? [...dividends.acoes, ...dividends.fiis]
+        .filter((d) => openCodes.includes(d.code))
+        .map((d) => ({ code: d.code, kind: d.kind, rank: d.rank, score: d.score, dy12: d.dy12, teto: d.teto }))
+    : [];
   const status = tradingStatus();
   const today = todayBRT();
 
@@ -429,6 +438,7 @@ export async function getPortfolio(userId: number): Promise<Portfolio> {
     },
     cash: { ...cash, patrimonio, resultadoTotal: patrimonio != null ? patrimonio - cash.aportado : null, lastCheck },
     moves: [...moves].reverse(),
+    payers,
     marketOpen: status.open,
   };
 }

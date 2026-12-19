@@ -11,6 +11,10 @@ export const useCvmDocs = (code: string) =>
 export const useTesouro = () => useQuery({ queryKey: ["tesouro"], queryFn: api.tesouro, staleTime: 30 * 60 * 1000 });
 export const useDashboard = () => useQuery({ queryKey: ["dashboard"], queryFn: api.dashboard, staleTime: STALE });
 /** A tela Swing traz a cotação de agora: com o app aberto, atualiza a cada 5 minutos. */
+/** Melhores para dividendos: ranking semanal; a cotação de agora atualiza com o app aberto. */
+export const useDividends = () =>
+  useQuery({ queryKey: ["dividends"], queryFn: api.dividends, staleTime: STALE, refetchInterval: STALE });
+
 /** Swing de ações (padrão) ou de FIIs. A chave "swing" das ações é a mesma de antes (cache offline). */
 export const useSwing = (kind: SwingKind = "acoes") =>
   useQuery({

@@ -1,6 +1,6 @@
 import "server-only";
 import { keyNumbers, sectorLabel } from "@/lib/company";
-import { getAnalysesForCode, getCompanyProfile, getCvmDocuments, getLatestAnalyses, getLatestSwing, getMarket, getTesouro, type SwingPick } from "@/lib/db";
+import { getAnalysesForCode, getCompanyProfile, getCvmDocuments, getLatestAnalyses, getLatestDividends, getLatestSwing, getMarket, getTesouro, type SwingPick } from "@/lib/db";
 import { GLOSSARY } from "@/lib/glossary";
 import { getRareEarths } from "@/lib/terras-raras/load";
 import { getLiveQuotes } from "@/lib/live-quotes";
@@ -10,6 +10,7 @@ import { searchKnowledge } from "@/lib/knowledge/base";
 import { fiiReport } from "@/lib/fii";
 import { fmtTesouroRate, TESOURO_FAMILIES, tesouroFamily, tesouroMinimum, tesouroSignal } from "@/lib/tesouro";
 import { getPortfolio } from "@/lib/portfolio-db";
+import { ceilingMargin, ceilingSituation } from "@/lib/dividends";
 import { cleanFact, isMemoryType, MEMORY_TYPES } from "./memory-db";
 import { tradingStatus } from "@/lib/market";
 import {
@@ -296,6 +297,50 @@ async function rankingSwing(args: Record<string, unknown>) {
   };
 }
 
+/** Melhores para dividendos (ranking semanal), com a situação contra o preço teto pelo preço de agora. */
+async function dividendos(args: Record<string, unknown>) {
+  const data = await getLatestDividends();
+  if (!data) return { erro: "O ranking de dividendos ainda não foi gerado." };
+  const tipo = args.tipo === "fiis" ? "fiis" : args.tipo === "acoes" ? "acoes" : "todos";
+  const code = args.codigo ? cleanCode(args.codigo) : null;
+  const limite = Math.min(Math.max(Number(args.limite) || 10, 1), 30);
+  const all = [...(tipo !== "fiis" ? data.acoes : []), ...(tipo !== "acoes" ? data.fiis : [])];
+  const picks = code ? all.filter((p) => p.code === code) : all;
+  if (code && picks.length === 0) {
+    return { codigo: code, erro: `${code} não está entre as ${data.acoes.length} ações e os ${data.fiis.length} FIIs do ranking de dividendos desta semana.` };
+  }
+  const chosen = code ? picks : [...(tipo !== "fiis" ? data.acoes.slice(0, limite) : []), ...(tipo !== "acoes" ? data.fiis.slice(0, limite) : [])];
+  const live = await getLiveQuotes(chosen.map((p) => p.code)).catch(() => ({}) as Awaited<ReturnType<typeof getLiveQuotes>>);
+  return {
+    rodada: data.run.created_at.slice(0, 10),
+    cdi_pct: data.run.cdi,
+    dy_exigido_acoes_pct: data.run.dy_req_acao,
+    dy_exigido_fiis_pct: data.run.dy_req_fii,
+    itens: chosen.map((p) => {
+      const price = live[p.code]?.price ?? p.price;
+      return {
+        tipo: p.kind === "acao" ? "ação" : "FII",
+        codigo: p.code,
+        nome: p.name,
+        posicao: p.rank,
+        nota: p.score,
+        dy_12m_pct: r2(p.dy12),
+        dy_medio_5_anos_pct: r2(p.dy5),
+        preco_agora: r2(price),
+        preco_teto: r2(p.teto),
+        margem_ate_o_teto_pct: r2(ceilingMargin(price, p.teto)),
+        situacao: ceilingSituation(price, p.teto)?.label ?? null,
+        pontos_fortes: p.why ?? [],
+        alertas: p.alerts ?? [],
+        tese_ia: p.ai?.tese ?? null,
+      };
+    }),
+    criterios:
+      "Ações: liquidez >= R$ 5 mi/dia, proventos em >= 4 dos 5 últimos anos, DY 12m >= 4%, lucro e payout <= 100%; nota por DY médio de 5 anos, DY 12m, constância, crescimento, payout, ROE e dívida. FIIs: filtro de qualidade do swing de FIIs; nota por DY contra o CDI, estabilidade, pagamentos, P/VP, VP e liquidez. Preço teto = proventos ÷ DY exigido (ligado ao CDI).",
+    fontes: "Yahoo Finance (proventos, cotação, fundamentos), CVM (FIIs) e Banco Central (CDI). Ranking semanal; preço de agora com ~15 min de atraso.",
+  };
+}
+
 async function painelAcoes() {
   const analyses = await getLatestAnalyses();
   return {
@@ -425,6 +470,22 @@ export const TOOL_DEFS = [
       name: "mercado_hoje",
       description: "Ibovespa, dólar e Brent (fechamento e variação) e se o pregão está aberto.",
       parameters: { type: "object", properties: {} },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "dividendos",
+      description:
+        "Melhores para receber dividendos (ranking semanal de ações e FIIs): nota de renda, DY 12m e médio de 5 anos, preço teto ligado ao CDI, margem e situação pelo preço de agora, pontos fortes, alertas e tese da IA. Use para 'melhores pagadoras de dividendos', 'quais FIIs pagam mais', 'TAEE11 está abaixo do preço teto?'.",
+      parameters: {
+        type: "object",
+        properties: {
+          tipo: { type: "string", enum: ["todos", "acoes", "fiis"], description: "Padrão: todos" },
+          codigo: { type: "string", description: "Opcional: só este código (ex.: TAEE11, KNCR11)" },
+          limite: { type: "integer", description: "Quantos de cada lista (padrão 10, máximo 30)" },
+        },
+      },
     },
   },
   {
@@ -610,6 +671,7 @@ const HANDLERS: Record<string, (args: Record<string, unknown>, ctx: ToolContext)
   minha_carteira: minhaCarteira,
   mercado_hoje: mercadoHoje,
   ranking_swing: rankingSwing,
+  dividendos,
   painel_acoes: painelAcoes,
   terras_raras: terrasRaras,
   explicar_termo: explicarTermo,

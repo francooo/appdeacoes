@@ -13,6 +13,7 @@ import { tradingStatus } from "@/lib/market";
 import { buysSummary, CASH_LABELS, cashEffect, holdingExplanation, PLAN_ORIGIN_LABELS, RANGE52_LABELS, RANGE52_TONES, range52Explanation, rangeExplanation, resultExplanation, type PositionView } from "@/lib/portfolio";
 import { GLOSSARY as G } from "@/lib/glossary";
 import { getPortfolio } from "@/lib/portfolio-db";
+import { payerExplanation, type DividendPayer } from "@/lib/dividends";
 
 export const metadata: Metadata = { title: "Carteira · Análise de Ações" };
 
@@ -92,7 +93,7 @@ async function Portfolio() {
             </thead>
             <tbody>
               {data.open.map((p) => (
-                <PositionRow key={p.code} p={p} />
+                <PositionRow key={p.code} p={p} payer={data.payers.find((d) => d.code === p.code)} />
               ))}
             </tbody>
           </SectionTable>
@@ -175,12 +176,17 @@ async function Portfolio() {
   );
 }
 
-function PositionRow({ p }: { p: PositionView }) {
+function PositionRow({ p, payer }: { p: PositionView; payer?: DividendPayer }) {
   const s = p.status;
   return (
     <tr>
       <td className="whitespace-nowrap">
         <span className="mono font-semibold">{p.code}</span>
+        {payer && (
+          <InfoTip text={payerExplanation(payer, p.price)} className="info-tip--plain ml-2">
+            <Pill tone="su" size="sm">Boa pagadora</Pill>
+          </InfoTip>
+        )}
         {p.plan && <p className="text-[11px] text-muted">{PLAN_ORIGIN_LABELS[p.plan.origem]}</p>}
         {p.buys.length > 1 && <p className="text-[11px] text-muted">{`${p.buys.length} compras: ${buysSummary(p.buys)}`}</p>}
       </td>

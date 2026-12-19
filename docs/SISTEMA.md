@@ -316,6 +316,17 @@ Passo do `daily-analysis.yml` logo depois do swing de ações. Reaproveita `down
 
 FII oscila pouco: é normal ter dias sem nenhum FII com setup. `--dry-run` mostra o ranking sem chamar a IA nem gravar.
 
+### 3.11 Melhores para dividendos (`b3/dividends.py`)
+
+Workflow próprio, `dividends.yml`: sábados às 10h (Brasília), com rodada manual. Monta um ranking de **renda** (não de swing) e grava em `dividend_runs` (CDI e DYs exigidos) e `dividend_picks` (`kind` = `acao` ou `fii`, nota, preço, DY 12m e 5 anos, preço teto, margem, `why`, `alerts`, `metrics` e `ai` em JSONB). Guarda as 30 últimas rodadas.
+
+1. **Ações** (universo do swing, 6 anos de cotação e proventos do Yahoo + `info`): filtro de liquidez ≥ R$ 5 mi/dia, proventos em ≥ 4 dos 5 últimos anos, DY 12m ≥ 4%, lucro por ação > 0 e payout ≤ 100%. Nota 0–100: DY médio de 5 anos (25), DY 12m (15), constância (15), crescimento dos proventos (10), payout entre 25% e 80% (15), ROE (10) e dívida líquida/EBITDA (10; bancos e seguradoras recebem pontos neutros). Units (código terminado em 11) não têm payout: o Yahoo dá o lucro por ação e o provento por unit.
+2. **FIIs** (universo e filtro de qualidade do swing de FIIs): DY 12m contra o CDI líquido (30; DY acima de 1,4× o exigido leva alerta de risco de crédito), estabilidade dos proventos mensais (20), pagamentos em 12 meses (15), P/VP (15), VP preservado (10), liquidez e cotistas (10).
+3. **Preço teto ligado ao CDI** (BCB, CDI líquido = CDI × 0,85): ações exigem o maior entre 6% e metade do CDI líquido, e o teto é o menor entre a média de proventos de 3 anos e os 12 meses, dividido pelo DY exigido; FIIs exigem 85% do CDI líquido sobre os proventos de 12 meses. Margem = teto ÷ preço − 1. A tela recalcula a situação ("Abaixo do teto" ≥ 0%, "Perto do teto" até −5%, "Acima do teto") com a cotação ao vivo (`ceilingSituation` em `web/src/lib/dividends.ts`).
+4. **IA (Groq)** comenta só os 5 primeiros de cada lista: tese, por que paga, riscos ao provento e o que acompanhar. As contas e o ranking são do sistema.
+
+O Yahoo às vezes falha nos proventos (ex.: KLBN11 sem provento em 12 meses): a ação sai do ranking em vez de ganhar um número inventado. `--dry-run` mostra os rankings e os motivos de reprovação sem chamar a IA nem gravar.
+
 ## 4. Banco de dados
 
 Arquivo: `db/schema.sql` (idempotente: `CREATE ... IF NOT EXISTS`). É aplicado automaticamente pelos scripts e pelo `npm run create-user`.
@@ -640,7 +651,7 @@ Ordem das seções:
 
 ### 6.4 Recomendações (`/recomendacoes`, antigo `/swing`)
 
-A aba "Swing Trade" virou **Recomendações**, com o seletor **Ações · swing trade** e **Fundos imobiliários · swing** (`?tipo=fiis`). `/swing` redireciona para cá (`redirects` em `next.config.ts`), levando os filtros. A API é a mesma: `GET /api/v1/swing?tipo=fiis`. No app, a aba se chama "Recomend." (a rota continua `swing`) e tem o mesmo seletor. No modo FIIs: KPIs do universo e do IFIX, explicação do filtro de qualidade, cartões com P/VP, DY 12m, pagamentos, VP em 12 meses, último provento, segmento e cotistas, e colunas P/VP, DY e segmento no ranking. Sem FII com setup, a tela avisa e mostra o ranking de quem passou no filtro. Comprar um FII que está no swing de FIIs copia o plano de lá para a Carteira (`suggestPlan`). O assistente consulta pelo `ranking_swing` com `tipo: "fiis"`. O que segue descreve o modo Ações.
+A aba "Swing Trade" virou **Recomendações**, com o seletor **Ações · swing trade** e **Fundos imobiliários · swing** (`?tipo=fiis`). `/swing` redireciona para cá (`redirects` em `next.config.ts`), levando os filtros. A API é a mesma: `GET /api/v1/swing?tipo=fiis`. No app, a aba se chama "Recomend." (a rota continua `swing`) e tem o mesmo seletor. No modo FIIs: KPIs do universo e do IFIX, explicação do filtro de qualidade, cartões com P/VP, DY 12m, pagamentos, VP em 12 meses, último provento, segmento e cotistas, e colunas P/VP, DY e segmento no ranking. Sem FII com setup, a tela avisa e mostra o ranking de quem passou no filtro. Comprar um FII que está no swing de FIIs copia o plano de lá para a Carteira (`suggestPlan`). O assistente consulta pelo `ranking_swing` com `tipo: "fiis"`. O terceiro seletor, **Dividendos · ações e FIIs** (`?tipo=dividendos`; API `GET /api/v1/dividends`), mostra o ranking semanal de renda (seção 3.11): KPIs de CDI e DY exigido, cartões dos 5 melhores de cada lista com preço agora contra o teto, minigráfico de proventos, métricas com balões, tese e riscos da IA e botão Comprar, mais a tabela completa. Na Carteira, a posição que está no ranking ganha a etiqueta "Boa pagadora" (web e app), e o assistente responde pela ferramenta `dividendos`. O que segue descreve o modo Ações.
 
 **Fonte de dados:** a varredura mais recente, com seus 30 itens, e 60 pregões por ação para os minigráficos.
 

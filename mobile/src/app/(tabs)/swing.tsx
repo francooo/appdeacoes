@@ -23,6 +23,7 @@ import {
   ScoreChip,
   Tag,
 } from "@/components/ui";
+import { DividendsScreen } from "@/components/dividends";
 import { useSwing } from "@/lib/queries";
 import {
   confidenceLabel,
@@ -78,15 +79,23 @@ const brl = (v: number | null | undefined) => {
   return s === "—" ? s : `R$ ${s}`;
 };
 
-/** Aba Recomendações: swing de ações ou de FIIs (a rota continua "swing" por causa dos avisos). */
+/** Seletor da aba: swing de ações, swing de FIIs ou melhores para dividendos. */
+type Tab = SwingKind | "dividendos";
+
+/** Aba Recomendações (a rota continua "swing" por causa dos avisos). */
 export default function SwingScreen() {
-  const [kind, setKind] = useState<SwingKind>("acoes");
+  const [tab, setTab] = useState<Tab>("acoes");
+  const tabs = <KindTabs kind={tab} onChange={setTab} />;
+  return tab === "dividendos" ? <DividendsScreen tabs={tabs} /> : <SwingTab key={tab} kind={tab} tabs={tabs} />;
+}
+
+function SwingTab({ kind, tabs }: { kind: SwingKind; tabs: ReactNode }) {
   const q = useSwing(kind);
   if (q.isPending) return <Loading paused={q.fetchStatus === "paused"} />;
   if (q.data === undefined) {
     return (
       <Screen onRefresh={q.refetch} refreshing={q.isRefetching}>
-        <KindTabs kind={kind} onChange={setKind} />
+        {tabs}
         <ErrorState message={q.error.message} onRetry={q.refetch} />
       </Screen>
     );
@@ -111,7 +120,7 @@ export default function SwingScreen() {
           ) : undefined
         }
       />
-      <KindTabs kind={kind} onChange={setKind} />
+      {tabs}
       <MarketPanel quotes={market} status={status} />
 
       {!swing ? (
@@ -129,7 +138,7 @@ export default function SwingScreen() {
   );
 }
 
-function KindTabs({ kind, onChange }: { kind: SwingKind; onChange: (k: SwingKind) => void }) {
+function KindTabs({ kind, onChange }: { kind: Tab; onChange: (k: Tab) => void }) {
   const p = usePalette();
   return (
     <View style={{ flexDirection: "row", gap: 6 }}>
@@ -137,6 +146,7 @@ function KindTabs({ kind, onChange }: { kind: SwingKind; onChange: (k: SwingKind
         [
           ["acoes", "Ações"],
           ["fiis", "FIIs"],
+          ["dividendos", "Dividendos"],
         ] as const
       ).map(([k, label]) => (
         <Pressable

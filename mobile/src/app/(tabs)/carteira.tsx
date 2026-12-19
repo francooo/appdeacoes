@@ -22,6 +22,8 @@ import {
   centsText,
   GLOSSARY as G,
   holdingExplanation,
+  payerExplanation,
+  type DividendPayer,
   maskCents,
   PLAN_ORIGIN_LABELS,
   posNegClass,
@@ -92,6 +94,7 @@ export default function PortfolioScreen() {
               key={p.code}
               p={p}
               lastDoc={docsFor(p.code, data.docs ?? [])[0]}
+              payer={data.payers?.find((d) => d.code === p.code)}
               onSell={() => setForm({ kind: "trade", code: p.code, side: "venda", maxQty: p.qty })}
               onBuy={() => setForm({ kind: "trade", code: p.code, side: "compra" })}
               onPlan={() => setForm({ kind: "plan", position: p })}
@@ -172,12 +175,14 @@ function Link({ label, onPress }: { label: string; onPress: () => void }) {
 function PositionCard({
   p,
   lastDoc,
+  payer,
   onSell,
   onBuy,
   onPlan,
 }: {
   p: PositionView;
   lastDoc?: CvmDocument;
+  payer?: DividendPayer;
   onSell: () => void;
   onBuy: () => void;
   onPlan: () => void;
@@ -188,7 +193,14 @@ function PositionCard({
     <Card style={{ gap: 12 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 10 }}>
         <View style={{ flex: 1 }}>
-          <T mono size={18} w={600}>{p.code}</T>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <T mono size={18} w={600}>{p.code}</T>
+            {payer ? (
+              <InfoTip text={payerExplanation(payer, p.price)} plain>
+                <Pill tone="su" size="sm">Boa pagadora</Pill>
+              </InfoTip>
+            ) : null}
+          </View>
           <T size={12} color="muted">{`${p.qty.toLocaleString("pt-BR")} ações · médio ${brl(p.avgPrice)}`}</T>
           {(p.buys?.length ?? 0) > 1 ? <T size={11} color="muted">{`${p.buys.length} compras: ${buysSummary(p.buys)}`}</T> : null}
           {p.plan ? <T size={11} color="muted">{PLAN_ORIGIN_LABELS[p.plan.origem]}</T> : null}
