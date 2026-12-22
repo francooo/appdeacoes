@@ -237,6 +237,24 @@ CREATE TABLE IF NOT EXISTS portfolio_plans (
     PRIMARY KEY (user_id, code)
 );
 
+-- Revisão da posição ("o que mudou desde a sua compra"), gerada sob demanda.
+-- data: fotos na compra × hoje, período, aportes, tese do swing, sinais, fundamentos e
+-- leitura da IA. Uma válida por usuário, código e dia; "Atualizar" grava revoked_at.
+CREATE TABLE IF NOT EXISTS portfolio_reviews (
+    id           BIGSERIAL PRIMARY KEY,
+    user_id      INTEGER NOT NULL REFERENCES users(id),
+    code         TEXT NOT NULL,
+    review_date  DATE NOT NULL,
+    opened_at    DATE NOT NULL,
+    risk         TEXT NOT NULL CHECK (risk IN ('baixo', 'moderado', 'alto')),
+    risk_floor   TEXT NOT NULL CHECK (risk_floor IN ('baixo', 'moderado', 'alto')),
+    data         JSONB NOT NULL,
+    model        TEXT,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    revoked_at   TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS ix_portfolio_reviews_user ON portfolio_reviews (user_id, code, review_date);
+
 -- Memória do assistente: só fatos que o usuário aprovou (as conversas não são
 -- guardadas). Dado pessoal: toda consulta filtra por user_id. Nada é apagado:
 -- fato revogado ganha revoked_at e o motivo.

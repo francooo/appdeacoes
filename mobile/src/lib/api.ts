@@ -1,4 +1,4 @@
-import type { Analysis, DividendPayer, DividendsData, StockSheet, Ticker, SwingKind, CashCheck, CashMove, CashSummary, CompanyProfile, CvmDocument, DailyBar, PositionView, Trade, LiveQuote, MacroRates, MarketClose, MarketQuote, TesouroTitle, RareEarthData, SwingPick, SwingRun, TradingStatus } from "./shared";
+import type { Analysis, DividendPayer, PositionReview, ReviewBadge, DividendsData, StockSheet, Ticker, SwingKind, CashCheck, CashMove, CashSummary, CompanyProfile, CvmDocument, DailyBar, PositionView, Trade, LiveQuote, MacroRates, MarketClose, MarketQuote, TesouroTitle, RareEarthData, SwingPick, SwingRun, TradingStatus } from "./shared";
 
 /** URL do deploy da Vercel (mobile/.env). O app nunca fala direto com o banco. */
 const BASE = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
@@ -98,6 +98,8 @@ export type Portfolio = {
   moves?: CashMove[];
   /** Posições no ranking de dividendos (ausente em servidor antigo). */
   payers?: DividendPayer[];
+  /** Última revisão de cada posição (ausente em servidor antigo). */
+  reviews?: ReviewBadge[];
   marketOpen: boolean;
 };
 export type CashInput = { kind: "aporte" | "retirada" | "provento" | "taxa"; valor: number; moved_at: string; note?: string };
@@ -160,6 +162,9 @@ export const api = {
     request<{ ok: true; saldo_sistema: number; diferenca: number }>("/portfolio/cash/check", { method: "POST", body: JSON.stringify({ saldo, ajustar }) }),
   updatePlan: (code: string, p: PlanInput) =>
     request<{ ok: true }>(`/portfolio/plans/${encodeURIComponent(code)}`, { method: "PUT", body: JSON.stringify(p) }),
+  /** Revisão da posição: a do dia (ou gera, com IA); `atualizar` revoga a do dia e gera outra. */
+  positionReview: (code: string, atualizar = false) =>
+    request<{ review: PositionReview }>(`/portfolio/reviews/${encodeURIComponent(code)}${atualizar ? "?atualizar=1" : ""}`, { method: "POST" }),
   refreshPlan: (code: string) => request<{ ok: true }>(`/portfolio/plans/${encodeURIComponent(code)}/refresh`, { method: "POST" }),
   rareEarths: () => request<RareEarthData>("/terras-raras"),
 };

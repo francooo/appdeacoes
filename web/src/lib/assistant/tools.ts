@@ -10,6 +10,8 @@ import { searchKnowledge } from "@/lib/knowledge/base";
 import { fiiReport } from "@/lib/fii";
 import { fmtTesouroRate, TESOURO_FAMILIES, tesouroFamily, tesouroMinimum, tesouroSignal } from "@/lib/tesouro";
 import { getPortfolio } from "@/lib/portfolio-db";
+import { getLatestReview } from "@/lib/position-review-server";
+import { RISK_INFO, THESIS_LABEL } from "@/lib/position-review";
 import { ceilingMargin, ceilingSituation } from "@/lib/dividends";
 import { cleanFact, isMemoryType, MEMORY_TYPES } from "./memory-db";
 import { tradingStatus } from "@/lib/market";
@@ -297,6 +299,31 @@ async function rankingSwing(args: Record<string, unknown>) {
   };
 }
 
+/** Última revisão da posição ("o que mudou desde a compra"); não gera revisão nova (custo de IA). */
+async function revisaoPosicao(args: Record<string, unknown>, ctx: ToolContext) {
+  const code = cleanCode(args.codigo);
+  if (!code) return { erro: "Informe o código da ação (ex.: SLCE3)." };
+  const r = await getLatestReview(ctx.userId, code).catch(() => null);
+  if (!r) return { codigo: code, erro: `Ainda não há revisão de ${code}. Peça para o usuário clicar em "Revisar posição" na Carteira.` };
+  return {
+    codigo: code,
+    data_da_revisao: r.reviewDate,
+    primeira_compra: r.openedAt,
+    risco_de_manter: RISK_INFO[r.risk].label,
+    risco_minimo_pelas_regras: RISK_INFO[r.riskFloor].label,
+    preco_medio: r.avgPrice,
+    preco_na_revisao: r.price,
+    resumo: r.ai?.resumo ?? null,
+    sinais: r.signals.map((s) => `${s.level}: ${s.text}`),
+    mudou_para_pior: r.ai?.mudou_para_pior ?? [],
+    mudou_para_melhor: r.ai?.mudou_para_melhor ?? [],
+    o_que_vigiar: r.ai?.o_que_vigiar ?? [],
+    tese_da_compra: r.ai ? THESIS_LABEL[r.ai.tese_original_vale] : null,
+    periodo: { acao: r.period.stockChg, ibovespa: r.period.ibovChg, cdi_estimado: r.period.cdiChg, maior_queda: r.period.maxDrawdown },
+    aviso: "Revisão salva na data indicada; se não for de hoje, diga a data e sugira atualizar na Carteira. Não é ordem de compra ou venda.",
+  };
+}
+
 /** Melhores para dividendos (ranking semanal), com a situação contra o preço teto pelo preço de agora. */
 async function dividendos(args: Record<string, unknown>) {
   const data = await getLatestDividends();
@@ -470,6 +497,19 @@ export const TOOL_DEFS = [
       name: "mercado_hoje",
       description: "Ibovespa, dólar e Brent (fechamento e variação) e se o pregão está aberto.",
       parameters: { type: "object", properties: {} },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "revisao_posicao",
+      description:
+        "Última revisão de uma posição da carteira do usuário: o que mudou desde a primeira compra (fotos técnicas na compra × hoje, aportes, período, tese do swing), sinais do sistema e risco de manter (baixo/moderado/alto). Use para 'é arriscado manter SLCE3?', 'o que mudou desde que comprei?'.",
+      parameters: {
+        type: "object",
+        properties: { codigo: { type: "string", description: "Código da ação em carteira (ex.: SLCE3)" } },
+        required: ["codigo"],
+      },
     },
   },
   {
@@ -669,6 +709,7 @@ export type ToolContext = { userId: number };
 
 const HANDLERS: Record<string, (args: Record<string, unknown>, ctx: ToolContext) => Promise<unknown>> = {
   minha_carteira: minhaCarteira,
+  revisao_posicao: revisaoPosicao,
   mercado_hoje: mercadoHoje,
   ranking_swing: rankingSwing,
   dividendos,

@@ -33,6 +33,11 @@ export const GLOSSARY = {
   rsi: "Índice de força (0–100). Entre 50 e 68 indica alta saudável; acima de 70, sobrecomprado (risco de correção).",
   atr: "Oscilação média diária da ação (14 dias). Quanto maior, mais volátil e mais distante o stop precisa ficar.",
   vsIbov: "Desempenho da ação nos últimos 20 dias menos o do Ibovespa, em pontos percentuais. Positivo = mais forte que o mercado.",
+  riscoManter:
+    "Risco de manter a posição, comparando o dia da primeira compra com hoje. As regras do sistema dão o mínimo (stop atingido, queda maior que 2× a volatilidade ou perda da MM200 = alto; perda da MM50, força relativa negativa, saída do swing, liquidez pela metade ou prazo estourado = moderado); a IA pode subir o nível, nunca baixar. Não é ordem de compra ou venda.",
+  forcaRelativa: "Variação da ação em 20 pregões menos a do Ibovespa no mesmo período. Positiva: a ação está rendendo mais que o mercado.",
+  drawdown: "Maior queda de um topo até um fundo desde a primeira compra, pelo fechamento diário.",
+  teseOriginal: "O que o swing dizia da ação no dia do plano: setup, nota, tese, gatilho e riscos da IA. A revisão diz se essa tese continua valendo.",
   divNota: "Nota de renda (0–100) calculada pelo sistema. Ações: DY médio de 5 anos (25), DY 12m (15), constância (15), crescimento dos proventos (10), payout entre 25% e 80% (15), ROE (10) e dívida líquida/EBITDA (10). FIIs: DY 12m contra o CDI líquido (30), estabilidade dos proventos (20), pagamentos em 12 meses (15), P/VP (15), VP preservado (10), liquidez e cotistas (10).",
   divTeto: "Preço máximo para o provento render o DY exigido, que acompanha a renda fixa (CDI líquido de IR = CDI × 0,85). Ações: DY exigido = maior entre 6% e metade do CDI líquido; teto = menor valor entre a média dos proventos dos 3 últimos anos e os de 12 meses, ÷ DY exigido. FIIs: DY exigido = 85% do CDI líquido; teto = proventos de 12 meses ÷ DY exigido.",
   divMargem: "Quanto o preço de agora está abaixo (+) ou acima (−) do preço teto: teto ÷ preço − 1.",

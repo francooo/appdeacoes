@@ -14,6 +14,8 @@ import { buysSummary, CASH_LABELS, cashEffect, holdingExplanation, PLAN_ORIGIN_L
 import { GLOSSARY as G } from "@/lib/glossary";
 import { getPortfolio } from "@/lib/portfolio-db";
 import { payerExplanation, type DividendPayer } from "@/lib/dividends";
+import { ReviewButton } from "@/components/position-review";
+import type { ReviewBadge } from "@/lib/position-review";
 
 export const metadata: Metadata = { title: "Carteira · Análise de Ações" };
 
@@ -93,7 +95,13 @@ async function Portfolio() {
             </thead>
             <tbody>
               {data.open.map((p) => (
-                <PositionRow key={p.code} p={p} payer={data.payers.find((d) => d.code === p.code)} />
+                <PositionRow
+                  key={p.code}
+                  p={p}
+                  payer={data.payers.find((d) => d.code === p.code)}
+                  review={data.reviews.find((r) => r.code === p.code)}
+                  today={new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" })}
+                />
               ))}
             </tbody>
           </SectionTable>
@@ -176,7 +184,7 @@ async function Portfolio() {
   );
 }
 
-function PositionRow({ p, payer }: { p: PositionView; payer?: DividendPayer }) {
+function PositionRow({ p, payer, review, today }: { p: PositionView; payer?: DividendPayer; review?: ReviewBadge; today: string }) {
   const s = p.status;
   return (
     <tr>
@@ -254,6 +262,7 @@ function PositionRow({ p, payer }: { p: PositionView; payer?: DividendPayer }) {
           <TradeButton code={p.code} side="venda" label="Vender" className="text-xs underline" maxQty={p.qty} />
           <TradeButton code={p.code} side="compra" label="Comprar mais" className="text-xs underline" />
           <PlanButton code={p.code} plan={p.plan} />
+          <ReviewButton code={p.code} badge={review} today={today} />
         </div>
       </td>
     </tr>

@@ -1,6 +1,7 @@
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { Alert, Modal, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { router } from "expo-router";
 import { Loading, Screen } from "@/components/layout";
 import { CvmDocItem } from "@/components/cvm-docs";
 import { InfoTip } from "@/components/market";
@@ -24,6 +25,8 @@ import {
   holdingExplanation,
   payerExplanation,
   type DividendPayer,
+  type ReviewBadge,
+  RISK_INFO,
   maskCents,
   PLAN_ORIGIN_LABELS,
   posNegClass,
@@ -95,6 +98,7 @@ export default function PortfolioScreen() {
               p={p}
               lastDoc={docsFor(p.code, data.docs ?? [])[0]}
               payer={data.payers?.find((d) => d.code === p.code)}
+              review={data.reviews?.find((r) => r.code === p.code)}
               onSell={() => setForm({ kind: "trade", code: p.code, side: "venda", maxQty: p.qty })}
               onBuy={() => setForm({ kind: "trade", code: p.code, side: "compra" })}
               onPlan={() => setForm({ kind: "plan", position: p })}
@@ -176,6 +180,7 @@ function PositionCard({
   p,
   lastDoc,
   payer,
+  review,
   onSell,
   onBuy,
   onPlan,
@@ -183,6 +188,7 @@ function PositionCard({
   p: PositionView;
   lastDoc?: CvmDocument;
   payer?: DividendPayer;
+  review?: ReviewBadge;
   onSell: () => void;
   onBuy: () => void;
   onPlan: () => void;
@@ -198,6 +204,11 @@ function PositionCard({
             {payer ? (
               <InfoTip text={payerExplanation(payer, p.price)} plain>
                 <Pill tone="su" size="sm">Boa pagadora</Pill>
+              </InfoTip>
+            ) : null}
+            {review ? (
+              <InfoTip text={`${G.riscoManter}\nÚltima revisão: ${fmtIsoDay(review.reviewDate)}.`} plain>
+                <Pill tone={RISK_INFO[review.risk].tone} size="sm">{RISK_INFO[review.risk].label}</Pill>
               </InfoTip>
             ) : null}
           </View>
@@ -280,6 +291,7 @@ function PositionCard({
         <Link label="Vender" onPress={onSell} />
         <Link label="Comprar mais" onPress={onBuy} />
         <Link label="Editar plano" onPress={onPlan} />
+        <Link label="Revisar posição" onPress={() => router.push({ pathname: "/revisao/[code]", params: { code: p.code } })} />
       </View>
     </Card>
   );

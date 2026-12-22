@@ -17,6 +17,8 @@ import {
   updatePlan,
 } from "@/lib/portfolio-db";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
+import { reviewPosition, ReviewError } from "@/lib/position-review-server";
+import type { PositionReview } from "@/lib/position-review";
 
 export type ActionState = { error: string | null; ok: boolean };
 
@@ -70,3 +72,19 @@ export async function checkCashAction(_prev: ActionState, fd: FormData): Promise
     await checkCash(await userId(), saldo, ajustar);
   });
 }
+
+/**
+ * Revisão da posição: devolve a do dia (ou gera, chamando a IA). `atualizar` revoga a
+ * do dia e gera outra. A etiqueta de risco na lista muda junto (refresh).
+ */
+export async function positionReviewAction(code: string, atualizar = false): Promise<{ review: PositionReview | null; error: string | null }> {
+  try {
+    const review = await reviewPosition(await userId(), code.toUpperCase(), atualizar);
+    refresh();
+    return { review, error: null };
+  } catch (e) {
+    const known = e instanceof ReviewError || e instanceof PortfolioError;
+    return { review: null, error: known ? e.message : "Não foi possível gerar a revisão agora. Tente de novo." };
+  }
+}
+

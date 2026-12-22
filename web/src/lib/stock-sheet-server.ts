@@ -39,9 +39,42 @@ type ChartResult = {
     fiftyTwoWeekLow?: number;
   };
   timestamp?: number[];
-  indicators?: { quote?: { close?: Num[]; volume?: Num[] }[] };
+  indicators?: { quote?: { close?: Num[]; volume?: Num[]; high?: Num[]; low?: Num[] }[] };
   events?: { dividends?: Record<string, { amount?: number; date?: number }> };
 };
+
+/** Pregões válidos (fechamento não nulo) de 2 anos, com máxima, mínima, volume e proventos. */
+export type YahooHistory = {
+  dates: string[];
+  close: number[];
+  high: Num[];
+  low: Num[];
+  volume: Num[];
+  dividends: SheetDividend[];
+};
+
+/** Histórico de 2 anos de um símbolo do Yahoo (ex.: "SLCE3.SA", "^BVSP"); null sem dados. */
+export async function yahooHistory(symbol: string): Promise<YahooHistory | null> {
+  const ch = await chart(symbol);
+  const q = ch?.indicators?.quote?.[0];
+  const ts = ch?.timestamp ?? [];
+  if (!q?.close || !ts.length) return null;
+  const h: YahooHistory = { dates: [], close: [], high: [], low: [], volume: [], dividends: [] };
+  ts.forEach((t, i) => {
+    const c = num(q.close?.[i]);
+    if (c == null) return;
+    h.dates.push(new Date(t * 1000).toISOString().slice(0, 10));
+    h.close.push(c);
+    h.high.push(num(q.high?.[i]));
+    h.low.push(num(q.low?.[i]));
+    h.volume.push(num(q.volume?.[i]));
+  });
+  h.dividends = Object.values(ch?.events?.dividends ?? {})
+    .filter((d) => num(d.amount) != null && d.date)
+    .map((d) => ({ date: new Date((d.date as number) * 1000).toISOString().slice(0, 10), value: r2(d.amount as number) as number }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  return h.close.length ? h : null;
+}
 
 async function chart(symbol: string): Promise<ChartResult | null> {
   try {

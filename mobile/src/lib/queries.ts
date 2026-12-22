@@ -46,6 +46,35 @@ export const useCompany = (code: string, enabled: boolean) =>
 export const usePortfolio = () =>
   useQuery({ queryKey: ["portfolio"], queryFn: api.portfolio, staleTime: STALE, refetchInterval: STALE });
 
+/**
+ * Revisão da posição: o POST devolve a do dia (ou gera, chamando a IA, até ~1 min).
+ * Ao gerar, a etiqueta de risco na Carteira muda: recarrega a carteira.
+ */
+export function useReview(code: string) {
+  const qc = useQueryClient();
+  return useQuery({
+    queryKey: ["review", code],
+    queryFn: async () => {
+      const r = await api.positionReview(code);
+      void qc.invalidateQueries({ queryKey: ["portfolio"] });
+      return r;
+    },
+    staleTime: 30 * 60 * 1000,
+    retry: false,
+  });
+}
+
+export function useReviewRefresh(code: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.positionReview(code, true),
+    onSuccess: (r) => {
+      qc.setQueryData(["review", code], r);
+      void qc.invalidateQueries({ queryKey: ["portfolio"] });
+    },
+  });
+}
+
 /** Gravações da carteira: ao terminar, recarrega a carteira. */
 export function usePortfolioMutation<T>(fn: (arg: T) => Promise<unknown>) {
   const qc = useQueryClient();
