@@ -15,3 +15,5 @@ export * from "@shared/cvm";
 export type * from "@shared/types";
 export * from "@shared/money";
 export * from "@shared/dividends";
+export * from "@shared/ticker-search";
+export * from "@shared/stock-sheet";

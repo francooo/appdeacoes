@@ -1,4 +1,4 @@
-import type { Analysis, DividendPayer, DividendsData, SwingKind, CashCheck, CashMove, CashSummary, CompanyProfile, CvmDocument, DailyBar, PositionView, Trade, LiveQuote, MacroRates, MarketClose, MarketQuote, TesouroTitle, RareEarthData, SwingPick, SwingRun, TradingStatus } from "./shared";
+import type { Analysis, DividendPayer, DividendsData, StockSheet, Ticker, SwingKind, CashCheck, CashMove, CashSummary, CompanyProfile, CvmDocument, DailyBar, PositionView, Trade, LiveQuote, MacroRates, MarketClose, MarketQuote, TesouroTitle, RareEarthData, SwingPick, SwingRun, TradingStatus } from "./shared";
 
 /** URL do deploy da Vercel (mobile/.env). O app nunca fala direto com o banco. */
 const BASE = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
@@ -61,7 +61,8 @@ export type Dashboard = {
   /** Fechamento do último pregão; null até o script rodar pela primeira vez. */
   close?: MarketClose | null;
 };
-export type StockDetail = { status: TradingStatus; market: MarketQuote[]; history: Analysis[]; bars: DailyBar[] };
+/** `sheet` vem quando o código não tem análise da IA (history vazio): ficha com dados do Yahoo. */
+export type StockDetail = { status: TradingStatus; market: MarketQuote[]; history: Analysis[]; bars: DailyBar[]; sheet?: StockSheet };
 export type Swing = {
   status: TradingStatus;
   market: MarketQuote[];
@@ -136,6 +137,7 @@ export const api = {
   marketToday: () => request<MarketToday>("/market-today", {}, false),
   dashboard: () => request<Dashboard>("/dashboard"),
   stock: (code: string) => request<StockDetail>(`/stocks/${encodeURIComponent(code)}`),
+  tickers: () => request<{ tickers: Ticker[] }>("/tickers"),
   dividends: () => request<{ dividends: DividendsData; live?: Record<string, LiveQuote> }>("/dividends"),
   swing: (kind: SwingKind = "acoes") => request<Swing>(kind === "fiis" ? "/swing?tipo=fiis" : "/swing"),
   cvmDocs: (code: string) => request<{ docs: CvmDocument[] }>(`/cvm/documents?code=${encodeURIComponent(code)}&days=180`),

@@ -14,6 +14,8 @@ import { getAnalysesForCode, getCvmDocuments, getDailyBars, getLatestAnalyses, g
 import { CvmDocList } from "@/components/cvm-docs";
 import { LINK_LABELS } from "@/lib/terras-raras";
 import { rareEarthLinksFor } from "@/lib/terras-raras/load";
+import { getStockSheet } from "@/lib/stock-sheet-server";
+import { StockSheetView } from "@/components/stock-sheet-view";
 import {
   actionTone,
   checklistItem,
@@ -89,7 +91,7 @@ export default function StockPage({ params }: PageProps<"/acao/[code]">) {
 
 async function StockDetail({ params }: { params: Promise<{ code: string }> }) {
   const user = await requireUser();
-  const code = decodeURIComponent((await params).code);
+  const code = decodeURIComponent((await params).code).toUpperCase();
   const [history, bars, analyses, market, docs] = await Promise.all([
     getAnalysesForCode(code),
     getDailyBars(code),
@@ -97,8 +99,18 @@ async function StockDetail({ params }: { params: Promise<{ code: string }> }) {
     getMarket(),
     getCvmDocuments([code.toUpperCase()], 180, 10),
   ]);
-  if (history.length === 0) notFound();
   const status = tradingStatus();
+  if (history.length === 0) {
+    // Fora da análise diária: ficha com os dados públicos do Yahoo (qualquer código da B3).
+    const sheet = await getStockSheet(code);
+    if (!sheet) notFound();
+    return (
+      <>
+        <Header userName={user.name ?? user.email} active="/" stocks={analyses} status={status} />
+        <StockSheetView sheet={sheet} market={market} status={status} docs={docs} />
+      </>
+    );
+  }
   const rareEarths = rareEarthLinksFor(code);
 
   const latest = history[0];

@@ -437,7 +437,7 @@ erDiagram
 |---|---|---|
 | `/login` | Não | Formulário de login |
 | `/` | Sim | Painel do dia |
-| `/acao/[code]` | Sim | Detalhe da ação (código inexistente → 404) |
+| `/acao/[code]` | Sim | Detalhe da ação; sem análise da IA, ficha com dados do Yahoo (código que o Yahoo não conhece → 404) |
 | `/swing` | Sim | Swing Trade |
 | `/terras-raras` | Sim | Terras raras × empresas (seção 6.6) |
 | `/assistente` | Sim | Redireciona para `/` (o assistente abre pelo botão flutuante) |
@@ -500,7 +500,7 @@ flowchart LR
 
 - **Logo "Dois picos"** (32 px) com o nome em duas linhas ("Análise" / "de Ações"), que leva ao painel.
 - **Menu em pílulas:** **Painel** e **Swing Trade**. O item ativo tem fundo `surface-2`, texto em negrito e `aria-current="page"`. O detalhe da ação marca **Painel** como ativo.
-- **Busca de ação** ("Buscar ação, ex.: VALE3"): sugere até 8 ações analisadas pelo código ou pelo nome (sem diferenciar acentos). Setas navegam, Enter abre a ação destacada ou o código digitado e Esc fecha. Um código sem análise leva à página 404.
+- **Busca de ação** ("Buscar ação, ex.: VALE3"): sugere até 8 papéis de **toda a B3** (ações, units, FIIs, Fiagros, FI-Infra e ETFs; BDRs ficam de fora) pelo código ou pelo nome, sem diferenciar acentos. As ações com análise diária da IA vêm primeiro, com a etiqueta "Análise IA"; as outras mostram o tipo. O catálogo (`web/src/lib/b3-tickers.json`, ~1.075 códigos da lista pública da brapi.dev) chega por `GET /api/v1/tickers` no primeiro foco do campo e fica 1 dia no navegador; a ordem e o filtro ficam em `lib/ticker-search.ts` (web e app). Para atualizar a lista: `node web/scripts/update-tickers.mjs` e commit. Setas navegam, Enter abre a sugestão destacada ou o código digitado e Esc fecha.
 - À direita: **status do pregão** (bolinha âmbar "Pregão encerrado" ou verde "Pregão aberto"), **avatar** com as iniciais do usuário e botão **Sair**.
 - **No celular**, a busca ocupa uma linha própria e o status mostra só a bolinha.
 
@@ -629,7 +629,9 @@ Tela dividida em duas metades (no celular, empilhadas: formulário primeiro).
 **Comunicados à CVM:** no fim da página, os fatos relevantes e comunicados dos últimos 6 meses (3.8), com o resumo ao clicar e o link do PDF. Só há documentos das ações da carteira e do swing.
 
 
-**Fonte de dados:** até 30 análises da ação (a mais recente é a principal) e 60 pregões de cotações. Um código sem análises leva à página 404.
+**Fonte de dados:** até 30 análises da ação (a mais recente é a principal) e 60 pregões de cotações.
+
+**Ficha de papel sem análise da IA** (`components/stock-sheet-view.tsx`, dados de `lib/stock-sheet-server.ts`): a análise diária cobre poucas ações; qualquer outro código da B3 abre uma ficha só com dados públicos do Yahoo Finance (~15 min de atraso), sem nota nem recomendação, e com um aviso dizendo isso. Traz preço, variação do dia, faixas do dia e de 52 semanas, gráfico de 1 ano com MM5/10/20, desempenho (5, 20 e 60 pregões, 12 meses, liquidez média de 20 pregões), indicadores (valor de mercado, P/L, P/VP, LPA, VPA, ROE, margens, dívida/patrimônio, payout, crescimento da receita, beta e preço-alvo, cada um com balão), proventos de 12 meses (DY, total, pagamentos e a lista de 2 anos), "Sobre a empresa" (resumo em pt-BR de `company_profiles` quando existe, senão a descrição do Yahoo em inglês) e comunicados à CVM. Em FIIs e ETFs, P/L, LPA, ROE e margens não aparecem (só DY, P/VP e VP por cota); em units, um aviso lembra que o Yahoo pode misturar valores por ação e por unit. Quando o histórico de proventos do Yahoo vem vazio, o DY usa o total de 12 meses informado por ele. Os fundamentos vêm do `quoteSummary` do Yahoo (cookie + crumb, renovado sozinho); falha neles não derruba a ficha. Cache de 10 minutos por código. Código que o Yahoo não conhece → 404. A API `GET /api/v1/stocks/[code]` devolve a mesma ficha em `sheet` (com `history` vazio), e o app mostra a mesma tela.
 
 Ordem das seções:
 
@@ -1037,7 +1039,7 @@ Fontes **Geist** (texto) e **Geist Mono** (números e códigos), via `next/font/
 | `Header` | `userName`, `active?`, `stocks`, `status` | Barra superior com logo e nome, menu em pílulas, busca, status do pregão, avatar e botão Sair |
 | `MarketPanel` | `quotes`, `status`, `children?`, `footnote?` | Painel de mercado (status, fechamento, Ibovespa, dólar, Brent); some se não há cotações. Exporta também `StatusDot`, `fmtQuote` e `quotesNote` |
 | `RangeBar` | `label`, `low`, `high`, `value`, `aside?` | Faixa de preço com trilho e marcador (dia e 52 semanas) |
-| `StockSearch` | `stocks` | Busca de ação com sugestões (componente de cliente, combobox acessível) |
+| `StockSearch` | `stocks` | Busca de qualquer papel da B3 com sugestões (componente de cliente, combobox acessível; catálogo por `/api/v1/tickers`) |
 | `InfoTip` | `text`, `children`, `className?` | Balão explicativo (componente de cliente; mouse, toque, teclado) |
 | `ScoreBadge` | `score`, `large?`, `showLabel?`, `caption?` | Selo da nota na cor da faixa, com rótulo e legenda opcionais |
 | `Sparkline` | `values[]`, `height?`, `width?`, `area?` | Minigráfico SVG (linha e área opcional), sem eixos, cor pela direção do período |
@@ -1241,8 +1243,8 @@ App em `mobile/` (Expo SDK 58, React Native, Expo Router, TypeScript) com as mes
 | Painel | `src/app/(tabs)/index.tsx` | `/` (KPIs em 2×2, contadores, cards, comparativo em lista) |
 | Swing | `src/app/(tabs)/swing.tsx` | `/swing` (KPIs, "Como as ações são escolhidas", cards com o bloco "Agora", ranking em lista com Agora, Entrada até e Situação). Com a tela aberta, atualiza a cada 5 minutos. Tocar no código abre a folha "Sobre a empresa" (`components/company-sheet.tsx`), com o mesmo conteúdo do modal da web e cache offline |
 | Terras | `src/app/(tabs)/terras-raras.tsx` | `/terras-raras` (alternância Por elemento / Por empresa, filtros recolhíveis, cartões com vínculo, projeto, fonte e "A conferir"; toque numa ação da B3 abre o detalhe, toque na fonte abre o navegador). Atualiza a cada 30 minutos; o detalhe da ação ganha o cartão "Terras raras" |
-| Buscar | `src/app/(tabs)/buscar.tsx` | Busca do cabeçalho (lista completa, filtro sem acento) |
-| Detalhe da ação | `src/app/acao/[code].tsx` | `/acao/[code]` (todas as seções, na mesma ordem, com "Comunicados à CVM") |
+| Buscar | `src/app/(tabs)/buscar.tsx` | Busca do cabeçalho: sem texto, as ações com análise da IA; com texto, todo o catálogo da B3 (`useTickers`), analisadas primeiro |
+| Detalhe da ação | `src/app/acao/[code].tsx` | `/acao/[code]` (todas as seções, na mesma ordem, com "Comunicados à CVM"); sem análise, a ficha do Yahoo (`components/stock-sheet.tsx`) |
 | Tesouro Direto | `src/app/tesouro.tsx` | `/tesouro` (KPIs de Selic, CDI e IPCA e um cartão por família de títulos) |
 
 - **Navegação:** abas inferiores Painel · Swing · Carteira · Terras (Buscar pela lupa do cabeçalho; Assistente pelo botão flutuante); o detalhe abre por cima com "Voltar". O cabeçalho mostra o logo, a bolinha do pregão e o avatar com o menu **Sair**.

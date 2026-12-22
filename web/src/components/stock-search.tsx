@@ -3,14 +3,27 @@
 import { useRouter } from "next/navigation";
 import { useId, useMemo, useState } from "react";
 import { Search } from "@/components/icons";
+import { searchTickers, TICKER_TYPE_LABEL, type Ticker } from "@/lib/ticker-search";
 
 export type SearchStock = { code: string; name: string | null };
 
-const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+/** Catálogo da B3, baixado uma vez por página (o navegador ainda guarda por 1 dia). */
+let catalog: Promise<Ticker[]> | null = null;
+function loadCatalog(): Promise<Ticker[]> {
+  catalog ??= fetch("/api/v1/tickers")
+    .then((r) => (r.ok ? (r.json() as Promise<{ tickers: Ticker[] }>) : { tickers: [] }))
+    .then((d) => d.tickers)
+    .catch(() => {
+      catalog = null; // tenta de novo no próximo foco
+      return [];
+    });
+  return catalog;
+}
 
 /**
- * Busca de ação no cabeçalho. Sugere as ações analisadas pelo código ou pelo nome;
- * Enter abre a ação destacada ou o código digitado. Setas navegam, Esc fecha.
+ * Busca de ação no cabeçalho. Sugere qualquer ação, unit, FII ou ETF da B3 pelo código
+ * ou pelo nome; as que têm análise diária da IA vêm primeiro. Enter abre a sugestão
+ * destacada ou o código digitado. Setas navegam, Esc fecha.
  */
 export function StockSearch({ stocks, className = "" }: { stocks: SearchStock[]; className?: string }) {
   const router = useRouter();
@@ -18,15 +31,13 @@ export function StockSearch({ stocks, className = "" }: { stocks: SearchStock[];
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const [tickers, setTickers] = useState<Ticker[]>([]);
 
-  const matches = useMemo(() => {
-    const q = norm(query.trim());
-    if (!q) return [];
-    return stocks
-      .filter((s) => norm(s.code).includes(q) || norm(s.name ?? "").includes(q))
-      .sort((a, b) => Number(norm(b.code).startsWith(q)) - Number(norm(a.code).startsWith(q)))
-      .slice(0, 8);
-  }, [query, stocks]);
+  const warmUp = () => {
+    if (!tickers.length) void loadCatalog().then(setTickers);
+  };
+
+  const matches = useMemo(() => searchTickers(query, tickers, stocks), [query, tickers, stocks]);
 
   const go = (code: string) => {
     const c = code.trim().toUpperCase().replace(/\.SA$/, "");
@@ -62,11 +73,15 @@ export function StockSearch({ stocks, className = "" }: { stocks: SearchStock[];
           aria-activedescendant={showList ? `${listId}-${active}` : undefined}
           value={query}
           onChange={(e) => {
+            warmUp();
             setQuery(e.target.value);
             setActive(0);
             setOpen(true);
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={() => {
+            warmUp();
+            setOpen(true);
+          }}
           onBlur={() => setOpen(false)}
           onKeyDown={(e) => {
             if (e.key === "Escape") setOpen(false);
@@ -98,7 +113,10 @@ export function StockSearch({ stocks, className = "" }: { stocks: SearchStock[];
               }}
             >
               <span className="mono font-semibold">{s.code}</span>
-              {s.name && <span className="truncate text-muted">{s.name}</span>}
+              {s.name && <span className="min-w-0 flex-1 truncate text-muted">{s.name}</span>}
+              <span className="tag shrink-0 text-[11px] text-muted">
+                {s.analyzed ? "Análise IA" : s.type ? TICKER_TYPE_LABEL[s.type] : "B3"}
+              </span>
             </li>
           ))}
         </ul>

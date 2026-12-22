@@ -26,6 +26,9 @@ export const useSwing = (kind: SwingKind = "acoes") =>
 /** Base de terras raras: muda pouco; preço das ações da B3 atualiza a cada 30 min com o app aberto. */
 export const useRareEarths = () =>
   useQuery({ queryKey: ["terras-raras"], queryFn: api.rareEarths, staleTime: 30 * 60 * 1000, refetchInterval: 30 * 60 * 1000 });
+/** Catálogo da B3 para a busca: muda pouco, guarda por 1 dia. */
+export const useTickers = () =>
+  useQuery({ queryKey: ["tickers"], queryFn: api.tickers, staleTime: 24 * 60 * 60 * 1000, gcTime: 24 * 60 * 60 * 1000 });
 export const useStock = (code: string) =>
   useQuery({ queryKey: ["stock", code], queryFn: () => api.stock(code), staleTime: STALE });
 

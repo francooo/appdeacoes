@@ -25,6 +25,7 @@ import {
 import { ApiError } from "@/lib/api";
 import { useCvmDocs, useRareEarths, useStock } from "@/lib/queries";
 import { CvmDocList } from "@/components/cvm-docs";
+import { StockSheetDetail } from "@/components/stock-sheet";
 import {
   actionTone,
   checklistItem,
@@ -109,13 +110,17 @@ export default function StockScreen() {
       ) : q.data === undefined ? (
         <Screen onRefresh={q.refetch} refreshing={q.isRefetching}>
           <ErrorState
-            message={q.error instanceof ApiError && q.error.status === 404 ? `A ação ${code} não tem análise registrada.` : q.error.message}
+            message={q.error instanceof ApiError && q.error.status === 404 ? `O código ${code} não foi encontrado na B3.` : q.error.message}
             onRetry={q.error instanceof ApiError && q.error.status === 404 ? undefined : q.refetch}
           />
         </Screen>
       ) : (
         <Screen onRefresh={q.refetch} refreshing={q.isRefetching} updatedAt={q.dataUpdatedAt} failed={q.isError}>
-          <Detail history={q.data.history} bars={q.data.bars} market={q.data.market} />
+          {q.data.history.length === 0 && q.data.sheet ? (
+            <StockSheetDetail sheet={q.data.sheet} market={q.data.market} />
+          ) : (
+            <Detail history={q.data.history} bars={q.data.bars} market={q.data.market} />
+          )}
         </Screen>
       )}
     </View>
