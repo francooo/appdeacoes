@@ -115,7 +115,7 @@ export type PositionReview = {
 };
 
 /** Resumo para a lista da Carteira (etiqueta da última revisão). */
-export type ReviewBadge = { code: string; risk: RiskLevel; reviewDate: string };
+export type ReviewBadge = { code: string; risk: RiskLevel; reviewDate: string; resumo?: string | null };
 
 // ----------------------------------------------------------------------------- textos
 
@@ -248,6 +248,8 @@ export type SignalInput = {
   avgPrice: number;
   plan: { stop: number | null; alvo1: number | null; prazo_pregoes: number } | null;
   tradingDays: number | null;
+  /** Pregões desde o início do prazo (renovação do plano); sem isso, usa tradingDays. */
+  prazoDays?: number | null;
   thesis: ReviewThesis | null;
 };
 
@@ -286,7 +288,8 @@ export function reviewSignals(x: SignalInput): ReviewSignal[] {
     out.push({ key: "liquidez", level: "medio", text: "A liquidez caiu para menos da metade da que havia na compra." });
   }
   const alvo1 = plan?.alvo1 != null && x.price >= plan.alvo1;
-  if (plan && x.tradingDays != null && x.tradingDays > plan.prazo_pregoes && !alvo1) {
+  const prazoDays = x.prazoDays ?? x.tradingDays;
+  if (plan && prazoDays != null && prazoDays > plan.prazo_pregoes && !alvo1) {
     out.push({ key: "prazo", level: "medio", text: `Prazo do plano (${plan.prazo_pregoes} pregões) passou sem chegar ao alvo 1.` });
   }
 

@@ -1,9 +1,22 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useActionState, useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
+import { useTickerCatalog } from "@/components/ticker-catalog";
 import { brlText, centsText, maskCents } from "@/lib/money";
-import { cashDifference, cashDifferenceHint } from "@/lib/portfolio";
-import { addCashAction, addTradeAction, checkCashAction, revokeCashAction, refreshPlanAction, revokeTradeAction, updatePlanAction, type ActionState } from "@/app/carteira/actions";
+import { cashDifference, cashDifferenceHint, type RenewPreview } from "@/lib/portfolio";
+import { searchTickers, TICKER_TYPE_LABEL } from "@/lib/ticker-search";
+import {
+  addCashAction,
+  addTradeAction,
+  checkCashAction,
+  previewRenewAction,
+  refreshPlanAction,
+  renewPlanAction,
+  revokeCashAction,
+  revokeTradeAction,
+  updatePlanAction,
+  type ActionState,
+} from "@/app/carteira/actions";
 
 const initial: ActionState = { error: null, ok: false };
 const todayBRT = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
@@ -83,6 +96,95 @@ export function MoneyInput({
   );
 }
 
+/**
+ * Campo "Ação" com sugestões da B3 enquanto digita (código ou nome). Setas navegam,
+ * Enter escolhe a destacada, Esc fecha. Escolher passa o foco para `nextName`.
+ */
+function CodeInput({ nextName }: { nextName: string }) {
+  const listId = useId();
+  const { tickers, warmUp } = useTickerCatalog();
+  const [value, setValue] = useState("");
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const ref = useRef<HTMLInputElement>(null);
+  const matches = useMemo(() => (value.trim() ? searchTickers(value, tickers, [], 6) : []), [value, tickers]);
+  const showList = open && matches.length > 0 && !(matches.length === 1 && matches[0].code === value.trim().toUpperCase());
+  const pick = (code: string) => {
+    setValue(code);
+    setOpen(false);
+    ref.current?.form?.querySelector<HTMLInputElement>(`[name="${nextName}"]`)?.focus();
+  };
+  return (
+    <div className="relative">
+      <input
+        ref={ref}
+        name="code"
+        required
+        autoComplete="off"
+        spellCheck={false}
+        placeholder="PETR4 ou o nome"
+        maxLength={40}
+        className="input uppercase"
+        role="combobox"
+        aria-expanded={showList}
+        aria-controls={listId}
+        aria-activedescendant={showList ? `${listId}-${active}` : undefined}
+        value={value}
+        onChange={(e) => {
+          warmUp();
+          setValue(e.target.value);
+          setActive(0);
+          setOpen(true);
+        }}
+        onFocus={() => {
+          warmUp();
+          setOpen(true);
+        }}
+        onBlur={() => setOpen(false)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape" && showList) {
+            e.preventDefault(); // não fecha o diálogo, só a lista
+            setOpen(false);
+          }
+          if (!showList) return;
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            setActive((i) => (i + 1) % matches.length);
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            setActive((i) => (i - 1 + matches.length) % matches.length);
+          } else if (e.key === "Enter") {
+            e.preventDefault(); // escolhe a sugestão em vez de enviar o formulário
+            pick(matches[active].code);
+          }
+        }}
+      />
+      {showList && (
+        <ul id={listId} role="listbox" aria-label="Ações encontradas" className="search-list" style={{ right: "auto", width: "min(320px, 80vw)" }}>
+          {matches.map((m, i) => (
+            <li
+              key={m.code}
+              id={`${listId}-${i}`}
+              role="option"
+              aria-selected={i === active}
+              className={i === active ? "is-active" : ""}
+              onMouseEnter={() => setActive(i)}
+              onMouseDown={(e) => {
+                e.preventDefault(); // o blur do campo não fecha a lista antes do clique
+                pick(m.code);
+              }}
+            >
+              <span className="mono font-semibold">{m.code}</span>
+              {m.name && <span className="min-w-0 flex-1 truncate text-muted">{m.name}</span>}
+              <span className="tag shrink-0 text-[11px] text-muted">{m.type ? TICKER_TYPE_LABEL[m.type] : "B3"}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** Botão que abre o formulário de compra ou venda. */
 export function TradeButton({
   code,
@@ -90,17 +192,20 @@ export function TradeButton({
   label,
   className = "btn-primary",
   maxQty,
+  defaultQty,
 }: {
   code?: string;
   side?: "compra" | "venda";
   label: string;
   className?: string;
   maxQty?: number;
+  /** Quantidade já preenchida (ex.: "Encerrar" vende tudo). */
+  defaultQty?: number;
 }) {
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState(addTradeAction, initial);
   const [lastOk, setLastOk] = useState(state);
-  const [qty, setQty] = useState("");
+  const [qty, setQty] = useState(defaultQty ? String(defaultQty) : "");
   const [price, setPrice] = useState<number | null>(null);
   const [kind, setKind] = useState(side);
   // Fecha o diálogo quando a operação é salva (ajuste de estado na renderização).
@@ -108,13 +213,13 @@ export function TradeButton({
     setLastOk(state);
     if (state.ok) {
       setOpen(false);
-      setQty("");
+      setQty(defaultQty ? String(defaultQty) : "");
       setPrice(null);
     }
   }
   const close = () => {
     setOpen(false);
-    setQty("");
+    setQty(defaultQty ? String(defaultQty) : "");
     setPrice(null);
     setKind(side);
   };
@@ -129,7 +234,11 @@ export function TradeButton({
         <form action={action} className="flex flex-col gap-3.5" key={open ? "aberto" : "fechado"}>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Ação">
-              <input name="code" defaultValue={code} required readOnly={Boolean(code)} placeholder="PETR4" maxLength={7} className="input uppercase" />
+              {code ? (
+                <input name="code" defaultValue={code} required readOnly className="input uppercase" />
+              ) : (
+                <CodeInput nextName="qty" />
+              )}
             </Field>
             <Field label="Tipo">
               <select name="side" value={kind} onChange={(e) => setKind(e.target.value === "venda" ? "venda" : "compra")} className="input">
@@ -219,6 +328,73 @@ export function PlanButton({
             </button>
           </div>
         </form>
+      </Dialog>
+    </>
+  );
+}
+
+/**
+ * Prazo vencido: mostra o plano novo (faixas a partir do preço de hoje, prazo
+ * recomeçando) e só grava quando a pessoa confirma.
+ */
+export function RenewPlanButton({ code, className = "btn-ghost" }: { code: string; className?: string }) {
+  const [open, setOpen] = useState(false);
+  const [preview, setPreview] = useState<RenewPreview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, startLoad] = useTransition();
+  const [saving, startSave] = useTransition();
+  const show = () => {
+    setOpen(true);
+    setPreview(null);
+    setError(null);
+    startLoad(async () => {
+      const r = await previewRenewAction(code);
+      setPreview(r.preview);
+      setError(r.error);
+    });
+  };
+  const p = preview?.plan;
+  return (
+    <>
+      <button type="button" onClick={show} className={className}>
+        Renovar plano
+      </button>
+      <Dialog open={open} onClose={() => setOpen(false)} title={`Renovar o plano de ${code}`}>
+        {loading && <p className="text-sm text-muted">Calculando as faixas com o preço de agora…</p>}
+        {preview && p && (
+          <div className="flex flex-col gap-3 text-[13px]">
+            <p>
+              Preço de agora: <span className="mono font-semibold">{brlText(preview.price)}</span> (cerca de 15 min de atraso).
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              <div><p className="text-muted">Stop</p><p className="mono font-semibold neg">{brlText(p.stop ?? 0)}</p></div>
+              <div><p className="text-muted">Alvo 1</p><p className="mono font-semibold pos">{brlText(p.alvo1 ?? 0)}</p></div>
+              <div><p className="text-muted">Alvo 2</p><p className="mono font-semibold pos">{p.alvo2 != null ? brlText(p.alvo2) : "—"}</p></div>
+            </div>
+            <p>Prazo: {p.prazo_pregoes} pregões a partir de hoje, até por volta de {preview.due}.</p>
+            <p className="text-xs text-muted">{preview.note} Não é recomendação: renovar é manter a posição com um plano novo.</p>
+          </div>
+        )}
+        {error && <p role="alert" className="alert-error">{error}</p>}
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn-primary"
+            disabled={!preview || saving}
+            onClick={() =>
+              startSave(async () => {
+                const r = await renewPlanAction(code);
+                setError(r.error);
+                if (r.ok) setOpen(false);
+              })
+            }
+          >
+            {saving ? "Salvando…" : "Confirmar plano novo"}
+          </button>
+          <button type="button" className="btn-ghost" onClick={() => setOpen(false)}>
+            Cancelar
+          </button>
+        </div>
       </Dialog>
     </>
   );

@@ -20,7 +20,7 @@ Responda SOMENTE um objeto JSON com estas chaves:
 - "tese_original_vale": "sim" | "parcialmente" | "nao" | "sem_tese" (sem_tese quando não há tese do swing).
 - "o_que_vigiar": até 4 itens com níveis de preço do plano ou eventos concretos.
 
-Regras: use só os números e fatos enviados, sem inventar; não recomende comprar, vender ou zerar (descreva o risco); fatos relevantes e notícias só pelo título/resumo enviado; frases curtas e diretas, em português do Brasil.`;
+Regras: use só os números e fatos enviados, sem inventar; não recomende comprar, vender ou zerar (descreva o risco); fatos relevantes e notícias só pelo título/resumo enviado; se houver o sinal "prazo" (prazo do plano vencido sem stop nem alvo), diga no resumo se o cenário de hoje ainda sustenta um plano novo ou se a tese se esgotou, sem mandar renovar ou vender; frases curtas e diretas, em português do Brasil.`;
 
 export async function reviewWithAI(payload: unknown, floor: RiskLevel): Promise<{ ai: ReviewAI; model: string } | null> {
   const key = process.env.GROQ_API_KEY?.trim();

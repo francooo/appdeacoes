@@ -220,6 +220,8 @@ async function minhaCarteira(args: Record<string, unknown>, ctx: ToolContext) {
       origem_do_plano: p.plan?.origem ?? null,
       pregoes_na_operacao: p.tradingDays,
       prazo_pregoes: p.plan?.prazo_pregoes ?? null,
+      prazo_conta_desde: p.prazoStart,
+      pregoes_no_prazo: p.prazoDays,
       orientacao: p.status.label,
       explicacao: p.status.detail,
     })),

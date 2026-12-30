@@ -1,4 +1,4 @@
-import type { Analysis, DividendPayer, PositionReview, ReviewBadge, DividendsData, StockSheet, Ticker, SwingKind, CashCheck, CashMove, CashSummary, CompanyProfile, CvmDocument, DailyBar, PositionView, Trade, LiveQuote, MacroRates, MarketClose, MarketQuote, TesouroTitle, RareEarthData, SwingPick, SwingRun, TradingStatus } from "./shared";
+import type { Analysis, DividendPayer, PositionReview, RenewPreview, ReviewBadge, DividendsData, StockSheet, Ticker, SwingKind, CashCheck, CashMove, CashSummary, CompanyProfile, CvmDocument, DailyBar, PositionView, Trade, LiveQuote, MacroRates, MarketClose, MarketQuote, TesouroTitle, RareEarthData, SwingPick, SwingRun, TradingStatus } from "./shared";
 
 /** URL do deploy da Vercel (mobile/.env). O app nunca fala direto com o banco. */
 const BASE = (process.env.EXPO_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
@@ -166,5 +166,8 @@ export const api = {
   positionReview: (code: string, atualizar = false) =>
     request<{ review: PositionReview }>(`/portfolio/reviews/${encodeURIComponent(code)}${atualizar ? "?atualizar=1" : ""}`, { method: "POST" }),
   refreshPlan: (code: string) => request<{ ok: true }>(`/portfolio/plans/${encodeURIComponent(code)}/refresh`, { method: "POST" }),
+  /** Prazo vencido: prévia do plano renovado (não grava) e a gravação. */
+  renewPreview: (code: string) => request<{ preview: RenewPreview }>(`/portfolio/plans/${encodeURIComponent(code)}/renew`),
+  renewPlan: (code: string) => request<{ preview: RenewPreview }>(`/portfolio/plans/${encodeURIComponent(code)}/renew`, { method: "POST" }),
   rareEarths: () => request<RareEarthData>("/terras-raras"),
 };

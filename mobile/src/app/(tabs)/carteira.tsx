@@ -8,7 +8,7 @@ import { InfoTip } from "@/components/market";
 import { T } from "@/components/text";
 import { Card, Disclaimer, EmptyState, ErrorState, PageTitle, Pill } from "@/components/ui";
 import { api, type CashInput, type PlanInput, type Portfolio, type TradeInput } from "@/lib/api";
-import { usePortfolio, usePortfolioMutation } from "@/lib/queries";
+import { usePortfolio, usePortfolioMutation, useRenewPreview, useTickers } from "@/lib/queries";
 import {
   buysSummary,
   CASH_LABELS,
@@ -35,6 +35,8 @@ import {
   range52Explanation,
   rangeExplanation,
   resultExplanation,
+  searchTickers,
+  TICKER_TYPE_LABEL,
   type CvmDocument,
   type PositionView,
 } from "@/lib/shared";
@@ -52,7 +54,8 @@ const toNum = (s: string) => maskCents(s).value;
 const masked = (set: (s: string) => void) => (s: string) => set(maskCents(s).text);
 
 type Form =
-  | { kind: "trade"; code?: string; side: "compra" | "venda"; maxQty?: number }
+  | { kind: "trade"; code?: string; side: "compra" | "venda"; maxQty?: number; defaultQty?: number }
+  | { kind: "renew"; code: string }
   | { kind: "plan"; position: PositionView }
   | { kind: "cash" }
   | { kind: "check"; saldo: number }
@@ -102,6 +105,8 @@ export default function PortfolioScreen() {
               onSell={() => setForm({ kind: "trade", code: p.code, side: "venda", maxQty: p.qty })}
               onBuy={() => setForm({ kind: "trade", code: p.code, side: "compra" })}
               onPlan={() => setForm({ kind: "plan", position: p })}
+              onRenew={() => setForm({ kind: "renew", code: p.code })}
+              onClose={() => setForm({ kind: "trade", code: p.code, side: "venda", maxQty: p.qty, defaultQty: p.qty })}
             />
           ))
         )}
@@ -136,6 +141,7 @@ export default function PortfolioScreen() {
 
       <Modal visible={form !== null} transparent animationType="fade" onRequestClose={() => setForm(null)} statusBarTranslucent>
         {form?.kind === "trade" && <TradeForm init={form} onClose={() => setForm(null)} />}
+        {form?.kind === "renew" && <RenewForm code={form.code} onClose={() => setForm(null)} />}
         {form?.kind === "plan" && <PlanForm p={form.position} onClose={() => setForm(null)} />}
         {form?.kind === "cash" && <CashForm onClose={() => setForm(null)} />}
         {form?.kind === "check" && <CheckForm saldo={form.saldo} onClose={() => setForm(null)} />}
@@ -184,6 +190,8 @@ function PositionCard({
   onSell,
   onBuy,
   onPlan,
+  onRenew,
+  onClose,
 }: {
   p: PositionView;
   lastDoc?: CvmDocument;
@@ -192,6 +200,8 @@ function PositionCard({
   onSell: () => void;
   onBuy: () => void;
   onPlan: () => void;
+  onRenew: () => void;
+  onClose: () => void;
 }) {
   const pal = usePalette();
   const s = p.status;
@@ -231,6 +241,7 @@ function PositionCard({
         <InfoTip text={G.cartOrientacao} size={11}>Como funciona</InfoTip>
       </View>
       <T size={12} color="muted" lh={1.5}>{s.detail}</T>
+      {s.key === "prazo" ? <Reassess p={p} review={review} onRenew={onRenew} onClose={onClose} /> : null}
 
       <View style={{ gap: 6 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
@@ -276,6 +287,7 @@ function PositionCard({
       <T size={12} color="muted">
         {p.tradingDays != null ? `${p.tradingDays} pregões (${(p.weeks ?? 0).toLocaleString("pt-BR")} semanas)` : "—"}
         {p.plan ? ` de ${p.plan.prazo_pregoes} no plano` : ""}
+        {p.prazoStart && p.openedAt && p.prazoStart !== p.openedAt ? ` (prazo: ${p.prazoDays} desde ${fmtIsoDay(p.prazoStart).slice(0, 5)})` : ""}
         {s.next ? ` · ${s.next.label}: falta ${fmtPct(s.next.distPct, 1)}` : ""}
       </T>
       </InfoTip>
@@ -376,11 +388,95 @@ function Input({ label, value, onValue, ...rest }: { label: string; value: strin
   );
 }
 
-function TradeForm({ init, onClose }: { init: { code?: string; side: "compra" | "venda"; maxQty?: number }; onClose: () => void }) {
+/** Prazo vencido: a reavaliação automática (revisão do dia) e as duas saídas. Com risco alto, "Encerrar" vem primeiro. */
+function Reassess({ p, review, onRenew, onClose }: { p: PositionView; review?: ReviewBadge; onRenew: () => void; onClose: () => void }) {
+  const pal = usePalette();
+  const fresh = review && review.reviewDate === todayBRT() ? review : undefined;
+  const high = fresh?.risk === "alto";
+  const renew = <SmallButton key="renew" label="Renovar plano" onPress={onRenew} primary={!high} />;
+  const close = <SmallButton key="close" label="Encerrar" onPress={onClose} primary={high} />;
+  return (
+    <View style={{ gap: 8, borderWidth: 1, borderColor: pal.line, borderRadius: radius.nav, padding: 10 }}>
+      <InfoTip text={G.prazoVencido} size={12}>Reavaliação</InfoTip>
+      {fresh ? (
+        <>
+          <View style={{ flexDirection: "row" }}>
+            <Pill tone={RISK_INFO[fresh.risk].tone} size="sm">{`${RISK_INFO[fresh.risk].label} · hoje`}</Pill>
+          </View>
+          {fresh.resumo ? <T size={12} lh={1.5}>{fresh.resumo}</T> : null}
+          <Link label="Ver revisão completa" onPress={() => router.push({ pathname: "/revisao/[code]", params: { code: p.code } })} />
+        </>
+      ) : (
+        <T size={12} color="muted">Sendo preparada: puxe a tela para atualizar em instantes, ou toque em &quot;Revisar posição&quot; para gerar agora.</T>
+      )}
+      <View style={{ flexDirection: "row", gap: 8 }}>{high ? [close, renew] : [renew, close]}</View>
+    </View>
+  );
+}
+
+function SmallButton({ label, onPress, primary }: { label: string; onPress: () => void; primary?: boolean }) {
+  const p = usePalette();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={({ pressed }) => ({
+        flex: 1,
+        alignItems: "center",
+        paddingVertical: 9,
+        borderRadius: radius.nav,
+        borderWidth: 1,
+        borderColor: primary ? p.brand : p.line,
+        backgroundColor: primary ? (pressed ? p.brandPressed : p.brand) : "transparent",
+      })}
+    >
+      <T size={13} w={600} color={primary ? "#ffffff" : undefined}>{label}</T>
+    </Pressable>
+  );
+}
+
+/** Prévia do plano renovado (faixas a partir do preço de hoje); só grava ao confirmar. */
+function RenewForm({ code, onClose }: { code: string; onClose: () => void }) {
+  const q = useRenewPreview(code);
+  const save = usePortfolioMutation(() => api.renewPlan(code));
+  const pv = q.data?.preview;
+  const plan = pv?.plan;
+  return (
+    <TopSheet title={`Renovar o plano de ${code}`} onClose={onClose}>
+      {q.isPending ? <T size={13} color="muted">Calculando as faixas com o preço de agora…</T> : null}
+      {q.error ? <T size={13} color="neg">{q.error.message}</T> : null}
+      {pv && plan ? (
+        <>
+          <T size={13}>{`Preço de agora: ${brl(pv.price)} (cerca de 15 min de atraso).`}</T>
+          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+            <Level label="Stop" hint={G.cartStop} value={brl(plan.stop)} color="neg" />
+            <Level label="Alvo 1" hint={G.cartAlvo1} value={brl(plan.alvo1)} color="pos" center />
+            <Level label="Alvo 2" hint={G.cartAlvo2} value={brl(plan.alvo2)} color="pos" right />
+          </View>
+          <T size={13}>{`Prazo: ${plan.prazo_pregoes} pregões a partir de hoje, até por volta de ${pv.due}.`}</T>
+          <T size={11} color="muted">{`${pv.note} Não é recomendação: renovar é manter a posição com um plano novo.`}</T>
+        </>
+      ) : null}
+      {save.error ? <T size={13} color="neg">{save.error.message}</T> : null}
+      <PrimaryButton
+        label={save.isPending ? "Salvando…" : "Confirmar plano novo"}
+        disabled={!pv || save.isPending}
+        onPress={() => save.mutate(undefined, { onSuccess: onClose })}
+      />
+    </TopSheet>
+  );
+}
+
+function TradeForm({ init, onClose }: { init: { code?: string; side: "compra" | "venda"; maxQty?: number; defaultQty?: number }; onClose: () => void }) {
   const p = usePalette();
   const [code, setCode] = useState(init.code ?? "");
+  const [picked, setPicked] = useState(Boolean(init.code));
   const [side, setSide] = useState(init.side);
-  const [qty, setQty] = useState("");
+  const [qty, setQty] = useState(init.defaultQty ? String(init.defaultQty) : "");
+  const catalog = useTickers();
+  const found = !picked && code.trim() ? searchTickers(code, catalog.data?.tickers ?? [], [], 6) : [];
+  // Código completo digitado à mão: não precisa da lista.
+  const hits = found.length === 1 && found[0].code === code.trim().toUpperCase() ? [] : found;
   const [price, setPrice] = useState("");
   const [date, setDate] = useState(todayBRT());
   const [note, setNote] = useState("");
@@ -406,8 +502,43 @@ function TradeForm({ init, onClose }: { init: { code?: string; side: "compra" | 
           </Pressable>
         ))}
       </View>
+      <View style={{ flexDirection: "row" }}>
+        <Input
+          label="Ação"
+          value={code}
+          onValue={(v) => {
+            setCode(v);
+            setPicked(false);
+          }}
+          editable={!init.code}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          placeholder="PETR4 ou o nome"
+          maxLength={40}
+          autoFocus={!init.code}
+        />
+      </View>
+      {hits.length > 0 ? (
+        <View style={{ borderWidth: 1, borderColor: p.line, borderRadius: radius.nav, overflow: "hidden" }}>
+          <T size={11} color="muted" style={{ paddingHorizontal: 10, paddingTop: 8 }}>Sugestões da B3: toque para escolher</T>
+          {hits.map((h) => (
+            <Pressable
+              key={h.code}
+              accessibilityRole="button"
+              onPress={() => {
+                setCode(h.code);
+                setPicked(true);
+              }}
+              style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 10, paddingVertical: 10, backgroundColor: pressed ? p.surface2 : "transparent" })}
+            >
+              <T mono size={14} w={600}>{h.code}</T>
+              <T size={12} color="muted" numberOfLines={1} style={{ flex: 1 }}>{h.name ?? ""}</T>
+              <T size={11} color="muted">{h.type ? TICKER_TYPE_LABEL[h.type] : "B3"}</T>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-        <Input label="Ação" value={code} onValue={setCode} editable={!init.code} autoCapitalize="characters" placeholder="PETR4" maxLength={7} autoFocus={!init.code} />
         <Input label={init.maxQty ? `Quantidade (tem ${init.maxQty})` : "Quantidade"} value={qty} onValue={setQty} keyboardType="number-pad" autoFocus={Boolean(init.code)} />
         <Input label="Preço (R$)" value={price} onValue={masked(setPrice)} keyboardType="number-pad" placeholder="21,50" />
         <Input label="Data (AAAA-MM-DD)" value={date} onValue={setDate} maxLength={10} />

@@ -2,7 +2,7 @@ import "server-only";
 import { getCvmDocuments, getLatestSwing, sql } from "./db";
 import { macroRates } from "./market-data";
 import { searchNews } from "./news";
-import { position, tradingDaysBetween, type PortfolioPlan, type Trade, type TradeSide } from "./portfolio";
+import { position, prazoStart, tradingDaysBetween, type PortfolioPlan, type Trade, type TradeSide } from "./portfolio";
 import { reviewWithAI } from "./position-review-ai";
 import {
   aporteRows,
@@ -84,10 +84,15 @@ function fromRow(r: Row): PositionReview {
 export async function getReviewBadges(userId: number): Promise<ReviewBadge[]> {
   try {
     const rows = await sql`
-      SELECT DISTINCT ON (code) code, risk, review_date
+      SELECT DISTINCT ON (code) code, risk, review_date, data->'ai'->>'resumo' AS resumo
       FROM portfolio_reviews WHERE user_id = ${userId} AND revoked_at IS NULL
       ORDER BY code, review_date DESC, id DESC`;
-    return rows.map((r) => ({ code: r.code as string, risk: r.risk as RiskLevel, reviewDate: day(r.review_date) }));
+    return rows.map((r) => ({
+      code: r.code as string,
+      risk: r.risk as RiskLevel,
+      reviewDate: day(r.review_date),
+      resumo: (r.resumo as string | null) ?? null,
+    }));
   } catch {
     return []; // tabela ainda não criada (nenhuma revisão gerada)
   }
@@ -129,6 +134,7 @@ async function openPosition(userId: number, code: string) {
         prazo_pregoes: Number(planRow.prazo_pregoes),
         origem: planRow.origem as PortfolioPlan["origem"],
         plano_de: planRow.plano_de ? day(planRow.plano_de) : null,
+        prazo_desde: planRow.prazo_desde ? day(planRow.prazo_desde) : null,
       }
     : null;
   return { pos, plan };
@@ -241,7 +247,9 @@ export async function reviewPosition(userId: number, rawCode: string, force = fa
     news: "noticias" in news && Array.isArray(news.noticias) ? news.noticias.slice(0, 5) : [],
   };
 
-  const signals = reviewSignals({ compra, hoje, price, avgPrice: pos.avgPrice, plan, tradingDays, thesis });
+  const pStart = prazoStart(openedAt, plan) ?? openedAt;
+  const prazoDays = tradingDaysBetween(pStart, today);
+  const signals = reviewSignals({ compra, hoje, price, avgPrice: pos.avgPrice, plan, tradingDays, prazoDays, thesis });
   const floor = riskFloor(signals);
   const snapOf = (d: string) => snapshotAt(hist, ibov, d);
   const aportes = aporteRows(pos.buys, price, snapOf);
@@ -269,7 +277,9 @@ export async function reviewPosition(userId: number, rawCode: string, force = fa
       quantidade: pos.qty,
       primeira_compra: openedAt,
       pregoes_na_posicao: tradingDays,
-      plano: plan ? { stop: plan.stop, alvo1: plan.alvo1, alvo2: plan.alvo2, prazo_pregoes: plan.prazo_pregoes, origem: plan.origem } : null,
+      plano: plan
+        ? { stop: plan.stop, alvo1: plan.alvo1, alvo2: plan.alvo2, prazo_pregoes: plan.prazo_pregoes, origem: plan.origem, prazo_desde: pStart, pregoes_no_prazo: prazoDays }
+        : null,
       foto_na_compra: compra,
       foto_hoje: hoje,
       aportes,
@@ -303,4 +313,21 @@ export async function reviewPosition(userId: number, rawCode: string, force = fa
     VALUES (${userId}, ${code}, ${today}, ${openedAt}, ${risk}, ${floor}, ${JSON.stringify(data)}::jsonb, ${result?.model ?? null})
     RETURNING *`;
   return fromRow(row);
+}
+
+/**
+ * Reavaliação automática: gera a revisão do dia das posições com o prazo do plano
+ * vencido que ainda não têm uma. Roda depois da resposta (after()), no máximo
+ * `limit` por vez; erros de uma posição não param as outras.
+ */
+export async function autoReviewExpired(userId: number, codes: string[], have: ReviewBadge[], limit = 3): Promise<void> {
+  const today = todayBRT();
+  const todo = codes.filter((c) => !have.some((b) => b.code === c && b.reviewDate === today)).slice(0, limit);
+  for (const code of todo) {
+    try {
+      await reviewPosition(userId, code, false);
+    } catch (e) {
+      console.error(`[revisao-auto] ${code}:`, e instanceof Error ? e.message : e);
+    }
+  }
 }

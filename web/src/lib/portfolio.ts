@@ -30,6 +30,8 @@ export type PortfolioPlan = {
   prazo_pregoes: number;
   origem: PlanOrigin;
   plano_de: string | null;
+  /** Início da contagem do prazo (renovação do plano); null = desde a 1ª compra do ciclo. */
+  prazo_desde?: string | null;
   updated_at?: string;
 };
 
@@ -128,6 +130,38 @@ export function tradingDaysBetween(from: string, to: string): number {
   return n;
 }
 
+/** Dia em que o prazo do plano começou a contar: a renovação, se houver, senão a 1ª compra do ciclo. */
+export function prazoStart(openedAt: string | null, plan: Pick<PortfolioPlan, "prazo_desde"> | null): string | null {
+  if (!openedAt) return null;
+  const desde = plan?.prazo_desde ?? null;
+  return desde && desde > openedAt ? desde : openedAt;
+}
+
+/** Data (dd/mm) em que o prazo vence, contando dias úteis (sem feriados) a partir do início. */
+export function prazoDue(start: string, prazo: number): string {
+  const d = new Date(`${start}T12:00:00Z`);
+  let n = 0;
+  while (n < prazo) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    const wd = d.getUTCDay();
+    if (wd !== 0 && wd !== 6) n++;
+  }
+  return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+/** Prévia do plano renovado (prazo vencido), igual na web e no app. */
+export type RenewPreview = {
+  code: string;
+  /** Preço de hoje usado no cálculo. */
+  price: number;
+  plan: PortfolioPlan;
+  /** Dia (dd/mm) em que o prazo novo vence. */
+  due: string;
+  /** De onde vêm as faixas novas. */
+  base: "swing" | "volatilidade" | "manual";
+  note: string;
+};
+
 // ----------------------------------------------------------------------------- plano sugerido
 
 export type Candle = { high: number; low: number; close: number };
@@ -206,7 +240,7 @@ export type PositionStatus = {
 };
 
 /** Estados que geram aviso no celular quando a orientação muda para eles. */
-export const ALERT_KEYS: StatusKey[] = ["stop", "alvo1", "alvo2", "reforco"];
+export const ALERT_KEYS: StatusKey[] = ["stop", "alvo1", "alvo2", "reforco", "prazo"];
 
 const brl = (v: number) => `R$ ${fmtPrice(v)}`;
 const pct = (v: number) => `${v > 0 ? "+" : ""}${v.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
@@ -275,13 +309,15 @@ export function positionStatus(
       detail: "A ação está no swing de hoje com o gatilho de entrada atingido e ainda abaixo da entrada máxima. Se quiser aumentar a posição, este é o ponto do plano; o gatilho é de fechamento, confirme perto das 17h.",
     };
   }
-  if (pos.openedAt && plan && tradingDaysBetween(pos.openedAt, opts.today) > plan.prazo_pregoes) {
+  const start = prazoStart(pos.openedAt, plan);
+  const elapsed = start ? tradingDaysBetween(start, opts.today) : null;
+  if (plan && elapsed != null && elapsed > plan.prazo_pregoes) {
     return {
       ...common,
       key: "prazo",
       label: "Prazo vencido: reavaliar",
       tone: "ne",
-      detail: `A operação passou do prazo de ${plan.prazo_pregoes} pregões sem atingir stop nem alvo. No swing, isso costuma significar encerrar ou definir um plano novo.`,
+      detail: `Passaram ${elapsed} pregões (o plano previa ${plan.prazo_pregoes}) sem atingir o stop nem o alvo: a tese não se confirmou no prazo. Decida entre renovar o plano (novas faixas a partir do preço de hoje) ou encerrar a posição.`,
     };
   }
   const parts = [
@@ -363,6 +399,9 @@ export type PositionView = Position & {
   /** Pregões e semanas desde a primeira compra do ciclo. */
   tradingDays: number | null;
   weeks: number | null;
+  /** Início do prazo do plano e pregões contados desde ele. */
+  prazoStart: string | null;
+  prazoDays: number | null;
   status: PositionStatus;
   /** Máxima e mínima de 52 semanas; null sem cotação ou sem histórico. */
   range52: Range52 | null;
@@ -388,6 +427,11 @@ export function viewPosition(
     openResultPct: openResult != null && pos.invested > 0 ? (openResult / pos.invested) * 100 : null,
     tradingDays: days,
     weeks: days != null ? Math.round((days / 5) * 10) / 10 : null,
+    prazoStart: prazoStart(pos.openedAt, plan),
+    prazoDays: (() => {
+      const st = prazoStart(pos.openedAt, plan);
+      return st ? tradingDaysBetween(st, opts.today) : null;
+    })(),
     status: positionStatus(pos, plan, price, opts),
     range52: range52Event(price, opts.prev52 ?? null),
   };
@@ -433,21 +477,17 @@ export function rangeExplanation(v: Pick<PositionView, "price" | "plan" | "statu
 }
 
 /** "1 de 15 pregões do prazo; vence por volta de 29/12" (dias úteis, sem feriados). */
-export function holdingExplanation(v: Pick<PositionView, "tradingDays" | "weeks" | "plan" | "openedAt">): string {
+export function holdingExplanation(v: Pick<PositionView, "tradingDays" | "weeks" | "plan" | "openedAt" | "prazoStart" | "prazoDays">): string {
   if (v.tradingDays == null || !v.openedAt) return "Sem data de entrada.";
   const prazo = v.plan?.prazo_pregoes;
-  const base = `Desde a primeira compra (${v.openedAt.split("-").reverse().join("/")}): ${v.tradingDays} ${v.tradingDays === 1 ? "pregão" : "pregões"}, cerca de ${(v.weeks ?? 0).toLocaleString("pt-BR")} semanas.`;
+  const br = (d: string) => d.split("-").reverse().join("/");
+  const base = `Desde a primeira compra (${br(v.openedAt)}): ${v.tradingDays} ${v.tradingDays === 1 ? "pregão" : "pregões"}, cerca de ${(v.weeks ?? 0).toLocaleString("pt-BR")} semanas.`;
   if (!prazo) return base;
-  const d = new Date(`${v.openedAt}T12:00:00Z`);
-  let n = 0;
-  while (n < prazo) {
-    d.setUTCDate(d.getUTCDate() + 1);
-    const wd = d.getUTCDay();
-    if (wd !== 0 && wd !== 6) n++;
-  }
-  const due = `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-  const left = prazo - v.tradingDays;
-  return `${base} O prazo do plano é de ${prazo} pregões e vence por volta de ${due} (dias úteis, sem contar feriados)${left > 0 ? `: faltam ${left}` : ": já venceu"}. Se nem o stop nem o alvo vierem até lá, o plano manda reavaliar.`;
+  const start = v.prazoStart ?? v.openedAt;
+  const used = v.prazoDays ?? v.tradingDays;
+  const renewed = start !== v.openedAt ? ` O plano foi renovado em ${br(start)}: o prazo conta a partir daí (${used} ${used === 1 ? "pregão" : "pregões"}).` : "";
+  const left = prazo - used;
+  return `${base}${renewed} O prazo do plano é de ${prazo} pregões e vence por volta de ${prazoDue(start, prazo)} (dias úteis, sem contar feriados)${left > 0 ? `: faltam ${left}` : ": já venceu"}. Se nem o stop nem o alvo vierem até lá, o sistema gera uma reavaliação e você decide entre renovar o plano ou encerrar.`;
 }
 
 /** A conta do resultado: "1 × (17,23 − 17,55) = −R$ 0,32". */

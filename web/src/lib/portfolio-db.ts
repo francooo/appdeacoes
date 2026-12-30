@@ -13,6 +13,7 @@ import {
   CASH_KINDS,
   DEFAULT_PRAZO,
   position,
+  prazoDue,
   swingPlan,
   viewPosition,
   volatilityPlan,
@@ -22,6 +23,7 @@ import {
   type CashSummary,
   type PortfolioPlan,
   type PositionView,
+  type RenewPreview,
   type Trade,
   type TradeSide,
 } from "@/lib/portfolio";
@@ -75,6 +77,8 @@ function ensureSchema() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       PRIMARY KEY (user_id, code)
     )`;
+    // Início do prazo depois de uma renovação (nulo = desde a 1ª compra do ciclo).
+    await sql`ALTER TABLE portfolio_plans ADD COLUMN IF NOT EXISTS prazo_desde DATE`;
     await sql`CREATE TABLE IF NOT EXISTS portfolio_cash (
       id BIGSERIAL PRIMARY KEY,
       user_id INTEGER NOT NULL REFERENCES users(id),
@@ -136,6 +140,7 @@ async function listPlans(userId: number): Promise<Record<string, PortfolioPlan>>
       prazo_pregoes: Number(r.prazo_pregoes),
       origem: r.origem as PortfolioPlan["origem"],
       plano_de: r.plano_de ? day(r.plano_de) : null,
+      prazo_desde: r.prazo_desde ? day(r.prazo_desde) : null,
       updated_at: new Date(r.updated_at as string).toISOString(),
     };
   }
@@ -143,12 +148,12 @@ async function listPlans(userId: number): Promise<Record<string, PortfolioPlan>>
 }
 
 async function savePlan(userId: number, p: PortfolioPlan) {
-  await sql`INSERT INTO portfolio_plans (user_id, code, stop, alvo1, alvo2, gatilho_reforco, prazo_pregoes, origem, plano_de, updated_at)
-            VALUES (${userId}, ${p.code}, ${p.stop}, ${p.alvo1}, ${p.alvo2}, ${p.gatilho_reforco}, ${p.prazo_pregoes}, ${p.origem}, ${p.plano_de}, now())
+  await sql`INSERT INTO portfolio_plans (user_id, code, stop, alvo1, alvo2, gatilho_reforco, prazo_pregoes, origem, plano_de, prazo_desde, updated_at)
+            VALUES (${userId}, ${p.code}, ${p.stop}, ${p.alvo1}, ${p.alvo2}, ${p.gatilho_reforco}, ${p.prazo_pregoes}, ${p.origem}, ${p.plano_de}, ${p.prazo_desde ?? null}, now())
             ON CONFLICT (user_id, code) DO UPDATE SET
               stop = EXCLUDED.stop, alvo1 = EXCLUDED.alvo1, alvo2 = EXCLUDED.alvo2,
               gatilho_reforco = EXCLUDED.gatilho_reforco, prazo_pregoes = EXCLUDED.prazo_pregoes,
-              origem = EXCLUDED.origem, plano_de = EXCLUDED.plano_de, updated_at = now()`;
+              origem = EXCLUDED.origem, plano_de = EXCLUDED.plano_de, prazo_desde = EXCLUDED.prazo_desde, updated_at = now()`;
 }
 
 /** Plano sugerido: o do swing do dia, se a ação estiver nele; senão pela volatilidade. */
@@ -349,6 +354,8 @@ export async function updatePlan(userId: number, code: string, input: PlanInput)
     gatilho_reforco: current?.gatilho_reforco ?? null,
     origem: "manual",
     plano_de: todayBRT(),
+    // Editar não reinicia o prazo: continua contando de onde estava.
+    prazo_desde: current?.prazo_desde ?? null,
   });
 }
 
@@ -357,7 +364,70 @@ export async function refreshPlan(userId: number, code: string) {
   if (pos.qty === 0 || pos.avgPrice == null) throw new PortfolioError(404, "Você não tem essa ação em carteira.");
   const plan = await suggestPlan(code, pos.avgPrice);
   if (!plan) throw new PortfolioError(503, "Não foi possível calcular o plano agora (sem dados de preço).");
-  await savePlan(userId, plan);
+  await savePlan(userId, { ...plan, prazo_desde: todayBRT() });
+}
+
+
+/**
+ * Plano renovado para uma posição com o prazo vencido: faixas novas a partir do
+ * preço de hoje (swing de hoje ou volatilidade) e prazo recomeçando hoje. Plano
+ * manual mantém as distâncias em % sobre o preço médio e só reinicia o prazo.
+ */
+export async function previewRenewPlan(userId: number, code: string): Promise<RenewPreview> {
+  const [trades, plans] = await Promise.all([listTrades(userId, code), listPlans(userId)]);
+  const pos = position(code, trades);
+  if (pos.qty === 0 || pos.avgPrice == null) throw new PortfolioError(404, "Você não tem essa ação em carteira.");
+  const quote = (await getLiveQuotes([code]))[code];
+  if (!quote?.price) throw new PortfolioError(503, "Sem cotação agora para calcular o plano novo. Tente de novo em alguns minutos.");
+  const price = quote.price;
+  const today = todayBRT();
+  const current = plans[code] ?? null;
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+
+  let plan: PortfolioPlan | null = null;
+  let base: RenewPreview["base"];
+  let note: string;
+  if (current?.origem === "manual" && current.stop != null && current.alvo1 != null) {
+    const avg = pos.avgPrice;
+    const rel = (v: number | null) => (v == null ? null : r2(price * (v / avg)));
+    plan = {
+      ...current,
+      stop: rel(current.stop),
+      alvo1: rel(current.alvo1),
+      alvo2: rel(current.alvo2),
+      plano_de: today,
+      prazo_desde: today,
+    };
+    base = "manual";
+    note = "Seu plano é manual: as faixas mantêm a mesma distância em % que tinham do preço médio, agora a partir do preço de hoje, e o prazo recomeça.";
+  } else {
+    const s = await suggestPlan(code, price);
+    if (s) {
+      plan = { ...s, prazo_pregoes: current?.prazo_pregoes ?? s.prazo_pregoes, prazo_desde: today };
+      base = s.origem === "swing" ? "swing" : "volatilidade";
+      note =
+        base === "swing"
+          ? "A ação está no swing de hoje: as faixas novas são as do plano do swing, e o prazo recomeça."
+          : "Faixas novas pela volatilidade (stop pela oscilação dos últimos dias, alvos de 2× e 3× o risco), a partir do preço de hoje; o prazo recomeça.";
+    } else {
+      base = "volatilidade";
+      note = "";
+    }
+  }
+  if (!plan || plan.stop == null || plan.alvo1 == null) {
+    throw new PortfolioError(503, "Não foi possível calcular o plano novo agora (sem dados de preço).");
+  }
+  if (plan.stop >= price) {
+    throw new PortfolioError(400, `O stop novo (R$ ${plan.stop.toFixed(2).replace(".", ",")}) ficaria acima do preço de hoje: renovar não faz sentido. Avalie encerrar.`);
+  }
+  return { code, price, plan, due: prazoDue(today, plan.prazo_pregoes), base, note };
+}
+
+/** Grava o plano renovado (o mesmo da prévia, recalculado agora). */
+export async function renewPlan(userId: number, code: string): Promise<RenewPreview> {
+  const preview = await previewRenewPlan(userId, code);
+  await savePlan(userId, preview.plan);
+  return preview;
 }
 
 // ----------------------------------------------------------------------------- leitura

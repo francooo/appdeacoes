@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { after } from "next/server";
 import { Suspense } from "react";
 import { Header } from "@/components/header";
 import { InfoTip } from "@/components/info-tip";
 import { PageSkeleton } from "@/components/page-skeleton";
 import { CvmDocList } from "@/components/cvm-docs";
-import { CashCheckButton, CashMoveButton, PlanButton, RevokeButton, TradeButton } from "@/components/portfolio-forms";
+import { CashCheckButton, CashMoveButton, PlanButton, RenewPlanButton, RevokeButton, TradeButton } from "@/components/portfolio-forms";
 import { Card, Disclaimer, EmptyState, Kpi, PageHeading, Pill, SectionTable } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { getLatestAnalyses } from "@/lib/db";
@@ -15,7 +16,8 @@ import { GLOSSARY as G } from "@/lib/glossary";
 import { getPortfolio } from "@/lib/portfolio-db";
 import { payerExplanation, type DividendPayer } from "@/lib/dividends";
 import { ReviewButton } from "@/components/position-review";
-import type { ReviewBadge } from "@/lib/position-review";
+import { RISK_INFO, type ReviewBadge } from "@/lib/position-review";
+import { autoReviewExpired } from "@/lib/position-review-server";
 
 export const metadata: Metadata = { title: "Carteira · Análise de Ações" };
 
@@ -37,6 +39,9 @@ async function Portfolio() {
   const user = await requireUser();
   const [data, analyses] = await Promise.all([getPortfolio(user.userId), getLatestAnalyses()]);
   const status = tradingStatus();
+  // Prazo vencido: prepara a reavaliação do dia depois da resposta, sem atrasar a tela.
+  const expired = data.open.filter((p) => p.status.key === "prazo").map((p) => p.code);
+  if (expired.length) after(() => autoReviewExpired(user.userId, expired, data.reviews));
   const t = data.totals;
   const tradesByCode = new Map<string, typeof data.trades>();
   for (const tr of data.trades) tradesByCode.set(tr.code, [...(tradesByCode.get(tr.code) ?? []), tr]);
@@ -249,6 +254,9 @@ function PositionRow({ p, payer, review, today }: { p: PositionView; payer?: Div
                 {p.weeks.toLocaleString("pt-BR")} sem.{p.plan ? ` / ${p.plan.prazo_pregoes} preg.` : ""}
               </span>
             )}
+            {p.prazoStart && p.openedAt && p.prazoStart !== p.openedAt && (
+              <span className="block text-xs text-muted">{`prazo: ${p.prazoDays} desde ${fmtIsoDay(p.prazoStart).slice(0, 5)}`}</span>
+            )}
           </span>
         </InfoTip>
       </td>
@@ -256,6 +264,7 @@ function PositionRow({ p, payer, review, today }: { p: PositionView; payer?: Div
         <InfoTip text={s.detail} className="info-tip--plain">
           <Pill tone={s.tone} size="sm" className="whitespace-normal text-left">{s.label}</Pill>
         </InfoTip>
+        {s.key === "prazo" && <Reassess p={p} review={review} today={today} />}
       </td>
       <td className="whitespace-nowrap">
         <div className="flex flex-col items-end gap-1.5">
@@ -266,6 +275,38 @@ function PositionRow({ p, payer, review, today }: { p: PositionView; payer?: Div
         </div>
       </td>
     </tr>
+  );
+}
+
+/**
+ * Prazo vencido: a reavaliação automática (revisão do dia) e as duas saídas.
+ * Com risco alto, "Encerrar" vem primeiro.
+ */
+function Reassess({ p, review, today }: { p: PositionView; review?: ReviewBadge; today: string }) {
+  const fresh = review && review.reviewDate === today ? review : undefined;
+  const high = fresh?.risk === "alto";
+  const sell = (
+    <TradeButton key="sell" code={p.code} side="venda" label="Encerrar" className={high ? "btn-primary" : "btn-ghost"} maxQty={p.qty} defaultQty={p.qty} />
+  );
+  const renew = <RenewPlanButton key="renew" code={p.code} className={high ? "btn-ghost" : "btn-primary"} />;
+  return (
+    <div className="mt-2 flex max-w-[260px] flex-col gap-1.5 whitespace-normal text-xs">
+      <p className="font-medium">
+        <InfoTip text={G.prazoVencido}>Reavaliação</InfoTip>
+      </p>
+      {fresh ? (
+        <>
+          <Pill tone={RISK_INFO[fresh.risk].tone} size="sm">{`${RISK_INFO[fresh.risk].label} · hoje`}</Pill>
+          {fresh.resumo && <p className="text-muted">{fresh.resumo}</p>}
+          <p className="text-muted">Detalhes em &quot;Revisar posição&quot;.</p>
+        </>
+      ) : (
+        <p className="text-muted">
+          Sendo preparada: abra a Carteira de novo em instantes, ou use &quot;Revisar posição&quot; para gerar agora.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-1.5">{high ? [sell, renew] : [renew, sell]}</div>
+    </div>
   );
 }
 

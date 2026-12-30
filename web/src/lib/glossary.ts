@@ -89,7 +89,8 @@ export const GLOSSARY = {
   cartResultadoTotal: "Patrimônio menos o aportado líquido: quanto você ganhou ou perdeu no total, somando operações encerradas, posições em aberto, proventos e taxas lançados.",
   cartConferencia: "Digite o saldo disponível que aparece na corretora. O sistema compara com o caixa calculado; a diferença pode virar um ajuste registrado (fica no histórico e pode ser anulado).",
   cart52: "Menor e maior preço de fechamento dos últimos 12 meses (cerca de 250 pregões, Yahoo Finance). \"Nova máxima\" ou \"nova mínima\" quer dizer que o preço de agora passou do limite do ano; \"perto\" é a menos de 2%. Com os Avisos da carteira ligados, o app avisa quando a ação renova a máxima ou a mínima.",
-  cartOrientacao: "O que o plano manda agora, nesta ordem de prioridade: stop atingido (vender) → alvo 2 (vender o restante) → alvo 1 (realizar parte) → momento de reforço (pode comprar mais) → prazo vencido (reavaliar) → manter.",
+  cartOrientacao: "O que o plano manda agora, nesta ordem de prioridade: stop atingido (vender) → alvo 2 (vender o restante) → alvo 1 (realizar parte) → momento de reforço (pode comprar mais) → prazo vencido (reavaliar: renovar o plano ou encerrar) → manter.",
+  prazoVencido: "O plano do swing tem prazo (15 pregões, cerca de 3 semanas). Se ele passa sem o preço chegar ao stop nem ao alvo, a tese não se confirmou no tempo previsto. O sistema gera sozinho a revisão do dia (o que mudou desde a compra e o risco de manter) e você decide: renovar o plano (faixas novas a partir do preço de hoje, prazo recomeça) ou encerrar a posição. Nada muda sem o seu clique.",
   // Terras raras
   reLeve: "Terras raras leves: do lantânio ao európio. Mais abundantes; incluem o neodímio e o praseodímio dos ímãs.",
   rePesada:

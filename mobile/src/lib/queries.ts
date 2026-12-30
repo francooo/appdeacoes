@@ -76,6 +76,10 @@ export function useReviewRefresh(code: string) {
 }
 
 /** Gravações da carteira: ao terminar, recarrega a carteira. */
+/** Prévia do plano renovado: busca uma vez ao abrir, sem nova tentativa (erro vem com o motivo). */
+export const useRenewPreview = (code: string) =>
+  useQuery({ queryKey: ["renew", code], queryFn: () => api.renewPreview(code), staleTime: 0, gcTime: 0, retry: false });
+
 export function usePortfolioMutation<T>(fn: (arg: T) => Promise<unknown>) {
   const qc = useQueryClient();
   return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: ["portfolio"] }) });

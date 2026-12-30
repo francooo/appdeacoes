@@ -50,6 +50,7 @@ const MESSAGES: Partial<Record<StatusKey, (code: string) => string>> = {
   alvo1: (c) => `${c}: alvo 1 atingido. Realizar parcial?`,
   alvo2: (c) => `${c}: alvo 2 atingido. Vender o restante?`,
   reforco: (c) => `${c}: momento de reforço pelo swing de hoje.`,
+  prazo: (c) => `${c}: prazo do plano vencido sem stop nem alvo. Reavalie: renovar o plano ou encerrar.`,
 };
 
 /** Confere a carteira e avisa o que mudou. Exportado para teste manual. */

@@ -233,9 +233,12 @@ CREATE TABLE IF NOT EXISTS portfolio_plans (
     prazo_pregoes    INTEGER NOT NULL DEFAULT 15,
     origem           TEXT NOT NULL CHECK (origem IN ('swing', 'volatilidade', 'manual')),
     plano_de         DATE,
+    prazo_desde      DATE,             -- início do prazo após renovar o plano (nulo = desde a 1ª compra)
     updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (user_id, code)
 );
+
+ALTER TABLE portfolio_plans ADD COLUMN IF NOT EXISTS prazo_desde DATE;
 
 -- Revisão da posição ("o que mudou desde a sua compra"), gerada sob demanda.
 -- data: fotos na compra × hoje, período, aportes, tese do swing, sinais, fundamentos e

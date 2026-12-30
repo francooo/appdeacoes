@@ -3,22 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useId, useMemo, useState } from "react";
 import { Search } from "@/components/icons";
-import { searchTickers, TICKER_TYPE_LABEL, type Ticker } from "@/lib/ticker-search";
+import { useTickerCatalog } from "@/components/ticker-catalog";
+import { searchTickers, TICKER_TYPE_LABEL } from "@/lib/ticker-search";
 
 export type SearchStock = { code: string; name: string | null };
-
-/** Catálogo da B3, baixado uma vez por página (o navegador ainda guarda por 1 dia). */
-let catalog: Promise<Ticker[]> | null = null;
-function loadCatalog(): Promise<Ticker[]> {
-  catalog ??= fetch("/api/v1/tickers")
-    .then((r) => (r.ok ? (r.json() as Promise<{ tickers: Ticker[] }>) : { tickers: [] }))
-    .then((d) => d.tickers)
-    .catch(() => {
-      catalog = null; // tenta de novo no próximo foco
-      return [];
-    });
-  return catalog;
-}
 
 /**
  * Busca de ação no cabeçalho. Sugere qualquer ação, unit, FII ou ETF da B3 pelo código
@@ -31,11 +19,7 @@ export function StockSearch({ stocks, className = "" }: { stocks: SearchStock[];
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const [tickers, setTickers] = useState<Ticker[]>([]);
-
-  const warmUp = () => {
-    if (!tickers.length) void loadCatalog().then(setTickers);
-  };
+  const { tickers, warmUp } = useTickerCatalog();
 
   const matches = useMemo(() => searchTickers(query, tickers, stocks), [query, tickers, stocks]);
 

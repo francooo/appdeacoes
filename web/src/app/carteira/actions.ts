@@ -11,7 +11,9 @@ import {
   parsePlanInput,
   parseTradeInput,
   PortfolioError,
+  previewRenewPlan,
   refreshPlan,
+  renewPlan,
   revokeCashMove,
   revokeTrade,
   updatePlan,
@@ -19,6 +21,7 @@ import {
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
 import { reviewPosition, ReviewError } from "@/lib/position-review-server";
 import type { PositionReview } from "@/lib/position-review";
+import type { RenewPreview } from "@/lib/portfolio";
 
 export type ActionState = { error: string | null; ok: boolean };
 
@@ -52,6 +55,22 @@ export async function updatePlanAction(_prev: ActionState, fd: FormData): Promis
 
 export async function refreshPlanAction(code: string): Promise<ActionState> {
   return run(async () => refreshPlan(await userId(), code.toUpperCase()));
+}
+
+/** Prévia do plano renovado (não grava). */
+export async function previewRenewAction(code: string): Promise<{ preview: RenewPreview | null; error: string | null }> {
+  try {
+    return { preview: await previewRenewPlan(await userId(), code.toUpperCase()), error: null };
+  } catch (e) {
+    return { preview: null, error: e instanceof PortfolioError ? e.message : "Não foi possível calcular o plano novo agora." };
+  }
+}
+
+/** Renova o plano: faixas novas a partir do preço de hoje e o prazo recomeçando hoje. */
+export async function renewPlanAction(code: string): Promise<ActionState> {
+  return run(async () => {
+    await renewPlan(await userId(), code.toUpperCase());
+  });
 }
 
 export async function revokeTradeAction(id: number): Promise<ActionState> {
