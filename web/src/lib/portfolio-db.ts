@@ -13,6 +13,7 @@ import {
   CASH_KINDS,
   DEFAULT_PRAZO,
   position,
+  sizeAction,
   prazoDue,
   swingPlan,
   viewPosition,
@@ -500,8 +501,9 @@ export async function getPortfolio(userId: number): Promise<Portfolio> {
   const marketValue = allPriced ? open.reduce((s, p) => s + (p.marketValue ?? 0), 0) : null;
   const cash = cashSummary(trades, moves);
   const patrimonio = cash.started && marketValue != null ? cash.saldo + marketValue : null;
+  const sizingCtx = { capital: patrimonio, cash: cash.started ? cash.saldo : null };
   return {
-    open,
+    open: open.map((v) => ({ ...v, sizing: sizeAction(v, sizingCtx) })),
     closed,
     trades,
     docs,

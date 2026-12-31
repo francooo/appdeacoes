@@ -107,6 +107,7 @@ export default function PortfolioScreen() {
               onPlan={() => setForm({ kind: "plan", position: p })}
               onRenew={() => setForm({ kind: "renew", code: p.code })}
               onClose={() => setForm({ kind: "trade", code: p.code, side: "venda", maxQty: p.qty, defaultQty: p.qty })}
+              onSize={(side, qty) => setForm({ kind: "trade", code: p.code, side, maxQty: side === "venda" ? p.qty : undefined, defaultQty: qty })}
             />
           ))
         )}
@@ -192,6 +193,7 @@ function PositionCard({
   onPlan,
   onRenew,
   onClose,
+  onSize,
 }: {
   p: PositionView;
   lastDoc?: CvmDocument;
@@ -202,6 +204,7 @@ function PositionCard({
   onPlan: () => void;
   onRenew: () => void;
   onClose: () => void;
+  onSize: (side: "compra" | "venda", qty: number) => void;
 }) {
   const pal = usePalette();
   const s = p.status;
@@ -242,6 +245,7 @@ function PositionCard({
       </View>
       <T size={12} color="muted" lh={1.5}>{s.detail}</T>
       {s.key === "prazo" ? <Reassess p={p} review={review} onRenew={onRenew} onClose={onClose} /> : null}
+      {p.sizing ? <SizingBox p={p} onSize={onSize} /> : null}
 
       <View style={{ gap: 6 }}>
         <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
@@ -306,6 +310,30 @@ function PositionCard({
         <Link label="Revisar posição" onPress={() => router.push({ pathname: "/revisao/[code]", params: { code: p.code } })} />
       </View>
     </Card>
+  );
+}
+
+/** Quanto vender ou comprar agora (regra do 1% de risco), com o atalho para lançar a operação. */
+function SizingBox({ p, onSize }: { p: PositionView; onSize: (side: "compra" | "venda", qty: number) => void }) {
+  const pal = usePalette();
+  const z = p.sizing!;
+  const act = z.kind !== "manter" && z.qty > 0;
+  const color = z.tone === "dn" ? "neg" : z.tone === "su" || z.tone === "up" ? "pos" : undefined;
+  return (
+    <View style={{ gap: 6, borderWidth: 1, borderColor: act ? pal.foreground : pal.line, borderRadius: radius.nav, padding: 10 }}>
+      <InfoTip text={G.cartAcaoSugerida} size={11}>Ação sugerida</InfoTip>
+      <T size={14} w={600} color={color}>{z.label}</T>
+      <T size={12} color="muted" lh={1.5}>{z.detail}</T>
+      {act ? (
+        <View style={{ flexDirection: "row" }}>
+          <SmallButton
+            label={z.kind === "comprar" ? `Lançar compra de ${z.qty}` : `Lançar venda de ${z.qty}`}
+            onPress={() => onSize(z.kind === "comprar" ? "compra" : "venda", z.qty)}
+            primary
+          />
+        </View>
+      ) : null}
+    </View>
   );
 }
 

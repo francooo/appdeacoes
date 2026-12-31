@@ -63,6 +63,8 @@ export type Position = {
   lastTradeAt: string | null;
   /** Compras do ciclo atual, em ordem de data (cada lote com o seu preço). */
   buys: { qty: number; price: number; traded_at: string }[];
+  /** Ações já vendidas no ciclo atual (realização parcial). */
+  soldInCycle: number;
 };
 
 /**
@@ -79,11 +81,13 @@ export function position(code: string, trades: Trade[]): Position {
   let realized = 0;
   let openedAt: string | null = null;
   let buys: Position["buys"] = [];
+  let sold = 0;
   for (const t of valid) {
     if (t.side === "compra") {
       if (qty === 0) {
         openedAt = t.traded_at;
         buys = [];
+        sold = 0;
       }
       buys.push({ qty: t.qty, price: t.price, traded_at: t.traded_at });
       avg = (avg * qty + t.price * t.qty) / (qty + t.qty);
@@ -92,6 +96,7 @@ export function position(code: string, trades: Trade[]): Position {
       if (t.qty > qty) throw new Error(`Venda de ${t.qty} ${code} em ${t.traded_at} maior que a posição (${qty}).`);
       realized += (t.price - avg) * t.qty;
       qty -= t.qty;
+      sold += t.qty;
       if (qty === 0) {
         avg = 0;
         openedAt = null;
@@ -107,6 +112,7 @@ export function position(code: string, trades: Trade[]): Position {
     openedAt,
     lastTradeAt: valid.at(-1)?.traded_at ?? null,
     buys: qty > 0 ? buys : [],
+    soldInCycle: qty > 0 ? sold : 0,
   };
 }
 
@@ -405,6 +411,8 @@ export type PositionView = Position & {
   status: PositionStatus;
   /** Máxima e mínima de 52 semanas; null sem cotação ou sem histórico. */
   range52: Range52 | null;
+  /** Quanto vender ou comprar agora (regra do 1% de risco); calculado com o capital da carteira. */
+  sizing?: SizeAction | null;
 };
 
 export function viewPosition(
@@ -435,6 +443,134 @@ export function viewPosition(
     status: positionStatus(pos, plan, price, opts),
     range52: range52Event(price, opts.prev52 ?? null),
   };
+}
+
+// ----------------------------------------------------------------------------- quanto vender ou comprar
+
+/** Risco máximo por ação: 1% do capital (mesma regra da aba Recomendações). */
+export const RISK_PER_TRADE_PCT = 1;
+/** Só sugere reduzir quando o risco passa de 1,5× o limite (folga para a oscilação). */
+export const RISK_TOLERANCE = 1.5;
+
+export type SizeKind = "vender" | "comprar" | "reduzir" | "manter";
+
+export type SizeAction = {
+  kind: SizeKind;
+  /** Ações a vender ou comprar (0 em "manter"). */
+  qty: number;
+  /** Valor aproximado da operação ao preço de agora. */
+  value: number | null;
+  /** % da quantidade em carteira (vendas). */
+  pct: number | null;
+  /** Frase curta para o card: "Vender 57% (4 de 7 ações) ≈ R$ 72,82". */
+  label: string;
+  /** Explicação com as contas. */
+  detail: string;
+  tone: Tone;
+  /** Tamanho da posição pelo limite de 1% de risco (null sem capital ou sem stop). */
+  idealQty: number | null;
+};
+
+const qtyWord = (n: number) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "ação" : "ações"}`;
+const pct0 = (v: number) => `${Math.round(v).toLocaleString("pt-BR")}%`;
+
+/**
+ * O que fazer com a QUANTIDADE da posição agora, a partir da orientação do plano:
+ * stop e alvo 2 → vender tudo; alvo 1 → vender metade (uma vez por ciclo);
+ * reforço → comprar até o tamanho do limite de 1% de risco, dentro do caixa;
+ * risco acima de 1,5× o limite → reduzir até o limite; senão, manter.
+ * `capital` = patrimônio (ações + caixa); `cash` = caixa livre. Ambos null sem caixa lançado.
+ */
+export function sizeAction(
+  v: Pick<PositionView, "qty" | "price" | "avgPrice" | "plan" | "status" | "soldInCycle">,
+  ctx: { capital: number | null; cash: number | null },
+): SizeAction {
+  const { qty, price, plan, status } = v;
+  const stop = plan?.stop ?? null;
+  const riskPerShare = ok(price) && ok(stop) && price > stop ? price - stop : null;
+  const limit = ok(ctx.capital) && ctx.capital > 0 ? (ctx.capital * RISK_PER_TRADE_PCT) / 100 : null;
+  const idealQty = limit != null && riskPerShare != null ? Math.floor(limit / riskPerShare) : null;
+  const keep = (label: string, detail: string, tone: Tone = "ne"): SizeAction => ({ kind: "manter", qty: 0, value: null, pct: null, label, detail, tone, idealQty });
+  const sell = (n: number, kind: "vender" | "reduzir", label: string, detail: string, tone: Tone): SizeAction => ({
+    kind,
+    qty: n,
+    value: ok(price) ? round2(n * price) : null,
+    pct: (n / qty) * 100,
+    label,
+    detail,
+    tone,
+    idealQty,
+  });
+  const approx = (n: number) => (ok(price) ? ` ≈ ${brl(n * price)}` : "");
+  const sizeText =
+    idealQty != null && limit != null && riskPerShare != null
+      ? `Pelo limite de ${RISK_PER_TRADE_PCT}% de risco (perda máxima de ${brl(limit)} com patrimônio de ${brl(ctx.capital ?? 0)}) e ${brl(riskPerShare)} de risco por ação até o stop, o tamanho da posição é de até ${qtyWord(idealQty)}; você tem ${qtyWord(qty)}.`
+      : null;
+  const noCapital = "Lance o caixa (aportes) na Carteira para o sistema calcular o tamanho ideal pelo limite de 1% de risco.";
+
+  if (!ok(price) || qty <= 0) return keep("Sem cotação: sem ajuste de quantidade", "Cotação indisponível agora.");
+
+  if (status.key === "stop" || status.key === "alvo2") {
+    const why = status.key === "stop" ? "O preço chegou ao stop: o plano manda encerrar para limitar a perda." : "O preço passou do alvo 2: o plano foi cumprido e manda vender o restante.";
+    return sell(qty, "vender", `Vender 100% (${qtyWord(qty)})${approx(qty)}`, why, status.key === "stop" ? "dn" : "su");
+  }
+
+  if (status.key === "alvo1") {
+    if (v.soldInCycle > 0) {
+      return keep(
+        `Parcial já realizada: manter ${qtyWord(qty)}`,
+        `Você já vendeu ${qtyWord(v.soldInCycle)} neste ciclo. Mantenha o restante com o stop no preço médio (${brl(v.avgPrice ?? price)}) e venda tudo no alvo 2${ok(plan?.alvo2) ? ` (${brl(plan.alvo2)})` : ""} ou no stop.`,
+        "su",
+      );
+    }
+    const n = qty === 1 ? 1 : Math.ceil(qty / 2);
+    const single = qty === 1 ? " Com 1 ação não dá para dividir: a parcial é a posição inteira." : "";
+    return sell(
+      n,
+      "vender",
+      `Vender ${pct0((n / qty) * 100)} (${n} de ${qtyWord(qty)})${approx(n)}`,
+      `Alvo 1 atingido: realize cerca de metade (${qtyWord(n)}) e suba o stop do restante para o preço médio (${brl(v.avgPrice ?? price)}), para não devolver o ganho.${single}`,
+      "su",
+    );
+  }
+
+  if (status.key === "reforco") {
+    if (idealQty == null) return keep("Momento de reforço: falta o caixa para calcular", riskPerShare == null ? "Sem stop no plano: não dá para medir o risco por ação." : noCapital, "up");
+    const room = idealQty - qty;
+    if (room <= 0) return keep(`Momento de reforço, mas a posição já ${room < 0 ? "passa do" : "está no"} tamanho máximo`, `${sizeText} Aumentar passaria do limite de risco.`, "ne");
+    const byCash = ok(ctx.cash) ? Math.floor(Math.max(0, ctx.cash) / price) : room;
+    const n = Math.min(room, byCash);
+    if (n <= 0) return keep("Momento de reforço, mas sem caixa livre", `${sizeText} O caixa livre (${brl(Math.max(0, ctx.cash ?? 0))}) não paga nem 1 ação a ${brl(price)}.`, "ne");
+    const capped = n < room ? ` O caixa livre limita a ${qtyWord(n)} (caberiam ${qtyWord(room)}).` : "";
+    return {
+      kind: "comprar",
+      qty: n,
+      value: round2(n * price),
+      pct: null,
+      label: `Comprar mais ${qtyWord(n)}${approx(n)}`,
+      detail: `A ação está no swing de hoje com o gatilho de entrada atingido. ${sizeText}${capped} Com a compra, a perda até o stop fica em cerca de ${brl((qty + n) * riskPerShare!)}. O gatilho é de fechamento: confirme perto das 17h.`,
+      tone: "up",
+      idealQty,
+    };
+  }
+
+  if (status.key === "prazo") return keep("Sem ajuste de quantidade até a reavaliação", "Decida primeiro entre renovar o plano ou encerrar (veja a Reavaliação).");
+
+  // manter
+  if (idealQty != null && limit != null && riskPerShare != null && qty * riskPerShare > limit * RISK_TOLERANCE && idealQty >= 1) {
+    const n = qty - idealQty;
+    return sell(
+      n,
+      "reduzir",
+      `Reduzir: vender ${pct0((n / qty) * 100)} (${n} de ${qtyWord(qty)})${approx(n)}`,
+      `Se o preço for ao stop, a perda seria de ${brl(qty * riskPerShare)}, acima do limite de ${brl(limit)}. ${sizeText} Vender ${qtyWord(n)} traz o risco de volta ao limite.`,
+      "ne",
+    );
+  }
+  if (idealQty == null) return keep(`Manter as ${qtyWord(qty)}`, riskPerShare == null ? "Sem stop no plano: não dá para medir o tamanho pelo risco." : noCapital);
+  const room = idealQty - qty;
+  const roomText = room > 0 ? ` Cabem mais ${qtyWord(room)}, mas o plano só manda aumentar no momento de reforço (gatilho do swing).` : "";
+  return keep(`Manter as ${qtyWord(qty)}${room > 0 ? ` · cabem +${room} no reforço` : ""}`, `Sem venda nem compra agora: o preço está entre o stop e o alvo 1. ${sizeText}${roomText}`);
 }
 
 // ----------------------------------------------------------------------------- explicações

@@ -265,6 +265,7 @@ function PositionRow({ p, payer, review, today }: { p: PositionView; payer?: Div
           <Pill tone={s.tone} size="sm" className="whitespace-normal text-left">{s.label}</Pill>
         </InfoTip>
         {s.key === "prazo" && <Reassess p={p} review={review} today={today} />}
+        {p.sizing && <SizingLine p={p} />}
       </td>
       <td className="whitespace-nowrap">
         <div className="flex flex-col items-end gap-1.5">
@@ -306,6 +307,32 @@ function Reassess({ p, review, today }: { p: PositionView; review?: ReviewBadge;
         </p>
       )}
       <div className="flex flex-wrap gap-1.5">{high ? [sell, renew] : [renew, sell]}</div>
+    </div>
+  );
+}
+
+/** Quanto vender ou comprar agora, pela regra do 1% de risco, com o atalho para lançar. */
+function SizingLine({ p }: { p: PositionView }) {
+  const z = p.sizing!;
+  const act = z.kind !== "manter" && z.qty > 0;
+  return (
+    <div className="mt-2 flex max-w-[260px] flex-col items-start gap-1 whitespace-normal text-xs">
+      <InfoTip text={`${z.detail}\n\n${G.cartAcaoSugerida}`} className="info-tip--plain">
+        <span>
+          <span className="text-muted">Ação sugerida: </span>
+          <span className={`font-medium ${z.tone === "dn" ? "neg" : z.tone === "su" || z.tone === "up" ? "pos" : ""}`}>{z.label}</span>
+        </span>
+      </InfoTip>
+      {act && (
+        <TradeButton
+          code={p.code}
+          side={z.kind === "comprar" ? "compra" : "venda"}
+          label={z.kind === "comprar" ? `Lançar compra de ${z.qty}` : `Lançar venda de ${z.qty}`}
+          className="text-xs underline"
+          maxQty={z.kind === "comprar" ? undefined : p.qty}
+          defaultQty={z.qty}
+        />
+      )}
     </div>
   );
 }

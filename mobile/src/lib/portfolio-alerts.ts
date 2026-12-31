@@ -14,7 +14,8 @@ import { storage, TOKEN_KEY } from "./storage";
  * ou mais, sem garantia de horário. Só checa em dia útil, das 10h às 17h30.
  *
  * Dispara uma notificação local quando:
- *  - a orientação de uma posição MUDA para stop, alvo 1, alvo 2 ou reforço;
+ *  - a orientação de uma posição MUDA para stop, alvo 1, alvo 2, reforço ou prazo vencido,
+ *    ou a ação sugerida passa a ser "reduzir" (risco acima do limite), com a quantidade;
  *  - a ação renova a máxima ou a mínima de 52 semanas (uma vez por ação e por dia);
  *  - sai fato relevante ou comunicado à CVM de uma ação da carteira (um por documento).
  * O que já foi avisado fica guardado no aparelho.
@@ -59,16 +60,21 @@ export async function checkPortfolio() {
   const token = await storage.get(TOKEN_KEY);
   if (!token || (await storage.get(ENABLED_KEY)) !== "on") return;
   const data = await fetchPortfolioWithToken(token);
-  const prev = JSON.parse((await storage.get(STATE_KEY)) ?? "{}") as Record<string, StatusKey>;
-  const next: Record<string, StatusKey> = {};
+  const prev = JSON.parse((await storage.get(STATE_KEY)) ?? "{}") as Record<string, string>;
+  const next: Record<string, string> = {};
   for (const p of data.open) {
-    const key = p.status.key;
+    const status = p.status.key;
+    const reduce = p.sizing?.kind === "reduzir";
+    // "reduzir" só vale quando a orientação é "manter"; vira um estado próprio para avisar uma vez.
+    const key = reduce ? "reduzir" : status;
     next[p.code] = key;
-    if (key !== prev[p.code] && ALERT_KEYS.includes(key)) {
+    if (key !== prev[p.code] && (reduce || ALERT_KEYS.includes(status))) {
+      const base = reduce ? `${p.code}: risco acima do limite de 1%.` : (MESSAGES[status]?.(p.code) ?? p.status.label);
+      const size = p.sizing && p.sizing.kind !== "manter" ? ` Sugestão: ${p.sizing.label}.` : "";
       await Notifications.scheduleNotificationAsync({
         content: {
           title: "Carteira",
-          body: `${MESSAGES[key]?.(p.code) ?? p.status.label} Preço ~15 min atrasado.`,
+          body: `${base}${size} Preço ~15 min atrasado.`,
           data: { url: "/carteira" },
         },
         trigger: Platform.OS === "android" ? { channelId: CHANNEL, seconds: 1, type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL } : null,

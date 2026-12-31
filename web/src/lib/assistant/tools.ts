@@ -224,6 +224,7 @@ async function minhaCarteira(args: Record<string, unknown>, ctx: ToolContext) {
       pregoes_no_prazo: p.prazoDays,
       orientacao: p.status.label,
       explicacao: p.status.detail,
+      acao_sugerida: p.sizing ? { tipo: p.sizing.kind, quantidade: p.sizing.qty, valor_aprox: r2(p.sizing.value), resumo: p.sizing.label, contas: p.sizing.detail } : null,
     })),
     resultado_realizado_total: r2(data.totals.realized),
     investido_em_acoes: r2(data.totals.invested),
